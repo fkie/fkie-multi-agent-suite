@@ -159,6 +159,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
     (data: EventProviderSubscriberEvent) => {
       const event: TSubscriberEventExt = data.event as TSubscriberEventExt;
       if (event === undefined) return;
+      if (data.provider.id !== provider.id) return;
       event.receivedIndex = -1;
       setEvent(event);
     },
