@@ -24,7 +24,7 @@ class ROS2Logger:
         if level == LoggingLevel.INFO:
             self._logger.info(f"{message}")
         if level == LoggingLevel.WARN:
-            self._logger.warn(f"{message}")
+            self._logger.warning(f"{message}")
         if level == LoggingLevel.ERROR:
             self._logger.error(f"{message}")
         if level == LoggingLevel.FATAL:

@@ -35,6 +35,9 @@ class GenericLogger:
     def warn(self, message: str) -> None:
         print(f"[WARN] {message}")
 
+    def warning(self, message: str) -> None:
+        print(f"[WARN] {message}")
+
     def error(self, message: str) -> None:
         print(f"[ERROR] {message}")
 
