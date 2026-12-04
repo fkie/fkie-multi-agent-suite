@@ -52,7 +52,7 @@ export default function ServiceIntrospectionApp(): React.JSX.Element {
       return;
     }
     document.title = `Introspect service - ${getFileName(serviceName)}`;
-    const prov = new ServiceProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port), false);
+    const prov = new ServiceProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port, 10), false);
     if (await prov.init()) {
       rosCtx.addProvider(prov);
       setAppInfo({

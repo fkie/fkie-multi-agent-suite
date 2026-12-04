@@ -21,7 +21,6 @@ import { useAppState } from "@/renderer/hooks/useAppState";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
-import "./TableResizable.css";
 
 // const VtScroller = forwardRef<HTMLDivElement, TableContainerProps>(function VtScroller(props, ref) {
 //   return <TableContainer component={Paper} {...props} ref={ref} />;

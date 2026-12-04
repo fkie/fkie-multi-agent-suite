@@ -101,7 +101,6 @@ import { EVENT_PROVIDER_AUTH_REQUEST } from "@/renderer/providers/eventTypes";
 import { basename } from "@/renderer/utils";
 import { isElectron, openBrowserSite } from "@/renderer/utils/popout";
 import { CmdTypes, InfoStateLevel, TInfoState } from "@/types";
-import "./NodeManager.css";
 import AboutPanel from "./panels/AboutPanel";
 import ActionIntrospectionPanel from "./panels/ActionIntrospectionPanel";
 import ActionPanel from "./panels/ActionPanel";

@@ -481,7 +481,9 @@ export default class ProviderLaunchConfiguration {
     const zenohPort = 7448 + this.params.domainId || 0;
     let envParam = "";
     const ZENOH_CONFIG_OVERRIDE =
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: same template as for typescript
       'listen/endpoints=["tcp/0.0.0.0:0"];routing/peer/mode="linkstate";scouting/multicast/enabled=true;scouting/multicast/address="224.0.0.224:${ZENOH_PORT}";scouting/multicast/listen=true';
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: same template as for typescript
     envParam = `ZENOH_CONFIG_OVERRIDE=${ZENOH_CONFIG_OVERRIDE.replace("${ZENOH_PORT}", `${zenohPort}`)}`;
     return envParam;
   }

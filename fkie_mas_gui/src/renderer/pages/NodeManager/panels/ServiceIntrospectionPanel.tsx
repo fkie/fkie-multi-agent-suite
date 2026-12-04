@@ -370,7 +370,7 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
           <Select
             size="small"
             value={maxCount.toString()}
-            onChange={(e) => setMaxCount(Number.parseInt(e.target.value))}
+            onChange={(e) => setMaxCount(Number.parseInt(e.target.value, 10))}
             sx={{ fontSize: "0.7em" }}
           >
             {[25, 50, 100, 200, 500].map((v) => (
@@ -426,7 +426,7 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
           <Alert severity="info">Starting service introspection, waiting for provider subscriptions to appear...</Alert>
         )}
 
-        <Stack spacing={0.5} sx={{ overflow: "auto", height:"100%" }}>
+        <Stack spacing={0.5} sx={{ overflow: "auto", height: "100%" }}>
           {events.map((evt) => (
             <Paper key={evt.key} elevation={1} sx={{ p: 0.5 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>

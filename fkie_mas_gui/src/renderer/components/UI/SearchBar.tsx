@@ -92,7 +92,7 @@ export default function SearchBar(props: SearchBarProps): React.JSX.Element {
         fullWidth={fullWidth}
         slotProps={{
           input: {
-            startAdornment: searchIcon ? searchIcon : <></>,
+            startAdornment: searchIcon ? searchIcon : null,
             endAdornment: (
               <IconButton
                 sx={{

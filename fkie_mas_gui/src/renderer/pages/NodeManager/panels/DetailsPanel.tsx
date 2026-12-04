@@ -173,7 +173,7 @@ export default function DetailsPanel(): React.JSX.Element {
   );
 
   const createDiagnostics = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     if ((nodeShow.diagnostic?.diagnosticLevel || 0) > 0 || nodeShow.diagnostic?.getColor(isDarkMode)) {
       return (
         <Stack sx={{ paddingTop: "0.5em" }}>
@@ -210,7 +210,7 @@ export default function DetailsPanel(): React.JSX.Element {
               return da.status?.map((ds, dsIndex) => {
                 return (
                   <Stack
-                    // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
+                    // biome-ignore lint/suspicious/noArrayIndexKey: multiple
                     key={`${daIndex}-${dsIndex}-diagnostic-status`}
                     direction="column"
                   >
@@ -256,11 +256,11 @@ export default function DetailsPanel(): React.JSX.Element {
         </Stack>
       );
     }
-    return <></>;
+    return null;
   }, [nodeShow, updateDiagnostics, showDiagnosticHistory, isDarkMode]);
 
   const createNodeDetailsInfo = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     return (
       <Stack
         key={nodeShow.idGlobal}
@@ -398,7 +398,7 @@ export default function DetailsPanel(): React.JSX.Element {
                     type="submit"
                     // variant="contained"
                     color="warning"
-                    sx={{ justifyContent: "flex-start", textTransform: "none"}}
+                    sx={{ justifyContent: "flex-start", textTransform: "none" }}
                     size="small"
                     onClick={async () => {
                       const logs = await rosCtx.getProviderById(nodeShow.providerId)?.getLogPaths([nodeShow.name]);
@@ -450,7 +450,7 @@ export default function DetailsPanel(): React.JSX.Element {
   }, [nodeShow, showNodeInfo, logPaths, lifecycle]);
 
   const createTopicsView = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     const provider = rosCtx.getProviderById(nodeShow.providerId);
     return (
       <Stack spacing="0">
@@ -534,7 +534,7 @@ export default function DetailsPanel(): React.JSX.Element {
   }, [nodeShow, updateTopics, showPublishers, showSubscribers, showConnections]);
 
   const createServicesView = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     const provider = rosCtx.getProviderById(nodeShow.providerId);
     return (
       <Stack spacing={0} sx={{ paddingTop: "0.5em" }}>
@@ -576,7 +576,7 @@ export default function DetailsPanel(): React.JSX.Element {
   }, [nodeShow, updateServices, showServices]);
 
   const createLaunchView = useMemo(() => {
-    if (!nodeShow || !nodeShow.services) return <></>;
+    if (!nodeShow?.services) return null;
     return (
       <Stack spacing={0} sx={{ paddingTop: "0.5em" }}>
         <Stack
@@ -781,15 +781,14 @@ export default function DetailsPanel(): React.JSX.Element {
                 </Stack>
               );
             }
-            // biome-ignore lint/correctness/useJsxKeyInIterable: <explanation>
-            return <></>;
+            return null;
           })}
       </Stack>
     );
   }, [nodeShow, showServices, showLaunchParameter, isDarkMode]);
 
   const createDetailsView = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     return (
       <Stack
         key={nodeShow.idGlobal}

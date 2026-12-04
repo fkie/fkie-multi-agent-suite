@@ -773,7 +773,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
       if (parents.length === 0) continue;
       membershipsOf.set(node.name, parents);
       for (const parent of parents) {
-        pendingMembers.get(parent)!.add(node.name);
+        pendingMembers.get(parent)?.add(node.name);
       }
     }
 
@@ -792,13 +792,14 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
         members.delete(node.name);
         // last member emitted -> the container may follow immediately
         if (members.size === 0 && waiting.has(parentName)) {
-          emit(containersByName.get(parentName)!);
+          const container = containersByName.get(parentName);
+          if (container) emit(container);
         }
       }
     };
 
     for (const node of nodes) {
-      if (node.is_container && pendingMembers.get(node.name)!.size > 0) {
+      if (node.is_container && (pendingMembers.get(node.name)?.size ?? 0) > 0) {
         waiting.add(node.name); // defer until its members are stopped
       } else {
         emit(node); // plain node or empty container keeps its original position

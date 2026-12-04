@@ -31,11 +31,12 @@ export function cleanUpXmlComment(changes: editor.IModelContentChange[], model: 
     false, // captureMatches
     undefined // limitResultCount
   );
-  matches.reverse().map((match) => {
+  // process from the end, so earlier ranges stay valid after each edit
+  for (const match of matches.reverse()) {
     model.pushEditOperations(
       [],
       [{ forceMoveMarkers: false, range: match.range, text: addedComment ? "- - " : "--" }],
       () => null
     );
-  }, true);
+  }
 }

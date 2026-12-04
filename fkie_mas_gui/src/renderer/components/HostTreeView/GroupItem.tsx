@@ -355,7 +355,7 @@ interface MultiScreenIconProps {
   treeItems: NodeTreeItem[];
 }
 
-export function MultiScreenIcon(props: MultiScreenIconProps): React.JSX.Element {
+export function MultiScreenIcon(props: MultiScreenIconProps): React.JSX.Element | null {
   const { treeItems } = props;
   const [nodesWithMultipleScreens, setNodesWithMultipleScreens] = useState(getGroupMultipleScreen(treeItems));
 
@@ -370,7 +370,7 @@ export function MultiScreenIcon(props: MultiScreenIconProps): React.JSX.Element 
       </Tooltip>
     );
   }
-  return <></>;
+  return null;
 }
 
 /** Returns count of nodes for given group */
@@ -397,7 +397,7 @@ interface GroupItemProps {
 }
 
 export default function GroupItem(props: GroupItemProps): React.JSX.Element {
-  const { itemId, groupName, icon = <></>, countChildren = 0, onDoubleClick = (): void => {}, ...children } = props;
+  const { itemId, groupName, icon = null, countChildren = 0, onDoubleClick = (): void => {}, ...children } = props;
 
   // avoid selection if collapse icon was clicked
   const toggledRef = useRef(false);

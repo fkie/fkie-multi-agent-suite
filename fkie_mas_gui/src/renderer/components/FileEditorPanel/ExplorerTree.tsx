@@ -146,8 +146,8 @@ export default function ExplorerTree(props: ExplorerTreeProps): React.JSX.Elemen
 
   // Render tree without any state updates
   const includeFilesToTree = useCallback(
-    (item: TLaunchIncludeItem, lineNumber: number, siblingIndex: number): React.JSX.Element => {
-      if (!item) return <></>;
+    (item: TLaunchIncludeItem, lineNumber: number, siblingIndex: number): React.JSX.Element | null => {
+      if (!item) return null;
       const id = getStableId(item, lineNumber, siblingIndex);
       const selected =
         selectedFile.uriPath === item.uriPath &&
@@ -173,7 +173,7 @@ export default function ExplorerTree(props: ExplorerTreeProps): React.JSX.Elemen
     if (includeRoot) {
       return includeFilesToTree(includeRoot, 0, 0);
     }
-    return <></>;
+    return null;
   }, [includeRoot, includeFilesToTree]);
 
   return (

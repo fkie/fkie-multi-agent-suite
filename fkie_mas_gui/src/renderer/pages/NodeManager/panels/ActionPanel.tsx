@@ -470,7 +470,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
             <Select
               size="small"
               value={maxFeedbackCount.toString()}
-              onChange={(e) => setMaxFeedbackCount(Number.parseInt(e.target.value))}
+              onChange={(e) => setMaxFeedbackCount(Number.parseInt(e.target.value, 10))}
               sx={{ fontSize: "0.7em", minWidth: 50 }}
             >
               {[10, 25, 50, 100, 200].map((v) => (

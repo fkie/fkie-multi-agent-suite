@@ -1299,10 +1299,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                                 // label="ROS_MASTER_URI"
                                 variant="outlined"
                                 onKeyDown={(e) => {
-                                  if (
-                                    e.key === "Enter" &&
-                                    optionsMasterUri.findIndex((o) => o === inputMasterUri) === -1
-                                  ) {
+                                  if (e.key === "Enter" && optionsMasterUri.indexOf(inputMasterUri) === -1) {
                                     // add to options
                                     setOptionsMasterUri((prev) => [
                                       ...prev.filter((item) => item !== inputMasterUri),

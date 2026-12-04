@@ -83,7 +83,7 @@ interface InputElementsProps {
   showRoot?: boolean;
 }
 
-export default function InputElements(props: InputElementsProps): React.JSX.Element {
+export default function InputElements(props: InputElementsProps): React.JSX.Element | null {
   const { messageStruct, parentName = "undefined", filterText = "", expanded = true, showRoot = true } = props;
 
   const [arrayCount, setArrayCount] = useState<number>(0);
@@ -148,7 +148,7 @@ export default function InputElements(props: InputElementsProps): React.JSX.Elem
   }, [filterText, messageStruct]);
 
   if (messageStruct === undefined || messageStruct === null) {
-    return <></>;
+    return null;
   }
 
   if (messageStruct.def === undefined) {
@@ -175,7 +175,7 @@ export default function InputElements(props: InputElementsProps): React.JSX.Elem
   // create element depending on the base type defined in Components
   if (fieldType in Components) {
     if (isVisible !== "") {
-      return <></>;
+      return null;
     }
     const component = Components[fieldType as keyof typeof Components];
     return React.createElement(component, {
@@ -355,7 +355,7 @@ export default function InputElements(props: InputElementsProps): React.JSX.Elem
   }
   if (!messageStruct.name) {
     // {`No input for "${messageStruct.type}" defined.`}
-    return <></>;
+    return null;
   }
   // component doesn't exist yet
   return (

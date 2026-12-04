@@ -22,7 +22,7 @@ interface SystemInformationPanelProps {
   providerId?: string;
 }
 
-export default function SystemInformationPanel(props: SystemInformationPanelProps): React.JSX.Element {
+export default function SystemInformationPanel(props: SystemInformationPanelProps): React.JSX.Element | null {
   const { providerId = "" } = props;
 
   const navCtx = useNavigationContext();
@@ -164,7 +164,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
   );
 
   const createProviderDetailsView = useMemo(() => {
-    if (!provider) return <></>;
+    if (!provider) return null;
     const rmwImplementation = provider.systemEnv.RMW_IMPLEMENTATION as string;
     let envPrefix = "";
     if (provider) {

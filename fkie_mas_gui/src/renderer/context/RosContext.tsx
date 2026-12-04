@@ -208,7 +208,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       if (found) return found;
       return providersAddQueueRef.current.find((p) => (p.isAvailable() || includeNotAvailable) && p.id === providerId);
     },
-    [providersRef]
+    [providersRef, providersAddQueueRef]
   );
 
   /**

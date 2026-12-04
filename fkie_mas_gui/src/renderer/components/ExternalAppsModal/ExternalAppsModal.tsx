@@ -110,6 +110,7 @@ export default function ExternalAppsModal(): React.JSX.Element {
   const [localProviderDomains, setLocalProviderDomains] = useState<number[]>([]);
   const [useDarkMode] = useSetting<boolean>("useDarkMode");
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providers and mapProviderRosNodes are intentional triggers
   useEffect(() => {
     const localProvs = rosCtx.getLocalProvider();
     setLocalProviderDomains(
@@ -124,11 +125,12 @@ export default function ExternalAppsModal(): React.JSX.Element {
     setOpen(true);
   }
 
-  function handleClose(reason: "backdropClick" | "escapeKeyDown" | "confirmed" | "cancel"): void {
+  const handleClose = useCallback((reason: "backdropClick" | "escapeKeyDown" | "confirmed" | "cancel"): void => {
     if (reason && reason === "backdropClick") return;
     setOpen(false);
-  }
+  }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providers is intentional triggers
   const runApp = useCallback(
     async (command: RowType, domainId: number) => {
       const localProvs = rosCtx.getLocalProvider();
@@ -162,7 +164,7 @@ export default function ExternalAppsModal(): React.JSX.Element {
       }
       handleClose("confirmed");
     },
-    [rosCtx.providers, rosCtx.rosInfo, window.commandExecutor]
+    [rosCtx.providers, window.commandExecutor, rosCtx.getLocalProvider, handleClose]
   );
 
   // const runAppWid = useCallback(

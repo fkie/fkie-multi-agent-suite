@@ -118,7 +118,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
     updateTopicList();
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providerId, rosCtx.providers are trigger
   useEffect(() => {
     updateTopicList();
   }, [providerId, rosCtx.providers]);
@@ -166,7 +166,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
                 </Typography>
               )}
               <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
-                {reliabilityToString(Number.parseInt(key))}
+                {reliabilityToString(Number.parseInt(key, 10))}
               </Typography>
               {index > 1 && (
                 <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
@@ -200,7 +200,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
           return (
             <Stack key={`qos-durability-${key}`} direction="row" spacing={"0.2em"}>
               <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
-                {durabilityToString(Number.parseInt(key))}
+                {durabilityToString(Number.parseInt(key, 10))}
               </Typography>
               {index > 1 && (
                 <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
@@ -234,7 +234,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
           return (
             <Stack key={`qos-liveliness-${key}`} direction="row" spacing={"0.2em"}>
               <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
-                {livelinessToString(Number.parseInt(key))}
+                {livelinessToString(Number.parseInt(key, 10))}
               </Typography>
               {index > 1 && (
                 <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
@@ -248,9 +248,9 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
     );
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onPublishClick and onEchoClick changes on every re-render
   const createInfo = useMemo(() => {
-    if (!topicInfo) return <></>;
+    if (!topicInfo) return null;
     let topicName = topicId.name;
     const fullNodeName = nodeName ? `${nodeName}/` : "";
     if (fullNodeName && topicName.startsWith(fullNodeName)) {
@@ -374,11 +374,11 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
         </Stack>
       </Stack>
     );
-  }, [topicInfo, showConnections, showInfo]);
+  }, [topicInfo, showConnections, showInfo, hasIncompatibleQos, logCtx, nodeName, topicId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: createDurabilityItem, createLivelinessItem, createReliabilityItem changes on every re-render
   const createExtendedInfo = useMemo(() => {
-    if (!topicInfo) return <></>;
+    if (!topicInfo) return null;
     return (
       <Stack
         key={`info-${topicInfo.id}`}
@@ -498,7 +498,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.J
         {topicInfo?.hasQos && createLivelinessItem(topicInfo)}
       </Stack>
     );
-  }, [topicInfo]);
+  }, [topicInfo, getHostStyle, navCtx.setSelected]);
 
   return (
     <Stack direction="column" spacing={0} sx={{ alignItems: "left" }}>

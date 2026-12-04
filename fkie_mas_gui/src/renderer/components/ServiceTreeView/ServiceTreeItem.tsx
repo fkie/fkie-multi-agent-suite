@@ -183,7 +183,7 @@ export default function ServiceTreeItem({
             <Stack direction="row" style={getHostStyle(serviceInfo.nodeProviders[0]?.providerId)}>
               <Typography
                 variant="body2"
-                style={{ fontSize: "inherit", userSelect: "none"}}
+                style={{ fontSize: "inherit", userSelect: "none" }}
                 onClick={(e) => handleDoubleClickCopy(e, serviceInfo.name, "service name")}
               >
                 {namespace}

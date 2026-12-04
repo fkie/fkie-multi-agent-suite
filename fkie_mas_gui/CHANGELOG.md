@@ -1043,7 +1043,7 @@ Updated hostname detection for providers
 Changed: showRemoteNodes button removed; unconnected providers with remote nodes are now displayed
 Introduced MAS_CAPABILITY_GROUP environment variable
 Added proposal for MAS_CAPABILITY_GROUP in editor
-Fixed: change launch arguments using wheel in  a dialog with a lot of arguments
+Fixed: change launch arguments using wheel in a dialog with a lot of arguments
 Fixed: close on double ESC or onExit without saving editor changes
 Fixed: highlighting of the push-ros-namespace
 Fixed: detect changed files; return real paths for launch files

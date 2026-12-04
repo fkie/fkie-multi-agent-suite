@@ -62,7 +62,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): React.
     setValue(fixStringArray(val));
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should be triggered on mount
   useEffect(() => {
     if (!paramInfo.name) return;
     const nameParts = paramInfo.name.replaceAll("/", ".").replaceAll("..", ".").split(".");
@@ -71,6 +71,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): React.
     setTypedValue(toTypedValue(value));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toTypedValue is a function
   useEffect(() => {
     setTypedValue(toTypedValue(value));
   }, [value]);
@@ -80,7 +81,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): React.
       return Number.parseFloat(value) || 0.0;
     }
     if (paramInfo.type === "int") {
-      return Number.parseInt(value) | 0;
+      return Number.parseInt(value, 10) | 0;
     }
     return value;
   }
@@ -315,7 +316,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): React.
                 } else if (paramInfo.integer_range && paramInfo.integer_range.length === 1) {
                   range = paramInfo.integer_range[0];
                 }
-                return Number.parseInt(`${prev}`) + (range?.step || 1.0);
+                return Number.parseInt(`${prev}`, 10) + (range?.step || 1.0);
               });
             }
             if ("ArrowDown" === e.key && e.shiftKey) {
@@ -327,7 +328,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): React.
               } else if (paramInfo.integer_range && paramInfo.integer_range.length === 1) {
                 range = paramInfo.integer_range[0];
               }
-              setValue((prev) => Number.parseInt(`${prev}`) - (range?.step || 1.0));
+              setValue((prev) => Number.parseInt(`${prev}`, 10) - (range?.step || 1.0));
             }
           }}
         />

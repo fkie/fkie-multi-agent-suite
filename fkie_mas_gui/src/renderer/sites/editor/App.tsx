@@ -96,7 +96,7 @@ export default function EditorApp(): React.JSX.Element {
       return;
     }
     document.title = `Editor - ${getFileName(rootLaunch)}`;
-    const prov = new EditorProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port), false);
+    const prov = new EditorProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port, 10), false);
     setConnectingHost(`${prov.connection.uri}`);
     if (await prov.init()) {
       rosCtx.addProvider(prov);

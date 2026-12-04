@@ -14,7 +14,7 @@ function getHeadlessPort(): number {
   if (idx !== -1) {
     // Format: --headless-server-port=1234 or --headless-server-port 1234
     const val = process.argv[idx].includes("=") ? process.argv[idx].split("=")[1] : process.argv[idx + 1];
-    return Number.parseInt(val) || defaultPort;
+    return Number.parseInt(val, 10) || defaultPort;
   }
   return defaultPort; // default
 }

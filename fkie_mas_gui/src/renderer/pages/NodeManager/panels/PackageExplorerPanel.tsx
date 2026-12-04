@@ -231,7 +231,7 @@ export default function PackageExplorerPanel(): React.JSX.Element {
     if (!packagePath) return;
 
     const provider = rosCtx.getProviderById(providerId, false);
-    if (!provider || !provider.getPathList) return;
+    if (!provider?.getPathList) return;
 
     let fl: PathItem[] = await provider.getPathList(`${packagePath}/`);
 

@@ -142,7 +142,7 @@ export default function TopicTreeItem({
                   </Typography>
                 )}
                 <Typography variant="body2" sx={{ color: "inherit" }}>
-                  {converter(Number.parseInt(key))}
+                  {converter(Number.parseInt(key, 10))}
                 </Typography>
                 {index > 1 && (
                   <Typography variant="body2" sx={{ color: "inherit" }}>

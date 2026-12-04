@@ -105,25 +105,24 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
     if (ttydNodes && ttydNodes?.length > 0) {
       const splits = ttydNodes[0].name.split("-");
       if (splits && splits.length > 1) {
-        setTtydPort(Number.parseInt(splits[1]));
+        setTtydPort(Number.parseInt(splits[1], 10));
       }
     }
   }, [provider, rosCtx.mapProviderRosNodes]);
 
   // load commands initially
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should run on mount
   useEffect(() => {
     initializeTerminal(screen);
   }, []);
 
   // update the terminal every time the node screen changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is a trigger
   useEffect(() => {
     updateScreenName();
     updateTTYDPort();
   }, [rosCtx.mapProviderRosNodes]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   const getHostStyle = useCallback(
     function getHostStyle(): object {
       const base = {
@@ -143,10 +142,9 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
       }
       return base;
     },
-    [providerId, backgroundColor, colorizeHosts]
+    [providerId, backgroundColor, colorizeHosts, rosCtx.providerColor]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   const createTerminalView = useMemo(() => {
     return (
       <Box
@@ -239,7 +237,21 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
         )}
       </Box>
     );
-  }, [error, cmd, currentHost, id, initialCommands, nodeName, provider, sessionId, type, ttydPort, errorHighlighting]);
+  }, [
+    error,
+    cmd,
+    currentHost,
+    id,
+    initialCommands,
+    nodeName,
+    provider,
+    sessionId,
+    type,
+    ttydPort,
+    errorHighlighting,
+    getHostStyle,
+    rosCtx.getProviderById,
+  ]);
 
   return createTerminalView;
 }

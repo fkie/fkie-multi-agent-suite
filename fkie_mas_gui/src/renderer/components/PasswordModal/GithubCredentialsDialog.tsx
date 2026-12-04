@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 interface GithubCredentialsDialogProps {
   open: boolean;
@@ -12,31 +12,41 @@ export default function GithubCredentialsDialog(props: GithubCredentialsDialogPr
   const [token, setToken] = useState("");
   const [remember, setRemember] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
-    if (open) {
-      setUsername("");
-      setToken("");
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
+    if (!open) return undefined;
+    setUsername("");
+    setToken("");
+    const timer = setTimeout(() => inputRef.current?.focus(), 100);
+    // cancel the pending focus if the dialog closes before the timer fires
+    return () => clearTimeout(timer);
   }, [open]);
+
+  // close on Escape without a key handler on a static element
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onCancel]);
 
   if (!open) return null;
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleSubmit = (e?: React.FormEvent): void => {
     e?.preventDefault();
     if (username.trim() && token.trim()) {
       onSubmit(username.trim(), token.trim(), remember);
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") onCancel();
-  };
-
   return (
     <div
-      onKeyDown={handleKeyDown}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
       style={{
         position: "fixed",
         top: 0,
@@ -61,7 +71,9 @@ export default function GithubCredentialsDialog(props: GithubCredentialsDialogPr
           boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
         }}
       >
-        <h3 style={{ margin: "0 0 8px 0" }}>GitHub API Rate Limit Reached</h3>
+        <h3 id={titleId} style={{ margin: "0 0 8px 0" }}>
+          GitHub API Rate Limit Reached
+        </h3>
         <p style={{ margin: "0 0 16px 0", color: "#aaa", fontSize: "14px" }}>
           Please enter your GitHub credentials.
           <br />

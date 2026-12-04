@@ -46,7 +46,7 @@ export const getDefaultPortFromRos: (
   }
   let uriShift = 0;
   if (rosVersion === "1" && ros1MasterUri && ros1MasterUri !== "default") {
-    uriShift = (Number.parseInt(ros1MasterUri.split(":").slice(-1)[0]) - 11311) * 101;
+    uriShift = (Number.parseInt(ros1MasterUri.split(":").slice(-1)[0], 10) - 11311) * 101;
   }
   return rosVersion === "2" ? 35430 + domainId : 35685 + uriShift + domainId;
 };

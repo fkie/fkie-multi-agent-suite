@@ -399,7 +399,7 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
           <Select
             size="small"
             value={maxCount.toString()}
-            onChange={(e) => setMaxCount(Number.parseInt(e.target.value))}
+            onChange={(e) => setMaxCount(Number.parseInt(e.target.value, 10))}
             sx={{ fontSize: "0.7em" }}
           >
             {[25, 50, 100, 200, 500].map((v) => (

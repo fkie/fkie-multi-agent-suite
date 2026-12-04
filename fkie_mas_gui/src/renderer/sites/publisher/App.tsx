@@ -51,7 +51,7 @@ export default function PublisherApp(): React.JSX.Element {
       return;
     }
     document.title = `Publish - ${getFileName(topic)}`;
-    const prov = new PublisherProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port), false);
+    const prov = new PublisherProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port, 10), false);
     if (await prov.init()) {
       rosCtx.addProvider(prov);
       setPubInfo({

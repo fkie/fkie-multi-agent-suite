@@ -406,7 +406,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.El
               autoWidth={false}
               value={arrayItemsCount.toString()}
               onChange={(event) => {
-                setArrayItemsCount(Number.parseInt(event.target.value));
+                setArrayItemsCount(Number.parseInt(event.target.value, 10));
               }}
               size="small"
               sx={{ fontSize: "0.5em" }}
@@ -426,7 +426,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.El
               autoWidth={false}
               value={msgCount.toString()}
               onChange={(event) => {
-                setMsgCount(Number.parseInt(event.target.value));
+                setMsgCount(Number.parseInt(event.target.value, 10));
               }}
               size="small"
               sx={{ fontSize: "0.5em" }}

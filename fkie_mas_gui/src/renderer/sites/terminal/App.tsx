@@ -52,7 +52,7 @@ export default function TerminalApp(): React.JSX.Element {
     }
     const nodeName = node ? node : "bash";
     document.title = `${info} - ${nodeName}`;
-    const prov = new TerminalProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port), false);
+    const prov = new TerminalProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port, 10), false);
     setConnectingHost(`${prov.connection.uri}`);
     if (await prov.init()) {
       rosCtx.addProvider(prov);

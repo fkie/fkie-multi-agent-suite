@@ -163,7 +163,7 @@ export default function ProviderPanel(): React.JSX.Element {
     if (isElectron() && cliCtx.getArgument("headless") && !doStart) return;
     const doJoinWs = (cliCtx.getArgument("join-ws") as string).split(",");
     if (doStart || doJoin) {
-      const rosDomainId = Number.parseInt(`${cliCtx.getArgument("ros-domain-id") || rosCtx.rosInfo?.domainId}`);
+      const rosDomainId = Number.parseInt(`${cliCtx.getArgument("ros-domain-id") || rosCtx.rosInfo?.domainId}`, 10);
       const rosVersion = (cliCtx.getArgument("ros-version") as string) || rosCtx.rosInfo?.version;
       let rmwImplementation: string | undefined = cliCtx.getArgument("rmw-implementation") as string;
       if (!rmwImplementation || rmwImplementation === "RMW_IMPLEMENTATION") {
@@ -206,7 +206,7 @@ export default function ProviderPanel(): React.JSX.Element {
 
     for (const ws of doJoinWs) {
       const [host, portStr] = ws.split(":");
-      const port = Number.parseInt(portStr);
+      const port = Number.parseInt(portStr, 10);
       if (host && port) {
         const config = new ProviderLaunchConfiguration();
         config.params.host = host;
@@ -244,7 +244,7 @@ export default function ProviderPanel(): React.JSX.Element {
                 if (match?.[1]) {
                   domainId = Number.parseInt(match[1], 10);
                 } else {
-                  domainId = Number.parseInt(rosCtx.rosInfo?.domainId || "0");
+                  domainId = Number.parseInt(rosCtx.rosInfo?.domainId || "0", 10);
                 }
               }
               console.log(`found running mas-daemon with domain id ${domainId}`);

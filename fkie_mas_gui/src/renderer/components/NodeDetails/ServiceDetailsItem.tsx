@@ -67,7 +67,7 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): Rea
     updateServiceList();
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providerId, rosCtx.providers are trigger
   useEffect(() => {
     updateServiceList();
   }, [providerId, rosCtx.providers]);
@@ -88,9 +88,9 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): Rea
     [colorizeHosts, rosCtx.providerColor]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onServiceCallClick changes on every re-render
   const createInfo = useMemo(() => {
-    if (!serviceInfo) return <></>;
+    if (!serviceInfo) return null;
     let serviceName = serviceId.name;
     const fullNodeName = nodeName ? `${nodeName}/` : "";
     if (fullNodeName && serviceName.startsWith(fullNodeName)) {
@@ -135,11 +135,10 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): Rea
         </Stack>
       </Stack>
     );
-  }, [serviceInfo, showInfo]);
+  }, [serviceInfo, showInfo, logCtx, nodeName, serviceId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   const createExtendedInfo = useMemo(() => {
-    if (!serviceInfo) return <></>;
+    if (!serviceInfo) return null;
     return (
       <Stack
         key={`info-${serviceInfo.id}`}
@@ -193,7 +192,7 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): Rea
         })}
       </Stack>
     );
-  }, [serviceInfo]);
+  }, [serviceInfo, getHostStyle, navCtx.setSelected]);
 
   return (
     <Stack direction="column" spacing={0} sx={{ alignItems: "left" }}>

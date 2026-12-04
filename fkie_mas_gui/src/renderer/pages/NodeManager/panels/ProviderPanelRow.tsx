@@ -178,8 +178,8 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     return "green";
   }, []);
 
-  const generateDiagnosticsView = useCallback((): React.JSX.Element => {
-    if (!provider.isAvailable() || systemDiagnostics.length === 0) return <></>;
+  const generateDiagnosticsView = useCallback((): React.JSX.Element | null => {
+    if (!provider.isAvailable() || systemDiagnostics.length === 0) return null;
     const criticalDiagnostics = systemDiagnostics.filter((status) => getDiagnosticColor(status) !== "green");
     return (
       <Stack direction="row" spacing="0.1em" sx={{ alignItems: "center" }}>
@@ -394,8 +394,8 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     }
   }
 
-  function generateWarningsView(provider: Provider): React.JSX.Element {
-    if (!provider.warnings) return <></>;
+  function generateWarningsView(provider: Provider): React.JSX.Element | null {
+    if (!provider.warnings) return null;
     const warnings = provider.warnings.filter((group) => (group.warnings || []).length > 0);
     if (warnings.length > 0) {
       return (
@@ -415,7 +415,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         </Tooltip>
       );
     }
-    return <></>;
+    return null;
   }
 
   const getHostStyle = useCallback(

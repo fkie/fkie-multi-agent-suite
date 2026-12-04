@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/suspicious/noTemplateCurlyInString: same template as for typescript */
 import { Monaco } from "@monaco-editor/react";
 import { languages } from "monaco-editor";
 import { TFileRange } from "@/types/FileRange";

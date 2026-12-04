@@ -52,7 +52,7 @@ export default function SubscriberApp(): React.JSX.Element {
       return;
     }
     document.title = `Echo - ${getFileName(topic)}`;
-    const prov = new SubscriberProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port), false);
+    const prov = new SubscriberProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port, 10), false);
     setConnectingHost(`${prov.connection.uri}`);
     if (await prov.init()) {
       rosCtx.addProvider(prov);
