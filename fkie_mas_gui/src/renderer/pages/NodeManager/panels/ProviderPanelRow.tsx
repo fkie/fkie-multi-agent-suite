@@ -85,6 +85,34 @@ function diagIcon(status: TDiagStatus, color: string): React.JSX.Element {
   return <NetworkCheckIcon sx={sx} />;
 }
 
+function getDelayColor(delay: number): string {
+  if (delay < 0.1) {
+    return "green";
+  }
+  if (delay < 0.5) {
+    return "orange";
+  }
+  return "red";
+}
+
+function formatDelay(delay: number): string {
+  const dp = delay > 0 ? delay : delay * -1.0;
+  if (dp < 0.001) {
+    return `${(dp * 1000.0).toFixed(1)}ms`;
+  }
+  if (dp < 0.5) {
+    return `${(dp * 1000.0).toFixed(0)}ms`;
+  }
+  return `${dp.toFixed(0)}s`;
+}
+
+function getDiagnosticColor(status: TDiagStatus): string {
+  if (status.level >= 3) return "grey";
+  if (status.level >= 2) return "red";
+  if (status.level === 1) return "orange";
+  return "green";
+}
+
 interface ProviderPanelRowProps {
   provider: Provider;
 }
@@ -123,17 +151,20 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     [rosCtx]
   );
 
-  async function showDaemonLog(provider: Provider): Promise<void> {
+  const showDaemonLog = useCallback(async (provider: Provider): Promise<void> => {
     await window.commandExecutor?.execTerminal(
       provider.isLocalHost ? null : { host: provider.host() },
       "'show daemon log'",
       `ros2 run fkie_mas_daemon mas-remote-node.py --show_ros_log /mas/_daemon_${provider.connection.domainId}_{HOST}`
     );
-  }
+  }, []);
 
-  async function handleJoinProvider(provider: Provider): Promise<void> {
-    await rosCtx.connectToProvider(provider);
-  }
+  const handleJoinProvider = useCallback(
+    async (provider: Provider): Promise<void> => {
+      await rosCtx.connectToProvider(provider);
+    },
+    [rosCtx]
+  );
 
   const debouncedCallbackUpdateDelay = useDebounceCallback(() => {
     forceUpdate();
@@ -171,12 +202,32 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     }
   });
 
-  const getDiagnosticColor = useCallback((status: TDiagStatus): string => {
-    if (status.level >= 3) return "grey";
-    if (status.level >= 2) return "red";
-    if (status.level === 1) return "orange";
-    return "green";
-  }, []);
+  const onProviderMenuClick = useCallback(
+    async (actionType: EMenuProvider, provider: Provider): Promise<void> => {
+      if (actionType === EMenuProvider.INFO) {
+        const nodes = Array.from(rosCtx.nodeMap)
+          .filter((value: [string, RosNode]) => {
+            return value[0].startsWith(provider.id);
+          })
+          .map((value) => {
+            return value[0];
+          });
+        navCtx.setSelected("provider-panel", [provider.id, ...nodes], true);
+        if (dedicatedTabsFor === "HOSTS") {
+          emitSelectTab({ tabId: `${LAYOUT_TABS.DOMAIN}-${provider.id}` });
+          emitSelectTab({ tabId: `${LAYOUT_TABS.NODES}-${provider.id}` });
+        } else {
+          emitSelectTab({ tabId: `${LAYOUT_TABS.DOMAIN}-${provider.connection.domainId}` });
+          emitSelectTab({ tabId: `${LAYOUT_TABS.NODES}-${provider.connection.domainId}` });
+        }
+        return;
+      }
+      if (actionType === EMenuProvider.DELETE) {
+        // rosCtx.removeProvider(providerId);
+      }
+    },
+    [rosCtx.nodeMap, dedicatedTabsFor, navCtx.setSelected]
+  );
 
   const generateDiagnosticsView = useCallback((): React.JSX.Element | null => {
     if (!provider.isAvailable() || systemDiagnostics.length === 0) return null;
@@ -220,106 +271,83 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         })}
       </Stack>
     );
-  }, [provider, systemDiagnostics]);
+  }, [provider, systemDiagnostics, onProviderMenuClick]);
 
-  async function onProviderMenuClick(actionType: EMenuProvider, provider: Provider): Promise<void> {
-    if (actionType === EMenuProvider.INFO) {
-      const nodes = Array.from(rosCtx.nodeMap)
-        .filter((value: [string, RosNode]) => {
-          return value[0].startsWith(provider.id);
-        })
-        .map((value) => {
-          return value[0];
-        });
-      navCtx.setSelected("provider-panel", [provider.id, ...nodes], true);
-      if (dedicatedTabsFor === "HOSTS") {
-        emitSelectTab({ tabId: `${LAYOUT_TABS.DOMAIN}-${provider.id}` });
-        emitSelectTab({ tabId: `${LAYOUT_TABS.NODES}-${provider.id}` });
-      } else {
-        emitSelectTab({ tabId: `${LAYOUT_TABS.DOMAIN}-${provider.connection.domainId}` });
-        emitSelectTab({ tabId: `${LAYOUT_TABS.NODES}-${provider.connection.domainId}` });
-      }
-      return;
-    }
-    if (actionType === EMenuProvider.DELETE) {
-      // rosCtx.removeProvider(providerId);
-    }
-  }
+  const generateStatusView = useCallback(
+    (provider: Provider): React.JSX.Element => {
+      switch (provider.connectionState) {
+        case ConnectionState.STATES.SERVER_CONNECTED:
+        case ConnectionState.STATES.SUBSCRIPTIONS_REGISTERED:
+        case ConnectionState.STATES.CONNECTING:
+          setTimeout(() => {
+            forceUpdate();
+          }, 3000);
+          return (
+            <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", paddingRight: "0.5em" }}>
+              <Tooltip title="Connecting" placement="bottom" disableInteractive>
+                <span style={{ color: "blue" }}>connecting</span>
+              </Tooltip>
 
-  function generateStatusView(provider: Provider): React.JSX.Element {
-    switch (provider.connectionState) {
-      case ConnectionState.STATES.SERVER_CONNECTED:
-      case ConnectionState.STATES.SUBSCRIPTIONS_REGISTERED:
-      case ConnectionState.STATES.CONNECTING:
-        setTimeout(() => {
-          forceUpdate();
-        }, 3000);
-        return (
-          <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", paddingRight: "0.5em" }}>
-            <Tooltip title="Connecting" placement="bottom" disableInteractive>
-              <span style={{ color: "blue" }}>connecting</span>
-            </Tooltip>
+              <CircularProgress size="1em" />
+              <Tooltip title="cancel" placement="bottom" disableInteractive>
+                <IconButton
+                  onClick={() => {
+                    closeProviderHandler(provider.id);
+                  }}
+                  size="small"
+                >
+                  <HighlightOffIcon fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          );
+        case ConnectionState.STATES.STARTING:
+          setTimeout(() => {
+            forceUpdate();
+          }, 3000);
+          return (
+            <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", paddingRight: "0.5em" }}>
+              <div style={{ color: "blue" }}>{provider.connectionState}</div>
+              <CircularProgress size="1em" />
+            </Stack>
+          );
+        case ConnectionState.STATES.CONNECTED:
+          return (
+            <Stack direction="row" sx={{ alignItems: "center" }}>
+              {/* <div style={{ color: 'green' }}>{provider.connectionState}</div> */}
+              <CheckIcon style={{ color: "green", fontSize: "0.6em" }} />
 
-            <CircularProgress size="1em" />
-            <Tooltip title="cancel" placement="bottom" disableInteractive>
-              <IconButton
-                onClick={() => {
-                  closeProviderHandler(provider.id);
-                }}
-                size="small"
-              >
-                <HighlightOffIcon fontSize="inherit" />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        );
-      case ConnectionState.STATES.STARTING:
-        setTimeout(() => {
-          forceUpdate();
-        }, 3000);
-        return (
-          <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", paddingRight: "0.5em" }}>
-            <div style={{ color: "blue" }}>{provider.connectionState}</div>
-            <CircularProgress size="1em" />
-          </Stack>
-        );
-      case ConnectionState.STATES.CONNECTED:
-        return (
-          <Stack direction="row" sx={{ alignItems: "center" }}>
-            {/* <div style={{ color: 'green' }}>{provider.connectionState}</div> */}
-            <CheckIcon style={{ color: "green", fontSize: "0.6em" }} />
-
-            <Tooltip title="Disconnect" placement="bottom" disableInteractive>
-              <IconButton
-                onClick={() => {
-                  closeProviderHandler(provider.id);
-                }}
-                size="small"
-              >
-                <HighlightOffIcon fontSize="inherit" />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        );
-      case ConnectionState.STATES.AUTHZ:
-        return (
-          <Stack direction="row" sx={{ alignItems: "center" }}>
-            <Tooltip title={`Can't access remote host! Wrong SSH credentials?`} placement="bottom" disableInteractive>
-              <Button
-                color="error"
-                style={{ textTransform: "none" }}
-                onClick={() => {
-                  // TODO: add information panel how to configure SSH
-                }}
-                variant="text"
-                size="small"
-              >
-                <Typography noWrap variant="body2">
-                  {provider.connectionState}
-                </Typography>
-              </Button>
-            </Tooltip>
-            {/* <Tooltip title="Start daemon" placement="bottom" disableInteractive>
+              <Tooltip title="Disconnect" placement="bottom" disableInteractive>
+                <IconButton
+                  onClick={() => {
+                    closeProviderHandler(provider.id);
+                  }}
+                  size="small"
+                >
+                  <HighlightOffIcon fontSize="inherit" />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          );
+        case ConnectionState.STATES.AUTHZ:
+          return (
+            <Stack direction="row" sx={{ alignItems: "center" }}>
+              <Tooltip title={`Can't access remote host! Wrong SSH credentials?`} placement="bottom" disableInteractive>
+                <Button
+                  color="error"
+                  style={{ textTransform: "none" }}
+                  onClick={() => {
+                    // TODO: add information panel how to configure SSH
+                  }}
+                  variant="text"
+                  size="small"
+                >
+                  <Typography noWrap variant="body2">
+                    {provider.connectionState}
+                  </Typography>
+                </Button>
+              </Tooltip>
+              {/* <Tooltip title="Start daemon" placement="bottom" disableInteractive>
               <IconButton
                 sx={{ color: "default" }}
                 onClick={() => {
@@ -329,94 +357,99 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
                 <PlayCircleOutlineIcon fontSize="inherit" />
               </IconButton>
             </Tooltip> */}
-          </Stack>
-        );
-      case ConnectionState.STATES.LOST:
-      case ConnectionState.STATES.UNSUPPORTED:
-      case ConnectionState.STATES.UNREACHABLE:
-      case ConnectionState.STATES.ERRORED: {
-        return (
-          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "center" }}>
-            {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
-              <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
+            </Stack>
+          );
+        case ConnectionState.STATES.LOST:
+        case ConnectionState.STATES.UNSUPPORTED:
+        case ConnectionState.STATES.UNREACHABLE:
+        case ConnectionState.STATES.ERRORED: {
+          return (
+            <Stack direction="row" sx={{ alignItems: "center", justifyContent: "center" }}>
+              {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
+                <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
+                  <IconButton
+                    color="default"
+                    onClick={() => {
+                      showDaemonLog(provider);
+                    }}
+                  >
+                    <TextSnippetOutlinedIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
+              )}
+
+              <Tooltip title="Join to running daemon" placement="bottom" disableInteractive>
                 <IconButton
                   color="default"
                   onClick={() => {
-                    showDaemonLog(provider);
+                    handleJoinProvider(provider);
                   }}
                 >
-                  <TextSnippetOutlinedIcon fontSize="inherit" />
+                  <JoinFullIcon fontSize="inherit" />
                 </IconButton>
               </Tooltip>
-            )}
+            </Stack>
+          );
+        }
+        default:
+          return (
+            <Stack direction="row" sx={{ alignItems: "center" }}>
+              <div style={{ color: "grey" }}>{provider.connectionState}</div>
+              {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
+                <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
+                  <IconButton
+                    color="default"
+                    onClick={() => {
+                      showDaemonLog(provider);
+                    }}
+                  >
+                    <TextSnippetOutlinedIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
+              )}
+              <Tooltip title="Join to running daemon" placement="bottom" disableInteractive>
+                <IconButton
+                  color="default"
+                  onClick={() => {
+                    handleJoinProvider(provider);
+                  }}
+                >
+                  <JoinFullIcon sx={{ fontSize: "inherit" }} />
+                </IconButton>
+              </Tooltip>
+            </Stack>
+          );
+      }
+    },
+    [closeProviderHandler, handleJoinProvider, rosCtx.rosInfo, showDaemonLog]
+  );
 
-            <Tooltip title="Join to running daemon" placement="bottom" disableInteractive>
-              <IconButton
-                color="default"
-                onClick={() => {
-                  handleJoinProvider(provider);
-                }}
-              >
-                <JoinFullIcon fontSize="inherit" />
-              </IconButton>
-            </Tooltip>
-          </Stack>
+  const generateWarningsView = useCallback(
+    (provider: Provider): React.JSX.Element | null => {
+      if (!provider.warnings) return null;
+      const warnings = provider.warnings.filter((group) => (group.warnings || []).length > 0);
+      if (warnings.length > 0) {
+        return (
+          <Tooltip
+            title={`Provider reports warning for ${warnings.map((item) => item.id)}`}
+            placement="bottom"
+            disableInteractive
+          >
+            <IconButton
+              sx={{ color: "default" }}
+              onClick={() => {
+                onProviderMenuClick(EMenuProvider.INFO, provider);
+              }}
+            >
+              <WarningAmberIcon sx={{ color: "warning", fontSize: "inherit" }} />
+            </IconButton>
+          </Tooltip>
         );
       }
-      default:
-        return (
-          <Stack direction="row" sx={{ alignItems: "center" }}>
-            <div style={{ color: "grey" }}>{provider.connectionState}</div>
-            {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
-              <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
-                <IconButton
-                  color="default"
-                  onClick={() => {
-                    showDaemonLog(provider);
-                  }}
-                >
-                  <TextSnippetOutlinedIcon fontSize="inherit" />
-                </IconButton>
-              </Tooltip>
-            )}
-            <Tooltip title="Join to running daemon" placement="bottom" disableInteractive>
-              <IconButton
-                color="default"
-                onClick={() => {
-                  handleJoinProvider(provider);
-                }}
-              >
-                <JoinFullIcon sx={{ fontSize: "inherit" }} />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        );
-    }
-  }
-
-  function generateWarningsView(provider: Provider): React.JSX.Element | null {
-    if (!provider.warnings) return null;
-    const warnings = provider.warnings.filter((group) => (group.warnings || []).length > 0);
-    if (warnings.length > 0) {
-      return (
-        <Tooltip
-          title={`Provider reports warning for ${warnings.map((item) => item.id)}`}
-          placement="bottom"
-          disableInteractive
-        >
-          <IconButton
-            sx={{ color: "default" }}
-            onClick={() => {
-              onProviderMenuClick(EMenuProvider.INFO, provider);
-            }}
-          >
-            <WarningAmberIcon sx={{ color: "warning", fontSize: "inherit" }} />
-          </IconButton>
-        </Tooltip>
-      );
-    }
-    return null;
-  }
+      return null;
+    },
+    [onProviderMenuClick]
+  );
 
   const getHostStyle = useCallback(
     (provider: Provider) => {
@@ -475,32 +508,12 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     return "grey";
   }, [settingsCtx.MIN_VERSION_DAEMON, provider]);
 
-  const getDelayColor = useCallback((delay: number) => {
-    if (delay < 0.1) {
-      return "green";
-    }
-    if (delay < 0.5) {
-      return "orange";
-    }
-    return "red";
-  }, []);
-
-  const formatDelay = useCallback((delay: number) => {
-    const dp = delay > 0 ? delay : delay * -1.0;
-    if (dp < 0.001) {
-      return `${(dp * 1000.0).toFixed(1)}ms`;
-    }
-    if (dp < 0.5) {
-      return `${(dp * 1000.0).toFixed(0)}ms`;
-    }
-    return `${dp.toFixed(0)}s`;
-  }, []);
-
   const createTableRow = useMemo(() => {
     const domainTitle = provider.rosVersion === "2" ? "ROS_DOMAIN_ID" : "Network ID";
     return (
       <TableRow
         key={provider.id}
+        sx={{ ariaLabel: updated }}
         style={{
           display: "flex",
           padding: 0,
@@ -533,6 +546,10 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
                     <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>daemon websocket port:</Typography>
                     <Typography sx={{ fontSize: "inherit" }}>{provider.connection.port}</Typography>
                   </Stack>
+                  <Stack direction="row" spacing={"0.2em"}>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>COLCON_PREFIX_PATH:</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>{`${provider.systemEnv.COLCON_PREFIX_PATH}`}</Typography>
+                  </Stack>{" "}
                   <Stack direction="row" spacing={"0.2em"}>
                     <Typography sx={{ fontSize: "inherit" }}>{provider.additionInfo}</Typography>
                   </Stack>
@@ -680,7 +697,24 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         </TableCell>
       </TableRow>
     );
-  }, [provider, providersActivity, updated, systemDiagnostics]);
+  }, [
+    provider,
+    providersActivity,
+    updated,
+    // systemDiagnostics,
+    auCtx.getUpdateCli,
+    generateDiagnosticsView,
+    generateWarningsView,
+    generateStatusView,
+    getHostStyle,
+    getVersionColor,
+    isNewerVersion,
+    isOlderVersion,
+    navCtx.openTerminal,
+    onProviderMenuClick,
+    rosCtx.removeProvider,
+    settingsCtx.MIN_VERSION_DAEMON,
+  ]);
 
   return createTableRow;
 }

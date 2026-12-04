@@ -9,6 +9,9 @@ import { CommandExecutorEvents, TCommandExecutor, TSystemInfo } from "@/types";
 import CommandLine from "./CommandLine";
 import { SystemInfo } from "./SystemInfo";
 
+/** Shell used for local commands: "source" is a bash builtin and missing in dash (/bin/sh). */
+const LOCAL_SHELL: string | boolean = process.platform === "win32" ? true : "/bin/bash";
+
 type TTerminalSpec = {
   bin: string;
   /** args before the command, e.g. title/hold */
@@ -303,7 +306,7 @@ export default class CommandExecutor implements TCommandExecutor {
           let resultString = "";
           log.info(`<cmd>${command}`);
           const child = spawn(command, [], {
-            shell: true,
+            shell: LOCAL_SHELL,
             stdio: stdioOptions,
             detached: false,
           });

@@ -18,6 +18,49 @@ import { EVENT_PROVIDER_WARNINGS } from "@/renderer/providers/eventTypes";
 import { generateUniqueId, tsStr } from "@/renderer/utils";
 import { envEntryToStr, JSONObject, TSystemInfo } from "@/types";
 
+/** filter dictionaries with system information by given filter */
+function filterNestObject(item: TSystemInfo | JSONObject | null, filter: string): TSystemInfo | JSONObject | null {
+  if (!item) return item;
+  return Object.keys(item).reduce((object, key) => {
+    let addKey = false;
+    let nested = item[key];
+    switch (typeof nested) {
+      case "object":
+        nested = filterNestObject(item[key], filter);
+        if (!["{}", "null"].includes(JSON.stringify(nested))) {
+          addKey = true;
+        }
+        break;
+      case "string":
+        if (nested?.toLocaleLowerCase().includes(filter)) {
+          addKey = true;
+        }
+        break;
+      case "number":
+        if (nested.toString().toLocaleLowerCase().includes(filter)) {
+          addKey = true;
+        }
+        break;
+      case "function":
+        nested = nested();
+        if (nested?.toLocaleLowerCase().includes(filter)) {
+          addKey = true;
+        }
+        break;
+      default:
+        break;
+    }
+    if (key.toLocaleLowerCase().includes(filter)) {
+      addKey = true;
+    }
+    if (addKey) {
+      Object.assign(object, { [key]: nested });
+      return object;
+    }
+    return object;
+  }, {});
+}
+
 interface SystemInformationPanelProps {
   providerId?: string;
 }
@@ -49,54 +92,11 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
   const [backgroundColor] = useSetting<string>("backgroundColor");
 
-  /** filter dictionaries with system information by given filter */
-  function filterNestObject(item: TSystemInfo | JSONObject | null): TSystemInfo | JSONObject | null {
-    if (!item) return item;
-    return Object.keys(item).reduce((object, key) => {
-      let addKey = false;
-      let nested = item[key];
-      switch (typeof nested) {
-        case "object":
-          nested = filterNestObject(item[key]);
-          if (!["{}", "null"].includes(JSON.stringify(nested))) {
-            addKey = true;
-          }
-          break;
-        case "string":
-          if (nested?.toLocaleLowerCase().includes(filter)) {
-            addKey = true;
-          }
-          break;
-        case "number":
-          if (nested.toString().toLocaleLowerCase().includes(filter)) {
-            addKey = true;
-          }
-          break;
-        case "function":
-          nested = nested();
-          if (nested?.toLocaleLowerCase().includes(filter)) {
-            addKey = true;
-          }
-          break;
-        default:
-          break;
-      }
-      if (key.toLocaleLowerCase().includes(filter)) {
-        addKey = true;
-      }
-      if (addKey) {
-        Object.assign(object, { [key]: nested });
-        return object;
-      }
-      return object;
-    }, {});
-  }
-
   useEffect(() => {
     if (provider?.isLocalHost) {
-      setSystemInfoContent(filterNestObject(rosCtx.systemInfo));
+      setSystemInfoContent(filterNestObject(rosCtx.systemInfo, filter));
     }
-  }, [provider, filter]);
+  }, [provider, filter, rosCtx.systemInfo]);
 
   const updateWarnings: () => void = useCallback(() => {
     if (!provider) return;
@@ -131,6 +131,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
       } else {
         infoContent.NETWORK_ID = provider.rosState.ros_domain_id ? provider.rosState.ros_domain_id : "unknown";
       }
+      infoContent.COLCON_PREFIX_PATH = provider.systemEnv.COLCON_PREFIX_PATH;
       infoContent["System Information"] = JSON.parse(JSON.stringify(provider.systemInfo));
       infoContent["System Environment"] = JSON.parse(JSON.stringify(provider.systemEnv));
       // infoContent['Platform details'] = provider.platform_details;
@@ -140,10 +141,10 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
       }
       const versionDate = provider.daemonVersion.date ? ` (${provider.daemonVersion.date})` : "";
       infoContent["Daemon version"] = `${provider.daemonVersion.version}${versionDate}`;
-      setProviderDetails(filterNestObject(infoContent));
+      setProviderDetails(filterNestObject(infoContent, filter));
       updateWarnings();
     }
-  }, [provider, filter]);
+  }, [provider, filter, updateWarnings]);
 
   useEffect(() => {
     setProvider(rosCtx.getProviderById(providerId));
@@ -166,6 +167,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
   const createProviderDetailsView = useMemo(() => {
     if (!provider) return null;
     const rmwImplementation = provider.systemEnv.RMW_IMPLEMENTATION as string;
+    const colconPrefixPath = provider.systemEnv.COLCON_PREFIX_PATH as string;
     let envPrefix = "";
     if (provider) {
       envPrefix = provider.startConfiguration?.getEnvPrefix() || "";
@@ -231,6 +233,17 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
                 title="RMW_IMPLEMENTATION:"
                 // title={`${RosNodeStatusInfo[node.status]}`}
                 text={rmwImplementation}
+                wrap
+              />
+            </Stack>
+          )}
+          {colconPrefixPath && (
+            <Stack direction="row" spacing={0.5}>
+              <Tag
+                color={"default"}
+                title="COLCON_PREFIX_PATH:"
+                // title={`${RosNodeStatusInfo[node.status]}`}
+                text={colconPrefixPath}
                 wrap
               />
             </Stack>
@@ -383,6 +396,9 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
     useDarkMode,
     providerWarnings,
     backgroundColor,
+    getHostStyle,
+    providerId,
+    setShowProviderDetails,
   ]);
 
   return createProviderDetailsView;

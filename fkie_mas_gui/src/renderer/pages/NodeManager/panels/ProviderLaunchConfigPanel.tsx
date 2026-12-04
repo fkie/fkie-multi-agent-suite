@@ -45,10 +45,34 @@ import {
   RMW_SELECTIONS,
   RmwSelection,
   TProviderLaunchParams,
+  WS_SELECTIONS,
+  WsSelection,
   ZENOH_SELECTIONS,
   ZenohEnvSelection,
 } from "@/renderer/models/ProviderLaunchConfiguration";
 import { emitCloseComponent } from "../../../components/layout/events";
+
+function host2host(host: string | THostIp): THostIp {
+  if (Object.keys(host).includes("host")) {
+    return host as THostIp;
+  }
+  return { host: host } as THostIp;
+}
+
+function host2string(host: string | THostIp): string {
+  if (Object.keys(host).includes("host")) {
+    return `${(host as THostIp).host}`;
+  }
+  return host as string;
+}
+
+function host2label(host: string | THostIp): string {
+  if (Object.keys(host).includes("host")) {
+    const ho: THostIp = host as THostIp;
+    return `${ho.host}${ho.ip ? ` | ${ho.ip}` : ""}`;
+  }
+  return host as string;
+}
 
 const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
   ({ theme }) => ({
@@ -128,6 +152,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     }) || []
   );
   const [selectedRmw, setSelectedRmw] = useState<RmwSelection>(launchCfg.params.rmw.selected || "RMW_IMPLEMENTATION");
+  const [selectedWs, setSelectedWs] = useState<WsSelection>(launchCfg.params.workspace ?? "");
   const [selectedZenohEnv, setSelectedZenohEnv] = useState<ZenohEnvSelection>(
     launchCfg.params.rmw.zenoh?.overrideEnv || ""
   );
@@ -183,6 +208,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }, [rosCtx.systemInfo]);
 
   // the environment is only valid for the local host
+  // biome-ignore lint/correctness/useExhaustiveDependencies: different trigger to update isLocalHost
   const isLocalHost = useMemo(() => {
     const host = launchCfg.params.host;
     return !host || host === "localhost" || host === "127.0.0.1";
@@ -190,6 +216,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
 
   const showZenohEnvWarning = !!zenohConfigOverrideEnv && isLocalHost;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should run on mount
   useEffect(() => {
     updateStartParameter();
     updateTopics();
@@ -198,7 +225,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   useEffect(() => {
     launchCfg.params.host = selectedHost?.host || selectedHost?.ip || "";
     forceValuesUpdate();
-  }, [selectedHost]);
+  }, [selectedHost, launchCfg.params]);
 
   const saveLaunchConfiguration = useCallback(
     (config: ProviderLaunchConfiguration) => {
@@ -256,21 +283,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     }
     setTSList(Array.from(newAcTsSet));
     setTopicList(Array.from(newAcTopicSet));
-  }
-
-  function host2string(host: string | THostIp): string {
-    if (Object.keys(host).includes("host")) {
-      return `${(host as THostIp).host}`;
-    }
-    return host as string;
-  }
-
-  function host2label(host: string | THostIp): string {
-    if (Object.keys(host).includes("host")) {
-      const ho: THostIp = host as THostIp;
-      return `${ho.host}${ho.ip ? ` | ${ho.ip}` : ""}`;
-    }
-    return host as string;
   }
 
   useEffect(() => {
@@ -375,6 +387,11 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }
 
   useEffect(() => {
+    launchCfg.params.workspace = selectedWs;
+    updateStartParameter();
+  }, [selectedWs, launchCfg, updateStartParameter]);
+
+  useEffect(() => {
     const fromEnv = selectedRmw === "RMW_IMPLEMENTATION";
     if (fromEnv) {
       launchCfg.params.rmw.current = rosCtx.rosInfo?.rmwImplementation as RmwSelection;
@@ -476,12 +493,52 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     );
   }, [hostList, selectedHost]);
 
+  const createWorkspaceSelector = useMemo(() => {
+    return (
+      <Stack
+        direction="row"
+        spacing={1}
+        style={{ flexGrow: 1, alignItems: "center" }} // optional: horizontales Scrollen erlauben
+      >
+        <Autocomplete
+          id="autocomplete-ws"
+          size="small"
+          autoHighlight
+          handleHomeEndKeys={false}
+          options={WS_SELECTIONS}
+          value={selectedWs}
+          sx={{ minWidth: 250 }} // optional: horizontales Scrollen erlauben
+          renderInput={(params) => <TextField {...params} variant="standard" label="source workspace" />}
+          onInputChange={(_event, newInputValue) => {
+            setSelectedWs(newInputValue as WsSelection);
+          }}
+        />
+
+        {selectedWs === "" && !rosCtx.rosInfo?.distro && (
+          <Typography color="warning" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+            No sourced ROS environment found. Source it in your ~/.bashrc or select which setup file to source.
+          </Typography>
+        )}
+        {rosCtx.rosInfo?.distro && (
+          <Typography color="success" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+            {`ROS distro (local): ${rosCtx.rosInfo?.distro}`}
+          </Typography>
+        )}
+        {selectedWs !== "" && (
+          <Typography color="primary" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+            {`Adds 'source ${selectedWs}' to the start environment.`}
+          </Typography>
+        )}
+      </Stack>
+    );
+  }, [selectedWs, rosCtx.rosInfo]);
+
   const createRMWSelector = useMemo(() => {
     return (
       <Stack
         direction="row"
         spacing={1}
-        sx={{ flexGrow: 1, alignItems: "center" }} // optional: horizontales Scrollen erlauben
+        style={{ flexGrow: 1, alignItems: "center" }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-rmw"
@@ -497,7 +554,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           }}
         />
 
-        <Typography sx={{ whiteSpace: "nowrap", flexGrow: 1 }}>
+        <Typography style={{ color: "grey", whiteSpace: "nowrap", flexGrow: 1 }}>
           {selectedRmw === "RMW_IMPLEMENTATION"
             ? rosCtx.rosInfo?.rmwImplementation
               ? `from environment: ${rosCtx.rosInfo?.rmwImplementation}`
@@ -507,13 +564,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
       </Stack>
     );
   }, [selectedRmw, rosCtx.rosInfo]);
-
-  function host2host(host: string | THostIp): THostIp {
-    if (Object.keys(host).includes("host")) {
-      return host as THostIp;
-    }
-    return { host: host } as THostIp;
-  }
 
   const createZenohEnvSelector = useMemo(() => {
     return (
@@ -607,7 +657,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         )}
       </Stack>
     );
-  }, [selectedZenohEnv, selectedZenohHosts, rosCtx.rosInfo]);
+  }, [selectedZenohEnv, selectedZenohHosts, hostList]);
 
   const createCycloneEnvSelector = useMemo(() => {
     return (
@@ -633,7 +683,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         />
       </Stack>
     );
-  }, [selectedCycloneEnv, rosCtx.rosInfo]);
+  }, [selectedCycloneEnv]);
 
   const createEnvOverride = useMemo(() => {
     return (
@@ -659,7 +709,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         />
       </Stack>
     );
-  }, [envOverride, rosCtx.rosInfo]);
+  }, [envOverride]);
 
   return (
     <Stack spacing={1} sx={{ backgroundColor: backgroundColor, pr: 1, pl: 1, height: "100%", overflow: "auto" }}>
@@ -1323,6 +1373,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                     </AccordionDetails>
                   </Accordion>
                 )}
+                <Divider />
+                <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: "auto" }}>{createWorkspaceSelector}</Box>
                 <Divider />
                 <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: "auto" }}>{createRMWSelector}</Box>
 
