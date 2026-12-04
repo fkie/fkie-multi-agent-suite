@@ -93,7 +93,7 @@ export interface IGroupEntry {
   forceExpanded: boolean;
 }
 
-export default function GuiPanel(): JSX.Element {
+export default function GuiPanel(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const appStateCtx = useAppStateContext();
   const settingsCtx = useSettingsContext();
@@ -160,7 +160,7 @@ export default function GuiPanel(): JSX.Element {
   /* ================ Export ================ */
 
   const handleOpenExportDialog = useCallback(() => {
-    // Pre-select all namespaces
+    // Preselect all namespaces
     setExportSelectedNamespaces(new Set(namespaces));
     setExportSettings(true);
     setExportDialogOpen(true);
@@ -254,7 +254,7 @@ export default function GuiPanel(): JSX.Element {
         setImportPreview(parsed);
       }
 
-      // Pre-select everything that's available in the file
+      // Preselect everything that's available in the file
       setImportSettings(!!parsed.settings);
       setImportSelectedNamespaces(new Set(parsed.appState ? Object.keys(parsed.appState) : []));
       setImportDialogOpen(true);
@@ -355,7 +355,7 @@ export default function GuiPanel(): JSX.Element {
 
   const createButtons = useMemo(() => {
     return (
-      <Stack direction="row" spacing={0.5} alignItems="center">
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         <Tooltip title="Export" placement="left" disableInteractive>
           <IconButton
             size="small"
@@ -392,8 +392,8 @@ export default function GuiPanel(): JSX.Element {
 
   const generateContent = useMemo(() => {
     return (
-      <Stack height="100%" width="99%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+      <Stack sx={{ height: "100%", width: "99%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && createButtons}
           <SearchBar
             onSearch={(value) => setFilter(value.toLocaleLowerCase())}
@@ -471,7 +471,7 @@ export default function GuiPanel(): JSX.Element {
             disableConfirm={!resetSettings && resetSelectedNamespaces.size === 0}
           />
         </Stack>
-        <Box height="100%" width="100%" overflow="auto">
+        <Box sx={{ height: "100%", width: "100%", overflow: "auto" }}>
           {grouped.map(({ group, params, forceExpanded }) => {
             return (
               <Accordion
@@ -483,7 +483,7 @@ export default function GuiPanel(): JSX.Element {
                   <Typography style={{ fontWeight: "inherit" }}>{group}</Typography>
                 </AccordionSummary>
                 <AccordionDetails>
-                  <Stack margin={0} spacing={"0.7em"}>
+                  <Stack spacing={"0.7em"} sx={{ margin: 0 }}>
                     {params.map(({ name, param }) => {
                       if (Array.isArray(param.options)) {
                         return (
@@ -502,7 +502,7 @@ export default function GuiPanel(): JSX.Element {
                                 {param.description && (
                                   <Typography sx={{ typography: "body2" }}>{param.description}</Typography>
                                 )}
-                                <Stack direction="row" alignItems="center">
+                                <Stack direction="row" sx={{ alignItems: "center" }}>
                                   <Autocomplete
                                     key={name}
                                     disablePortal={false}
@@ -563,7 +563,7 @@ export default function GuiPanel(): JSX.Element {
                                 {param.description && (
                                   <Typography sx={{ typography: "body2" }}>{param.description}</Typography>
                                 )}
-                                <Stack direction="row" alignItems="center">
+                                <Stack direction="row" sx={{ alignItems: "center" }}>
                                   <Autocomplete
                                     id={param.label}
                                     size="small"
@@ -624,7 +624,7 @@ export default function GuiPanel(): JSX.Element {
                                   }
                                   sx={{ margin: 0 }}
                                   label={
-                                    <Stack direction="row" alignItems="center">
+                                    <Stack direction="row" sx={{ alignItems: "center" }}>
                                       {param.default && param.default !== settingsCtx.get(name) && (
                                         <Tooltip title="Restore default value" placement="bottom" disableInteractive>
                                           <IconButton
@@ -676,7 +676,6 @@ export default function GuiPanel(): JSX.Element {
                                 <FormControlLabel
                                   control={
                                     <Switch
-                                      // color="primary"
                                       checked={settingsCtx.get(name) as boolean}
                                       onChange={(event) => {
                                         settingsCtx.set(name, event.target.checked);
@@ -715,7 +714,7 @@ export default function GuiPanel(): JSX.Element {
                                   // label={param.label}
                                   size="small"
                                   variant="outlined"
-                                  InputProps={{ inputProps: { min: param.min, max: param.max } }}
+                                  slotProps={{ htmlInput: { min: param.min, max: param.max } }}
                                   fullWidth={false}
                                   onChange={(e) => settingsCtx.set(name, Number(`${e.target.value}`))}
                                   value={settingsCtx.get(name)}
@@ -725,7 +724,7 @@ export default function GuiPanel(): JSX.Element {
                               }
                               sx={{ margin: 0 }}
                               label={
-                                <Stack direction="row" alignItems="center">
+                                <Stack direction="row" sx={{ alignItems: "center" }}>
                                   {param.default !== undefined && param.default !== settingsCtx.get(name) && (
                                     <Tooltip title="Restore default value" placement="bottom" disableInteractive>
                                       <IconButton
@@ -754,8 +753,8 @@ export default function GuiPanel(): JSX.Element {
                               "&:hover": {
                                 backgroundColor: (theme) => theme.palette.action.hover,
                               },
+                              alignItems: "center",
                             }}
-                            alignItems={"center"}
                           >
                             <Typography sx={{ typography: "body2" }}>{param.description}</Typography>
                             <Button

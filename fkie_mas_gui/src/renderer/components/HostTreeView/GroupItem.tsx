@@ -6,7 +6,7 @@ import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { blue, green, grey, red, yellow } from "@mui/material/colors";
 import { TreeItemSlotProps, treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { UseTreeItemContentSlotOwnProps, UseTreeItemIconContainerSlotOwnProps } from "@mui/x-tree-view/useTreeItem";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { IRosContext } from "@/renderer/context/RosContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
@@ -228,33 +228,32 @@ interface GroupIconProps {
   isDarkMode: boolean;
 }
 
-export function GroupIcon(props: GroupIconProps): JSX.Element {
+export function GroupIcon(props: GroupIconProps): React.JSX.Element {
   const { treeItems, groupName, isDarkMode = false } = props;
   const rosCtx = useRosContext();
-  const [color, setColor] = useState<string>(getGroupIconColor(treeItems, isDarkMode));
+  // Counter to force recalculation when a diagnostic event arrives
+  const [diagTick, setDiagTick] = useState(0);
 
+  // Derived values: pure computation, no setState during render
+  // biome-ignore lint/correctness/useExhaustiveDependencies: diagTick is an intentional trigger
+  const color = useMemo(() => getGroupIconColor(treeItems, isDarkMode), [treeItems, isDarkMode, diagTick]);
   const { groupLifecycleStatus, groupStatus, groupStatusLocal, colorBorder } = useMemo(() => {
     const lifecycle = getGroupLifecycleStatus(treeItems, rosCtx);
-    const status = getGroupStatus(treeItems);
-    const local = getGroupStatusLocal(treeItems);
-    const border = getColorFromLifecycle(lifecycle, isDarkMode);
-    setColor(getGroupIconColor(treeItems, isDarkMode));
     return {
       groupLifecycleStatus: lifecycle,
-      groupStatus: status,
-      groupStatusLocal: local,
-      colorBorder: border,
+      groupStatus: getGroupStatus(treeItems),
+      groupStatusLocal: getGroupStatusLocal(treeItems),
+      colorBorder: getColorFromLifecycle(lifecycle, isDarkMode),
     };
   }, [treeItems, rosCtx, isDarkMode]);
 
   useCustomEventListener(EVENT_NODE_DIAGNOSTIC, (data: TEventNodeDiagnostic) => {
-    // update group icon if the name of the node contains the group name
     if (
       data.node.name.indexOf(`${groupName}/`) > -1 ||
       data.node.capabilityGroup.name === groupName ||
       (data.node.system_node && groupName.startsWith("{"))
     ) {
-      setColor(getGroupIconColor(treeItems, isDarkMode));
+      setDiagTick((tick) => tick + 1);
     }
   });
 
@@ -267,14 +266,14 @@ export function GroupIcon(props: GroupIconProps): JSX.Element {
               <Tooltip
                 title={
                   <div>
-                    <Typography fontWeight="bold" fontSize="inherit">
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                       The processes of all nodes are not found on the local host.
                     </Typography>
-                    <Typography fontSize={"inherit"}>
+                    <Typography sx={{ fontSize: "inherit" }}>
                       There is no screen with the name of the node, nor was the ROS node started with the __node:=,
                       __ns:= parameter, nor is the GID of the node detected by mas-discovery.
                     </Typography>
-                    <Typography fontSize={"inherit"}>
+                    <Typography sx={{ fontSize: "inherit" }}>
                       Note: no checks for life cycle, composable node or other service calls are performed!
                     </Typography>
                   </div>
@@ -356,7 +355,7 @@ interface MultiScreenIconProps {
   treeItems: NodeTreeItem[];
 }
 
-export function MultiScreenIcon(props: MultiScreenIconProps): JSX.Element {
+export function MultiScreenIcon(props: MultiScreenIconProps): React.JSX.Element {
   const { treeItems } = props;
   const [nodesWithMultipleScreens, setNodesWithMultipleScreens] = useState(getGroupMultipleScreen(treeItems));
 
@@ -367,7 +366,7 @@ export function MultiScreenIcon(props: MultiScreenIconProps): JSX.Element {
   if (nodesWithMultipleScreens.length > 0) {
     return (
       <Tooltip title={`${nodesWithMultipleScreens.length} nodes with multiple Screens`} disableInteractive>
-        <DynamicFeedOutlinedIcon color="warning" style={{ fontSize: "inherit" }} />
+        <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
       </Tooltip>
     );
   }
@@ -397,20 +396,20 @@ interface GroupItemProps {
   onDoubleClick: (event: React.MouseEvent, id: string) => void;
 }
 
-export default function GroupItem(props: GroupItemProps): JSX.Element {
+export default function GroupItem(props: GroupItemProps): React.JSX.Element {
   const { itemId, groupName, icon = <></>, countChildren = 0, onDoubleClick = (): void => {}, ...children } = props;
 
   // avoid selection if collapse icon was clicked
-  let toggled = false;
+  const toggledRef = useRef(false);
   const handleContentClick: UseTreeItemContentSlotOwnProps["onClick"] = (event) => {
-    event.defaultMuiPrevented = toggled;
-    toggled = false;
+    event.defaultMuiPrevented = toggledRef.current;
+    toggledRef.current = false;
   };
 
   const handleLabelClick: UseTreeItemContentSlotOwnProps["onClick"] = () => {};
 
   const handleIconContainerClick: UseTreeItemIconContainerSlotOwnProps["onClick"] = () => {
-    toggled = true;
+    toggledRef.current = true;
   };
 
   // const createGroupItem = useMemo(() => {
@@ -472,10 +471,10 @@ export default function GroupItem(props: GroupItemProps): JSX.Element {
         },
       }}
       label={
-        <Box display="flex" alignItems="center" paddingLeft={0.0}>
+        <Box sx={{ display: "flex", alignItems: "center", paddingLeft: 0.0 }}>
           {icon}
 
-          <Stack direction="row" paddingLeft={0.5} flexGrow={1} sx={{ userSelect: "none" }}>
+          <Stack direction="row" sx={{ userSelect: "none", paddingLeft: 0.5, flexGrow: 1 }}>
             {groupName}
           </Stack>
 

@@ -16,30 +16,30 @@ import { useSetting } from "./hooks/useSetting";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
 import { darkThemeDef, lightThemeDef } from "./themes";
 
-export default function ProviderStack({ children }: { children: React.ReactNode }): JSX.Element {
+const handleWindowError = (e): void => {
+  // fix "ResizeObserver loop limit exceeded" while change size of the editor
+  if (
+    ["ResizeObserver loop limit exceeded", "ResizeObserver loop completed with undelivered notifications."].includes(
+      e.message
+    )
+  ) {
+    const resizeObserverErrDiv = document.getElementById("webpack-dev-server-client-overlay-div");
+    const resizeObserverErr = document.getElementById("webpack-dev-server-client-overlay");
+    if (resizeObserverErr) {
+      resizeObserverErr.setAttribute("style", "display: none");
+    }
+    if (resizeObserverErrDiv) {
+      resizeObserverErrDiv.setAttribute("style", "display: none");
+    }
+  }
+};
+
+export default function ProviderStack({ children }: { children: React.ReactNode }): React.JSX.Element {
   const [useDarkMode] = useSetting<boolean>("useDarkMode");
   const [fontSize] = useSetting<number>("fontSize");
   const [tooltipDelay] = useSetting<number>("tooltipEnterDelay");
   const [lightTheme, setLightTheme] = useState(createTheme(lightThemeDef));
   const [darkTheme, setDarkTheme] = useState(createTheme(darkThemeDef));
-
-  const handleWindowError = (e): void => {
-    // fix "ResizeObserver loop limit exceeded" while change size of the editor
-    if (
-      ["ResizeObserver loop limit exceeded", "ResizeObserver loop completed with undelivered notifications."].includes(
-        e.message
-      )
-    ) {
-      const resizeObserverErrDiv = document.getElementById("webpack-dev-server-client-overlay-div");
-      const resizeObserverErr = document.getElementById("webpack-dev-server-client-overlay");
-      if (resizeObserverErr) {
-        resizeObserverErr.setAttribute("style", "display: none");
-      }
-      if (resizeObserverErrDiv) {
-        resizeObserverErrDiv.setAttribute("style", "display: none");
-      }
-    }
-  };
 
   useEffect(() => {
     lightThemeDef.typography.fontSize = fontSize;
@@ -100,14 +100,7 @@ export default function ProviderStack({ children }: { children: React.ReactNode 
           <ElectronProvider>
             <RosProviderReact>
               <NavigationProvider>
-                <BrowserRouter
-                  future={{
-                    v7_startTransition: true,
-                    v7_relativeSplatPath: true,
-                  }}
-                >
-                  {children}
-                </BrowserRouter>
+                <BrowserRouter>{children}</BrowserRouter>
               </NavigationProvider>
             </RosProviderReact>
           </ElectronProvider>

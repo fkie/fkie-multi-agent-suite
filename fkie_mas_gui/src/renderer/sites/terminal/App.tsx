@@ -19,7 +19,7 @@ interface ITerminalInfo {
   env: TEnvEntry[];
 }
 
-export default function TerminalApp(): JSX.Element {
+export default function TerminalApp(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const rosCtx = useRosContext();
   const settingsCtx = useSettingsContext();
@@ -71,6 +71,7 @@ export default function TerminalApp(): JSX.Element {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
     // Anything in here is fired on component mount.
     window.terminalManager?.onClose((id: string) => {
@@ -84,7 +85,7 @@ export default function TerminalApp(): JSX.Element {
   }, []);
 
   return (
-    <Stack width="100%" height="100vh">
+    <Stack sx={{ width: "100%", height: "100vh" }}>
       {connectingHost && (
         <Alert severity="info" style={{ minWidth: 0 }}>
           connecting to {connectingHost}

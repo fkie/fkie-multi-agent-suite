@@ -45,7 +45,7 @@ const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsCompone
 
   const generateInfo = useMemo(() => {
     return (
-      <Stack direction="row" spacing="0.5em" alignItems="center">
+      <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center" }}>
         <Box sx={{ flexGrow: 1 }} />
         {details && (
           <IconButton
@@ -125,7 +125,10 @@ const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsCompone
                 />
               )}
               {(typeof detailsObject === "string" || detailsObject instanceof String) && (
-                <Typography overflow="auto" maxHeight="10em" fontSize="0.9em" style={{ whiteSpace: "pre-line" }}>
+                <Typography
+                  sx={{ overflow: "auto", maxHeight: "10em", fontSize: "0.9em" }}
+                  style={{ whiteSpace: "pre-line" }}
+                >
                   {detailsObject}
                 </Typography>
               )}

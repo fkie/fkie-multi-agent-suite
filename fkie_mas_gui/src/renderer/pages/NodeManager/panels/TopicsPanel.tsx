@@ -1,7 +1,7 @@
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
 import DvrIcon from "@mui/icons-material/Dvr";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { alpha, Box, ButtonGroup, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
@@ -67,7 +67,7 @@ type FlatRow = {
   rootPath: string;
 };
 
-export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
+export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element {
   const { contentId, initialSearchTerm = "" } = props;
   const logCtx = useLoggingContext();
   const navCtx = useNavigationContext();
@@ -423,14 +423,10 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Echo
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Echo</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -448,7 +444,7 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
                 onEchoClick(topicForSelected, true, false);
               }}
             >
-              <ChatBubbleOutlineIcon fontSize="inherit" />
+              <ChatBubbleOutlineOutlinedIcon fontSize="inherit" />
             </LongPressIconButton>
           </span>
         </Tooltip>
@@ -459,14 +455,10 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
             <Tooltip
               title={
                 <div>
-                  <Typography fontWeight="bold" fontSize="inherit">
-                    Echo with provider selection
-                  </Typography>
+                  <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Echo with provider selection</Typography>
                   <Stack direction="row" spacing={"0.2em"}>
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      Shift:
-                    </Typography>
-                    <Typography fontSize="inherit">alternative open location</Typography>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift:</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
                   </Stack>
                 </div>
               }
@@ -502,14 +494,10 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Create a publisher
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Create a publisher</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -526,7 +514,7 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
                 onPublishClick(topicForSelected, true, false);
               }}
             >
-              <PlayCircleOutlineIcon fontSize="inherit" />
+              <PlayCircleOutlinedIcon fontSize="inherit" />
             </LongPressIconButton>
           </span>
         </Tooltip>
@@ -686,9 +674,9 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={{ backgroundColor: backgroundColor }}>
-      <Stack spacing={1} height="100%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+    <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "hidden" }}>
+      <Stack spacing={1} sx={{ height: "100%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}
           <SearchBar
             onSearch={onSearch}
@@ -699,22 +687,18 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && reloadButton}
         </Stack>
 
-        <Stack direction="row" height="100%" overflow="hidden">
+        <Stack direction="row" sx={{ height: "100%", overflow: "hidden" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, height: "100%" }}>{buttonBox}</Box>
           )}
 
           {/* Click on empty area deselects the current item */}
-          <Box width="100%" height="100%" overflow="hidden" onClick={() => setSelected(null)}>
+          <Box sx={{ width: "100%", height: "100%", overflow: "hidden" }} onClick={() => setSelected(null)}>
             {treeView}
           </Box>
 
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ height: "100%", boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>{buttonBox}</Box>
           )}
         </Stack>
       </Stack>

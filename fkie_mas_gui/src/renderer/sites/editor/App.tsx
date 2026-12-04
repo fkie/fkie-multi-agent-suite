@@ -36,7 +36,7 @@ type TLaunchInfo = {
   selectParameter?: TParameterRequest;
 };
 
-export default function EditorApp(): JSX.Element {
+export default function EditorApp(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const rosCtx = useRosContext();
   const settingsCtx = useSettingsContext();
@@ -125,6 +125,7 @@ export default function EditorApp(): JSX.Element {
     window.editorManager?.close(data.id);
   });
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
     // Anything in here is fired on component mount.
     initProvider();
@@ -160,7 +161,7 @@ export default function EditorApp(): JSX.Element {
   }, [dirtyModels, launchInfo, monacoCtx.saveFile]);
 
   return (
-    <Stack width="100%" height="100vh">
+    <Stack sx={{ width: "100%", height: "100vh" }}>
       {connectingHost && (
         <Alert severity="info" style={{ minWidth: 0 }}>
           connecting to {connectingHost}

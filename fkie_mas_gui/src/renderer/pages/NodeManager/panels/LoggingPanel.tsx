@@ -53,7 +53,7 @@ function exportLogs(logs: LogEvent[]): void {
   document.body.removeChild(element);
 }
 
-export default function LoggingPanel(): JSX.Element {
+export default function LoggingPanel(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const [backgroundColor] = useSetting<string>("backgroundColor");
   const { value: logLevel, set: setLogLevel } = useAppState<LoggingLevel>("logging", "level", LoggingLevel.INFO, {
@@ -97,7 +97,7 @@ export default function LoggingPanel(): JSX.Element {
     return `${fmt(megabytes)} MB`;
   }
 
-  function rowContent(index: number, row: LogEvent): JSX.Element {
+  function rowContent(index: number, row: LogEvent): React.JSX.Element {
     const color = levelColors[row.level.toLowerCase()];
     const details = JSON.stringify(row.details).replaceAll("\\n", "\n").replaceAll('\\"', '"').replace(/^"|"$/g, "");
     const detailsSize = details.length || 0;
@@ -188,7 +188,7 @@ export default function LoggingPanel(): JSX.Element {
   }
 
   return (
-    <Stack direction="column" spacing={1} height="100%" sx={{ backgroundColor: backgroundColor }}>
+    <Stack direction="column" spacing={1} sx={{ backgroundColor: backgroundColor, height: "100%" }}>
       <Stack direction="row" spacing={0.5}>
         <SearchBar
           onSearch={(value) => {

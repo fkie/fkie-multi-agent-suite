@@ -47,7 +47,7 @@ interface EditorToolbarProps {
 /**
  * Top toolbar for editor actions
  */
-export function EditorToolbar(props: EditorToolbarProps): JSX.Element {
+export function EditorToolbar(props: EditorToolbarProps): React.JSX.Element {
   const {
     refEl,
     providerId,
@@ -170,7 +170,7 @@ export function EditorToolbar(props: EditorToolbarProps): JSX.Element {
   );
 
   return (
-    <Stack direction="row" spacing={0.5} alignItems="center" ref={refEl} sx={getHostStyle(providerId)}>
+    <Stack direction="row" spacing={0.5} ref={refEl} sx={getHostStyle(providerId)} style={{ alignItems: "center" }}>
       <Tooltip title="Save File" disableInteractive>
         <span>
           <IconButton
@@ -256,7 +256,7 @@ export function EditorToolbar(props: EditorToolbarProps): JSX.Element {
           <CloudSyncOutlinedIcon style={{ fontSize: "0.8em" }} />
         </IconButton>
       </Tooltip>
-      <Stack direction="row" width="100%" spacing={0.4} alignItems="center">
+      <Stack direction="row" spacing={0.4} sx={{ width: "100%", alignItems: "center" }}>
         {currentFileState.requesting && <CircularProgress size="0.8em" />}
         <Tooltip title={fileFromUriPath(activeModel?.uri.path || "")} disableInteractive>
           <div>
@@ -294,12 +294,12 @@ export function EditorToolbar(props: EditorToolbarProps): JSX.Element {
                     aria-label={`modified ${path}`}
                     href="#"
                     // underline="none"
-                    color="inherit"
+                    style={{ color: "inherit" }}
                     onClick={() => {
                       setEditorModel(path);
                     }}
                   >
-                    <Typography variant="body2" padding="0.4em" fontSize="0.6em">
+                    <Typography variant="body2" sx={{ padding: "0.4em", fontSize: "0.6em" }}>
                       {`[*${getFileAbb(path)}]`}
                     </Typography>
                   </Link>
@@ -307,7 +307,7 @@ export function EditorToolbar(props: EditorToolbarProps): JSX.Element {
               );
             })}
         </Stack>
-        <Typography flexGrow={1} />
+        <Typography sx={{ flexGrow: 1 }} />
         <Typography
           noWrap
           style={{

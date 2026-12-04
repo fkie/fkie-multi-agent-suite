@@ -37,21 +37,21 @@
   {
     "name": "@mui/icons-material",
     "licenseType": "MIT",
-    "installedVersion": "7.3.11",
+    "installedVersion": "9.6.0",
     "author": "MUI Team",
     "link": "git+https://github.com/mui/material-ui.git"
   },
   {
     "name": "@mui/material",
     "licenseType": "MIT",
-    "installedVersion": "7.3.11",
+    "installedVersion": "9.6.0",
     "author": "MUI Team",
     "link": "git+https://github.com/mui/material-ui.git"
   },
   {
     "name": "@mui/x-tree-view",
     "licenseType": "MIT",
-    "installedVersion": "8.29.2",
+    "installedVersion": "9.19.0",
     "author": "MUI Team",
     "link": "git+https://github.com/mui/mui-x.git"
   },
@@ -65,7 +65,7 @@
   {
     "name": "@types/ssh2",
     "licenseType": "MIT",
-    "installedVersion": "1.15.5",
+    "installedVersion": "1.15.6",
     "author": "n/a",
     "link": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
   },
@@ -107,7 +107,7 @@
   {
     "name": "@xterm/xterm",
     "licenseType": "MIT",
-    "installedVersion": "5.5.0",
+    "installedVersion": "6.0.0",
     "author": "n/a",
     "link": "git+https://github.com/xtermjs/xterm.js.git"
   },
@@ -128,35 +128,28 @@
   {
     "name": "electron-updater",
     "licenseType": "MIT",
-    "installedVersion": "6.8.9",
+    "installedVersion": "6.8.11",
     "author": "Vladimir Krivosheev",
     "link": "git+https://github.com/electron-userland/electron-builder.git"
   },
   {
-    "name": "eslint-plugin-react-hooks",
-    "licenseType": "MIT",
-    "installedVersion": "5.2.0",
-    "author": "n/a",
-    "link": "git+https://github.com/facebook/react.git"
-  },
-  {
     "name": "express",
     "licenseType": "MIT",
-    "installedVersion": "5.2.1",
+    "installedVersion": "5.3.0",
     "author": "TJ Holowaychuk <tj@vision-media.ca>",
     "link": "git+https://github.com/expressjs/express.git"
   },
   {
     "name": "express-rate-limit",
     "licenseType": "MIT",
-    "installedVersion": "8.6.2",
+    "installedVersion": "8.7.5",
     "author": "Nathan Friedly http://nfriedly.com/",
     "link": "git+https://github.com/express-rate-limit/express-rate-limit.git"
   },
   {
     "name": "flexlayout-react",
     "licenseType": "MIT",
-    "installedVersion": "0.10.4",
+    "installedVersion": "0.11.2",
     "author": "Caplin Systems Ltd",
     "link": "git+https://github.com/caplin/FlexLayout.git"
   },
@@ -170,7 +163,7 @@
   {
     "name": "idb",
     "licenseType": "ISC",
-    "installedVersion": "8.0.3",
+    "installedVersion": "8.0.4",
     "author": "Jake Archibald",
     "link": "git://github.com/jakearchibald/idb.git"
   },
@@ -184,7 +177,7 @@
   {
     "name": "monaco-editor",
     "licenseType": "MIT",
-    "installedVersion": "0.56.0",
+    "installedVersion": "0.58.0",
     "author": "Microsoft Corporation",
     "link": "git+https://github.com/microsoft/monaco-editor.git"
   },
@@ -212,7 +205,7 @@
   {
     "name": "react-draggable",
     "licenseType": "MIT",
-    "installedVersion": "4.7.1",
+    "installedVersion": "4.7.2",
     "author": "Matt Zabriskie",
     "link": "git+https://github.com/react-grid-layout/react-draggable.git"
   },
@@ -226,21 +219,21 @@
   {
     "name": "react-router-dom",
     "licenseType": "MIT",
-    "installedVersion": "6.30.6",
+    "installedVersion": "7.18.7",
     "author": "Remix Software <hello@remix.run>",
     "link": "git+https://github.com/remix-run/react-router.git"
   },
   {
     "name": "react-virtuoso",
     "licenseType": "MIT",
-    "installedVersion": "4.18.11",
+    "installedVersion": "4.18.24",
     "author": "Petyo Ivanov",
     "link": "git+https://github.com/petyosi/react-virtuoso.git"
   },
   {
     "name": "react-window",
     "licenseType": "MIT",
-    "installedVersion": "1.8.11",
+    "installedVersion": "2.5.4",
     "author": "Brian Vaughn <brian.david.vaughn@gmail.com> (https://github.com/bvaughn/)",
     "link": "git+https://github.com/bvaughn/react-window.git"
   },
@@ -254,7 +247,7 @@
   {
     "name": "shell-quote",
     "licenseType": "MIT",
-    "installedVersion": "1.10.0",
+    "installedVersion": "1.12.0",
     "author": "James Halliday mail@substack.net http://substack.net",
     "link": "git+ssh://git@github.com/ljharb/shell-quote.git"
   },
@@ -275,162 +268,99 @@
   {
     "name": "systeminformation",
     "licenseType": "MIT",
-    "installedVersion": "5.33.1",
+    "installedVersion": "5.33.31",
     "author": "Sebastian Hildebrandt <hildebrandt@plus-innovations.com> (https://plus-innovations.com)",
     "link": "git+https://github.com/sebhildebrandt/systeminformation.git"
   },
   {
     "name": "uuid",
     "licenseType": "MIT",
-    "installedVersion": "11.1.1",
+    "installedVersion": "14.0.3",
     "author": "n/a",
     "link": "git+https://github.com/uuidjs/uuid.git"
   },
   {
     "name": "@biomejs/biome",
     "licenseType": "MIT OR Apache-2.0",
-    "installedVersion": "2.5.14",
+    "installedVersion": "2.6.10",
     "author": "Emanuele Stoppa",
     "link": "git+https://github.com/biomejs/biome.git"
   },
   {
     "name": "@electron-toolkit/tsconfig",
     "licenseType": "MIT",
-    "installedVersion": "1.0.1",
+    "installedVersion": "2.0.0",
     "author": "Alex Wei<https://github.com/alex8088>",
     "link": "git+https://github.com/alex8088/electron-toolkit.git"
   },
   {
-    "name": "@eslint/js",
-    "licenseType": "MIT",
-    "installedVersion": "9.39.5",
-    "author": "n/a",
-    "link": "git+https://github.com/eslint/eslint.git"
-  },
-  {
     "name": "@types/react",
     "licenseType": "MIT",
-    "installedVersion": "18.3.31",
+    "installedVersion": "19.3.3",
     "author": "n/a",
     "link": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
   },
   {
     "name": "@types/react-dom",
     "licenseType": "MIT",
-    "installedVersion": "18.3.7",
+    "installedVersion": "19.3.0",
     "author": "n/a",
     "link": "https://github.com/DefinitelyTyped/DefinitelyTyped.git"
   },
   {
-    "name": "@typescript-eslint/eslint-plugin",
-    "licenseType": "MIT",
-    "installedVersion": "8.67.0",
-    "author": "n/a",
-    "link": "https://github.com/typescript-eslint/typescript-eslint.git"
-  },
-  {
-    "name": "@typescript-eslint/parser",
-    "licenseType": "MIT",
-    "installedVersion": "8.67.0",
-    "author": "n/a",
-    "link": "https://github.com/typescript-eslint/typescript-eslint.git"
-  },
-  {
     "name": "@vitejs/plugin-react",
     "licenseType": "MIT",
-    "installedVersion": "4.7.0",
+    "installedVersion": "6.3.1",
     "author": "Evan You",
     "link": "git+https://github.com/vitejs/vite-plugin-react.git"
   },
   {
     "name": "electron",
     "licenseType": "MIT",
-    "installedVersion": "41.10.5",
+    "installedVersion": "45.6.1",
     "author": "Electron Community",
     "link": "git+https://github.com/electron/electron.git"
   },
   {
     "name": "electron-builder",
     "licenseType": "MIT",
-    "installedVersion": "26.15.7",
+    "installedVersion": "26.18.0",
     "author": "Vladimir Krivosheev",
     "link": "git+https://github.com/electron-userland/electron-builder.git"
   },
   {
     "name": "electron-vite",
     "licenseType": "MIT",
-    "installedVersion": "3.1.0",
+    "installedVersion": "6.0.0",
     "author": "Alex Wei<https://github.com/alex8088>",
     "link": "git+https://github.com/alex8088/electron-vite.git"
   },
   {
-    "name": "eslint",
-    "licenseType": "MIT",
-    "installedVersion": "9.39.5",
-    "author": "Nicholas C. Zakas <nicholas+npm@nczconsulting.com>",
-    "link": "git+https://github.com/eslint/eslint.git"
-  },
-  {
-    "name": "eslint-plugin-react",
-    "licenseType": "MIT",
-    "installedVersion": "7.37.5",
-    "author": "Yannick Croissant <yannick.croissant+npm@gmail.com>",
-    "link": "git+https://github.com/jsx-eslint/eslint-plugin-react.git"
-  },
-  {
-    "name": "globals",
-    "licenseType": "MIT",
-    "installedVersion": "16.5.0",
-    "author": "Sindre Sorhus sindresorhus@gmail.com https://sindresorhus.com",
-    "link": "git+https://github.com/sindresorhus/globals.git"
-  },
-  {
-    "name": "jiti",
-    "licenseType": "MIT",
-    "installedVersion": "2.7.0",
-    "author": "n/a",
-    "link": "git+https://github.com/unjs/jiti.git"
-  },
-  {
     "name": "react",
     "licenseType": "MIT",
-    "installedVersion": "18.3.1",
+    "installedVersion": "19.3.1",
     "author": "n/a",
-    "link": "git+https://github.com/facebook/react.git"
+    "link": "git+https://github.com/react/react.git"
   },
   {
     "name": "react-dom",
     "licenseType": "MIT",
-    "installedVersion": "18.3.1",
+    "installedVersion": "19.3.1",
     "author": "n/a",
-    "link": "git+https://github.com/facebook/react.git"
+    "link": "git+https://github.com/react/react.git"
   },
   {
     "name": "typescript",
     "licenseType": "Apache-2.0",
-    "installedVersion": "5.9.3",
+    "installedVersion": "7.0.2",
     "author": "Microsoft Corp.",
     "link": "git+https://github.com/microsoft/TypeScript.git"
   },
   {
-    "name": "typescript-eslint",
-    "licenseType": "MIT",
-    "installedVersion": "8.67.0",
-    "author": "n/a",
-    "link": "https://github.com/typescript-eslint/typescript-eslint.git"
-  },
-  {
     "name": "vite",
     "licenseType": "MIT",
-    "installedVersion": "6.4.3",
+    "installedVersion": "8.4.1",
     "author": "Evan You",
     "link": "git+https://github.com/vitejs/vite.git"
-  },
-  {
-    "name": "vite-plugin-monaco-editor",
-    "licenseType": "MIT",
-    "installedVersion": "1.1.0",
-    "author": "china-bin",
-    "link": "git+https://github.com/vdesjs/vite-plugin-monaco-editor.git"
   }
 ]

@@ -17,7 +17,7 @@ interface IAppInfo {
   serviceType: string;
 }
 
-export default function ServiceCallerApp(): JSX.Element {
+export default function ServiceCallerApp(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const rosCtx = useRosContext();
   const settingsCtx = useSettingsContext();
@@ -65,6 +65,7 @@ export default function ServiceCallerApp(): JSX.Element {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
     window.serviceManager?.onClose((id: string) => {
       window.serviceManager?.close(id);
@@ -76,7 +77,7 @@ export default function ServiceCallerApp(): JSX.Element {
   }, []);
 
   return (
-    <Stack width="100%" height="100vh">
+    <Stack sx={{ width: "100%", height: "100vh" }}>
       {appInfo && rosCtx.mapProviderRosNodes.size > 0 && (
         <ServiceCallerPanel
           serviceName={appInfo.serviceName}

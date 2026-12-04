@@ -286,8 +286,8 @@ function getVarAtPosition(model: editor.ITextModel, position: Position): string 
     const fullMatch = match[0];
     const varName = match[1];
 
-    const startColumn = match.index + 1; // Monaco-Spalten sind 1-basiert
-    const endColumn = startColumn + fullMatch.length; // exklusive oder inklusive ist hier egal,
+    const startColumn = match.index + 1; // Monaco-columns are 1-based
+    const endColumn = startColumn + fullMatch.length; // exclusive or inclusive
     // solange du konsistent prüfst
 
     if (position.column >= startColumn && position.column <= endColumn) {
@@ -471,8 +471,6 @@ export function initMonacoRuntime(
   if (runtimeState.initialized) return true;
   if (!monacoCtxRef.current) return false;
   if (!monacoCtxRef.current.monaco) return false;
-
-  // await MonacoReact.loader.init(); // stellt sicher, dass monaco geladen ist
 
   initThemes(monacoCtxRef.current.monaco);
   runtimeState.disposables.push(...initLanguages(monacoCtxRef, rosCtxRef));

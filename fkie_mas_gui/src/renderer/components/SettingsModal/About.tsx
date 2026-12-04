@@ -1,4 +1,4 @@
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import { Autocomplete, Box, Button, IconButton, Link, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -18,14 +18,16 @@ type LicenseEntry = {
   link?: string;
 };
 
-function LinearProgressWithLabel({ value, ...props }): JSX.Element {
+function LinearProgressWithLabel({ value, ...props }): React.JSX.Element {
   return (
     <Box sx={{ display: "flex", alignItems: "center" }}>
       <Box sx={{ width: "100%", mr: 1 }}>
         <LinearProgress variant="determinate" {...props} />
       </Box>
       <Box sx={{ minWidth: 35 }}>
-        <Typography variant="body2" color="text.secondary">{`${Math.round(value)}%`}</Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary" }}>
+          {`${Math.round(value)}%`}
+        </Typography>
       </Box>
     </Box>
   );
@@ -36,7 +38,7 @@ LinearProgressWithLabel.propTypes = {
 
 const CHANNELS = ["prerelease", "release"];
 
-export default function About(): JSX.Element {
+export default function About(): React.JSX.Element {
   const auCtx = useAutoUpdateContext();
   const [openErrorTooltip, setOpenErrorTooltip] = useState(!!auCtx.updateError);
 
@@ -67,11 +69,11 @@ export default function About(): JSX.Element {
 
           return (
             <Box key={`${version}-${date}`} sx={{ mb: 3 }}>
-              <Typography variant="h6" fontWeight="bold">
+              <Typography variant="h6" sx={{ fontWeight: "bold" }}>
                 Version {version}
               </Typography>
 
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 {date} • {type}
               </Typography>
 
@@ -133,10 +135,10 @@ export default function About(): JSX.Element {
   }, []);
 
   return (
-    <Stack height="100%" padding="0.3em" overflow="auto">
+    <Stack sx={{ height: "100%", padding: "0.3em", overflow: "auto" }}>
       {/** Version */}
-      <Stack direction="column" justifyItems="center">
-        <Stack spacing={1} direction="row" justifyItems="center" alignItems="center">
+      <Stack direction="column" sx={{ justifyItems: "center" }}>
+        <Stack spacing={1} direction="row" sx={{ justifyItems: "center", alignItems: "center" }}>
           <Typography variant="body1" sx={{ fontWeight: "bold" }}>
             Version:
           </Typography>
@@ -154,7 +156,7 @@ export default function About(): JSX.Element {
                 setOpenErrorTooltip(!openErrorTooltip);
               }}
             >
-              <ErrorOutlineIcon
+              <ErrorOutlinedIcon
                 sx={{
                   fontSize: "inherit",
                   color: "red",
@@ -163,20 +165,20 @@ export default function About(): JSX.Element {
             </IconButton>
           )}
           {auCtx.checkTimestamp > 0 && (
-            <Typography variant="body1" color="grey" sx={{ fontSize: "0.8em" }}>
+            <Typography variant="body1" sx={{ color: "grey", fontSize: "0.8em" }}>
               last check: {new Date(auCtx.checkTimestamp * 1000).toLocaleString()}
             </Typography>
           )}
         </Stack>
-        <Stack ml="1em" direction="column">
+        <Stack direction="column" sx={{ ml: "1em" }}>
           {auCtx.checkedThisRun && !auCtx.checkingForUpdate && !auCtx.updateAvailable && !auCtx.updateError && (
-            <Typography variant="body1" color="green">
+            <Typography variant="body1" sx={{ color: "green" }}>
               Your version is up to date!
             </Typography>
           )}
         </Stack>
         {auCtx.autoUpdateManager && (
-          <Stack ml="1em" spacing={0.2} direction="row" alignItems="center">
+          <Stack spacing={0.2} direction="row" sx={{ ml: "1em", alignItems: "center" }}>
             <Autocomplete
               handleHomeEndKeys={false}
               disablePortal
@@ -232,14 +234,14 @@ export default function About(): JSX.Element {
         )}
 
         {auCtx?.updateAvailable?.version && (
-          <Stack direction="column" alignItems="left">
-            <Typography variant="body1" color="green">
+          <Stack direction="column" sx={{ alignItems: "left" }}>
+            <Typography variant="body1" sx={{ color: "green" }}>
               Version {auCtx.updateAvailable?.version} available
             </Typography>
             {auCtx.autoUpdateManager ? (
-              <Stack direction="row" alignItems="center">
+              <Stack direction="row" sx={{ alignItems: "center" }}>
                 {auCtx.isAppImage ? (
-                  <Button color="primary" onClick={() => auCtx.requestInstallUpdate()} variant="text">
+                  <Button sx={{ color: "primary" }} onClick={() => auCtx.requestInstallUpdate()} variant="text">
                     Restart required
                   </Button>
                 ) : auCtx?.installing ? (
@@ -256,7 +258,7 @@ export default function About(): JSX.Element {
                 )}
               </Stack>
             ) : (
-              <Typography variant="body1" color="orange">
+              <Typography variant="body1" sx={{ color: "orange" }}>
                 {auCtx.autoUpdateManager ? "" : "Update from browser is not available! "}
                 Please use the command line instructions below to update.
               </Typography>
@@ -264,78 +266,78 @@ export default function About(): JSX.Element {
           </Stack>
         )}
         {auCtx.autoUpdateManager && auCtx.isAppImage && auCtx.updateChannel === "prerelease" && (
-          <Typography ml="1em" variant="body1" color="orange">
+          <Typography variant="body1" sx={{ ml: "1em", color: "orange" }}>
             You must switch to the &lsquo;prerelease&rsquo; branch for Daemon and Discovery
           </Typography>
         )}
         {openErrorTooltip && auCtx.isAppImage && (
-          <Stack ml="1em" direction="row" alignItems="center">
+          <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
             <CopyButton value={auCtx.updateError} />
-            <Typography variant="body1" color="red">
+            <Typography variant="body1" sx={{ color: "red" }}>
               {auCtx.updateError}
             </Typography>
           </Stack>
         )}
         {openErrorTooltip && !auCtx.isAppImage && (
-          <Stack ml="1em" direction="column" justifyItems="left">
-            <Typography variant="body1" color="red">
+          <Stack direction="column" sx={{ ml: "1em", justifyItems: "left" }}>
+            <Typography variant="body1" sx={{ color: "red" }}>
               {auCtx.updateError}
             </Typography>
-            <Stack mb="0.5em" mt="0.5em" direction="column">
-              <Typography variant="body1" color="green">
+            <Stack direction="column" sx={{ ml: "1em", mb: "0.5em", mt: "0.5em" }}>
+              <Typography variant="body1" sx={{ color: "green" }}>
                 You can try to change the default terminal using the following command and run the update again:
               </Typography>
-              <Stack ml="1em" direction="row" alignItems="center">
-                <Typography variant="body1" color="grey">
+              <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
+                <Typography variant="body1" sx={{ color: "grey" }}>
                   sudo update-alternatives --config x-terminal-emulator
                 </Typography>
                 <CopyButton value={"sudo update-alternatives --config x-terminal-emulator"} />
               </Stack>
-              <Typography variant="body1" color="green">
+              <Typography variant="body1" sx={{ color: "green" }}>
                 Or try to start the local TTYD.
               </Typography>
             </Stack>
           </Stack>
         )}
         {!auCtx.isAppImage && (
-          <Stack ml="1em" direction="column" justifyItems="left">
+          <Stack direction="column" sx={{ ml: "1em", justifyItems: "left" }}>
             <Typography variant="body1">Manual update in the terminal of your choice:</Typography>
-            <Stack ml="1em" direction="row" alignItems="center">
+            <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
               <CopyButton value={updateCli} />
-              <Typography variant="body1" color="grey">
+              <Typography variant="body1" sx={{ color: "grey" }}>
                 {updateCli}
               </Typography>
             </Stack>
-            <Typography ml="0.5em" variant="body2">
+            <Typography variant="body2" sx={{ ml: "0.5em" }}>
               without mas gui:
             </Typography>
-            <Stack ml="1em" direction="row" alignItems="center">
+            <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
               <CopyButton value={updateCliRobot} />
-              <Typography variant="body1" color="grey">
+              <Typography variant="body1" sx={{ color: "grey" }}>
                 {updateCliRobot}
               </Typography>
             </Stack>
           </Stack>
         )}
         {auCtx?.updateAvailable?.releaseNotes && (
-          <Stack ml="1em" mt="0.6em" spacing={0.2} color="grey" direction="column">
+          <Stack spacing={0.2} direction="column" sx={{ ml: "1em", mt: "0.6em", color: "grey" }}>
             {changelog((auCtx?.updateAvailable?.releaseNotes as unknown as string[]) || [])}
           </Stack>
         )}
       </Stack>
       {/** License */}
-      <Stack mt="0.6em" spacing={1} direction="row">
+      <Stack spacing={1} direction="row" sx={{ mt: "0.6em" }}>
         <Typography variant="body1" sx={{ fontWeight: "bold" }}>
           License:
         </Typography>
         <Typography variant="body1">{packageJson.license}</Typography>
       </Stack>
       {/** Contributors */}
-      <Stack mt="0.6em" spacing="0.2em" direction="column">
+      <Stack spacing="0.2em" direction="column" sx={{ mt: "0.6em" }}>
         <Typography variant="body1" sx={{ fontWeight: "bold" }}>
           Contributors:
         </Typography>
-        <Stack paddingLeft="1em">
+        <Stack sx={{ paddingLeft: "1em" }}>
           {packageJson.contributors.map((item) => (
             <Typography key={`contributor-${item}`} variant="body1">
               {item}
@@ -344,11 +346,11 @@ export default function About(): JSX.Element {
         </Stack>
       </Stack>
       {/** additional software */}
-      <Stack mt="0.6em" spacing="0.2em" direction="column">
+      <Stack spacing="0.2em" direction="column" sx={{ mt: "0.6em" }}>
         <Typography variant="body1" sx={{ fontWeight: "bold" }}>
           Required additional software:
         </Typography>
-        <Stack paddingLeft="1em">
+        <Stack sx={{ paddingLeft: "1em" }}>
           <Link href="https://github.com/tsl0922/ttyd" target="_blank" rel="noopener">
             https://github.com/tsl0922/ttyd
           </Link>
@@ -358,7 +360,7 @@ export default function About(): JSX.Element {
         </Stack>
       </Stack>
       {/** dependencies */}
-      <Typography variant="body1" mt="0.6em" sx={{ fontWeight: "bold" }}>
+      <Typography variant="body1" sx={{ mt: "0.6em", fontWeight: "bold" }}>
         List of {sortedLicenses.length} dependencies:
       </Typography>
       <Stack>
@@ -403,12 +405,11 @@ export default function About(): JSX.Element {
                   <Typography
                     component="span"
                     variant="caption"
-                    color="text.secondary"
-                    sx={{ ml: 1, fontStyle: "italic" }}
+                    sx={{ color: "text.secondary", ml: 1, fontStyle: "italic" }}
                   >
                     {authorName}
                     {authorContact && (
-                      <Typography component="span" variant="caption" color="text.disabled" sx={{ ml: 0.5 }}>
+                      <Typography component="span" variant="caption" sx={{ color: "text.disabled", ml: 0.5 }}>
                         {authorContact}
                       </Typography>
                     )}

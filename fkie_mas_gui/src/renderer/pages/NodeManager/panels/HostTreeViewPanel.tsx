@@ -20,7 +20,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 
-import HostTreeView from "@/renderer/components/HostTreeView/HostTreeView";
+import HostTreeView, { sameList } from "@/renderer/components/HostTreeView/HostTreeView";
 import HostTreeViewActions from "@/renderer/components/HostTreeView/HostTreeViewActions";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import {
@@ -109,7 +109,7 @@ interface HostTreeViewPanelProps {
   contentId?: TContentId;
 }
 
-export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.Element {
+export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.JSX.Element {
   const { contentId } = props;
   // context objects
   const rosCtx = useRosContext();
@@ -268,7 +268,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
       visibleNodesGlobal: newVisibleNodes,
       countFilteredNodes: nodeCount - nodeFilteredCount,
     };
-  }, [providerNodes, filterText]);
+  }, [providerNodes, filterText, rosCtx.localNodes]);
 
   // Event listeners -----------------------------------------------------------------------------------
 
@@ -337,7 +337,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
         config: { insideDomainLayout: !!contentId?.domainId, contentId: contentId, nodeLoggerConfig: { id, node } },
       });
     },
-    [nodeLoggerOpenLocation]
+    [nodeLoggerOpenLocation, contentId]
   );
 
   /**
@@ -453,7 +453,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
           params.push({
             name: provider.name(),
             callback: () => {
-              const id = `parameter-provider-${provider}`;
+              const id = `parameter-provider-${providerId}`;
               emitOpenComponent({
                 id: id,
                 title: `${provider.name()}`,
@@ -479,7 +479,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
         }
       }
     },
-    [rosCtx, nodeParamOpenLocation]
+    [rosCtx, nodeParamOpenLocation, contentId]
   );
 
   async function startNodeQueued(node: RosNode | undefined): Promise<void> {
@@ -1285,21 +1285,33 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
     };
   }, [cancelKillTimers]);
 
-  /**
-   * Queue action handlers for all supported queue actions.
-   * Memoized to avoid unnecessary re-creations.
-   */
-  const queueActionHandlers = useMemo<Record<QueueActionType, (item: TQueueAction) => Promise<void>>>(
-    () => ({
-      START: (item: TQueueAction) => startNodeQueued(item.node),
-      STOP: (item: TQueueAction) => stopNodeQueued(item.node),
-      UNREGISTER: (item: TQueueAction) => unregisterNodeQueued(item.node),
-      KILL: (item: TQueueAction) => killNodeQueued(item.node),
-      CLEAR_LOG: (item: TQueueAction) => clearNodeLogQueued(item.node),
-      DYNAMIC_RECONFIGURE: (item: TQueueAction) => dynamicReconfigureQueued(item.service, item.masteruri),
-    }),
-    []
-  );
+  // Always points to the latest runner (avoids stale closures without re-creating performQueueMain)
+  const queueActionRunnerRef = useRef<(item: TQueueAction) => Promise<void>>(async () => {});
+
+  // Must be declared BEFORE the "update queue" effect, so the ref is current when the queue runs
+  useEffect(() => {
+    queueActionRunnerRef.current = async (item: TQueueAction): Promise<void> => {
+      switch (item.action) {
+        case "START":
+          return startNodeQueued(item.node);
+        case "STOP":
+          return stopNodeQueued(item.node);
+        case "UNREGISTER":
+          return unregisterNodeQueued(item.node);
+        case "KILL":
+          return killNodeQueued(item.node);
+        case "CLEAR_LOG":
+          return clearNodeLogQueued(item.node);
+        case "DYNAMIC_RECONFIGURE":
+          return dynamicReconfigureQueued(item.service, item.masteruri);
+        default: {
+          // Compile-time exhaustiveness check: fails if a new QueueActionType is not handled
+          const unknownAction: never = item.action;
+          console.warn(`Unknown queue action: ${String(unknownAction)}`);
+        }
+      }
+    };
+  });
 
   /**
    * Execute the next item in the main queue and handle completion summary.
@@ -1312,13 +1324,16 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
       const queueItem = queue.getAt(index);
 
       if (queueItem) {
-        const handler = queueActionHandlers[queueItem.action];
-        if (handler) {
-          console.log(`Performing queue action: ${queueItem.action} for node: ${queueItem.node?.name}`);
-          await handler(queueItem);
-          console.log(`Completed queue action: ${queueItem.action} for node: ${queueItem.node?.name}`);
-        } else {
-          console.warn(`Unknown queue action: ${JSON.stringify(queueItem)}`);
+        const itemName = queueItem.node?.name ?? queueItem.service ?? "unknown";
+        console.log(`Performing queue action: ${queueItem.action} for: ${itemName}`);
+        try {
+          await queueActionRunnerRef.current(queueItem);
+          console.log(`Completed queue action: ${queueItem.action} for: ${itemName}`);
+        } catch (err) {
+          // Without a status the queue would hang on this item
+          const message = err instanceof Error ? err.message : String(err);
+          console.error(`Queue action ${queueItem.action} failed for ${itemName}: ${message}`);
+          queue.addStatus(queueItem.action, itemName, false, `Unexpected error: ${message}`);
         }
         return;
       }
@@ -1348,7 +1363,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
 
       queue.clear();
     },
-    [logCtx, queue, queueActionHandlers]
+    [logCtx, queue]
   );
 
   // update queue
@@ -1623,12 +1638,20 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
       const result = await provider.shutdown(killRos2, ignoreProcessesOnShutdown.split(","));
       console.log(`finished shutdown ${provider.id} ${JSON.stringify(result)}`);
     },
-    [rosCtx.getProviderById]
+    [rosCtx.getProviderById, ignoreProcessesOnShutdown]
   );
+
+  // Stable setters which ignore identical lists
+  const updateSelectedProviders = useCallback((ids: string[]): void => {
+    setSelectedProviderItems((prev) => (sameList(prev, ids) ? prev : ids));
+  }, []);
+  const updateSelectedNodes = useCallback((ids: string[]): void => {
+    setSelectedNodeItems((prev) => (sameList(prev, ids) ? prev : ids));
+  }, []);
 
   const createActions = () => {
     return (
-      <Box height="100%">
+      <Box sx={{ height: "100%" }}>
         <HostTreeViewActions
           selectedProviderCount={selectedProviderItems.length}
           selectedNodesCount={selectedNodes.length}
@@ -1655,10 +1678,10 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
   };
 
   return (
-    <Box width="100%" height="100%" overflow="auto" sx={{ backgroundColor: backgroundColor }}>
-      <Stack spacing={0.5} direction="column" width="100%" height="100%">
+    <Box sx={{ backgroundColor: backgroundColor, width: "100%", height: "100%", overflow: "auto" }}>
+      <Stack spacing={0.5} direction="column" sx={{ width: "100%", height: "100%" }}>
         {queue.currentIndex < 0 && (
-          <Stack direction="row" spacing={0.5} alignItems="center">
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
             {buttonLocation === BUTTON_LOCATIONS.LEFT && (
               <Tooltip title="Reload node list" placement="left" disableInteractive>
                 <IconButton
@@ -1696,14 +1719,14 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
         )}
         {queue.currentIndex >= 0 && (
           <Paper elevation={2}>
-            <Stack alignItems="center" direction="row" spacing={0.5} sx={{ marginRight: 2 }}>
+            <Stack direction="row" spacing={0.5} sx={{ marginRight: 2, alignItems: "center" }}>
               {/* vertical group: label on top, progress bar below */}
-              <Stack direction="column" spacing={0.25} sx={{ flexGrow: 1, minWidth: 0 }} paddingBottom={0.5}>
+              <Stack direction="column" spacing={0.25} sx={{ flexGrow: 1, minWidth: 0, paddingBottom: 0.5 }}>
                 <Stack direction="row">
-                  <Typography noWrap variant="body2" pr={0.5} color="textSecondary">
+                  <Typography noWrap variant="body2" sx={{ pr: 0.5, color: "textSecondary" }}>
                     {`${queue.getAt(queue.currentIndex)?.action ?? ""}`}
                   </Typography>
-                  <Typography noWrap variant="body2" pr={0.5}>
+                  <Typography noWrap variant="body2" sx={{ pr: 0.5 }}>
                     {`${queue.getAt(queue.currentIndex)?.node?.name ?? ""}`}
                   </Typography>
                 </Stack>
@@ -1733,8 +1756,8 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
             {countFilteredNodes} nodes hidden by the filter
           </Alert>
         )}
-        <Stack direction="row" height="100%" overflow="auto">
-          {buttonLocation === BUTTON_LOCATIONS.LEFT && <Box height="100%">{createActions()}</Box>}
+        <Stack direction="row" sx={{ height: "100%", overflow: "auto" }}>
+          {buttonLocation === BUTTON_LOCATIONS.LEFT && <Box sx={{ height: "100%" }}>{createActions()}</Box>}
           <HostTreeView
             triggerId={`host-tree-${contentToId(contentId)}`}
             visibleNodes={visibleNodesGlobal}
@@ -1742,11 +1765,11 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): JSX.El
             showLoggers={createLoggerPanelFromId}
             startNodes={startNodesFromId}
             stopNodes={stopNodesFromId}
-            setSelectedProviderItems={setSelectedProviderItems}
-            setSelectedNodeItems={setSelectedNodeItems}
+            setSelectedProviderItems={updateSelectedProviders}
+            setSelectedNodeItems={updateSelectedNodes}
           />
 
-          {buttonLocation === BUTTON_LOCATIONS.RIGHT && <Box height="100%">{createActions()}</Box>}
+          {buttonLocation === BUTTON_LOCATIONS.RIGHT && <Box sx={{ height: "100%" }}>{createActions()}</Box>}
         </Stack>
       </Stack>
 

@@ -89,7 +89,7 @@ interface ITerminalClient {
   onCtrlD?: (wsUrl: string, tokenUrl: string) => undefined;
 }
 
-export default function TerminalClient(props: ITerminalClient): JSX.Element {
+export default function TerminalClient(props: ITerminalClient): React.JSX.Element {
   const {
     type,
     initialCommands,
@@ -112,7 +112,7 @@ export default function TerminalClient(props: ITerminalClient): JSX.Element {
   );
 
   return (
-    <Box width="100%" flexGrow={1} minHeight={0} overflow="hidden">
+    <Box sx={{ width: "100%", flexGrow: 1, minHeight: 0, overflow: "hidden" }}>
       <Terminal
         key={`xterm-${wsUrl}-${sessionId}`}
         id={`xterm-${wsUrl}-${sessionId}`}

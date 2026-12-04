@@ -63,6 +63,8 @@ export const AutoUpdateProvider = ({
   const [checkForUpdates] = useSetting<boolean>("checkForUpdates");
 
   // ==== State ====
+  // Channel for which the automatic check already ran in this app session
+  const autoCheckChannelRef = useRef<string | null>(null);
   const [autoUpdateManager, setAutoUpdateManager] = useState<TAutoUpdateManager | null>(null);
   const [checkingForUpdate, setCheckingForUpdate] = useState(false);
   const [checkedThisRun, setCheckedThisRun] = useState(false);
@@ -352,40 +354,73 @@ export const AutoUpdateProvider = ({
   );
 
   /** Determine if we are using AppImage and maybe trigger background check */
-  const updateIsAppImage = useCallback(
-    async (manager: TAutoUpdateManager): Promise<void> => {
-      const result = await manager.isAppImage();
-      setIsAppImage(result);
-      if (checkForUpdates && result && autoCheckAllowed(checkTimestamp)) {
-        checkForUpdate(updateChannel);
-      }
-    },
-    [checkForUpdates, checkTimestamp, updateChannel, checkForUpdate]
-  );
+  // const updateIsAppImage = useCallback(
+  //   async (manager: TAutoUpdateManager): Promise<void> => {
+  //     const result = await manager.isAppImage();
+  //     setIsAppImage(result);
+  //     if (checkForUpdates && result && autoCheckAllowed(checkTimestamp)) {
+  //       checkForUpdate(updateChannel);
+  //     }
+  //   },
+  //   [checkForUpdates, checkTimestamp, updateChannel, checkForUpdate]
+  // );
 
   // ==== Effects ====
   useEffect(() => {
     if (window.autoUpdate) setAutoUpdateManager(window.autoUpdate);
   }, []);
 
+  // Latest refs: the IPC listeners stay registered while the callbacks always see current values
+  const logCtxRef = useRef(logCtx);
+  const setStoredUpdateAvailableRef = useRef(setStoredUpdateAvailable);
+  useEffect(() => {
+    logCtxRef.current = logCtx;
+    setStoredUpdateAvailableRef.current = setStoredUpdateAvailable;
+  }, [logCtx, setStoredUpdateAvailable]);
+
+  // Register the IPC listeners exactly once per manager and remove them on cleanup
   useEffect(() => {
     if (!autoUpdateManager) return;
 
-    autoUpdateManager.onCheckingForUpdate(setCheckingForUpdate);
-    autoUpdateManager.onUpdateAvailable((info) => {
-      setStoredUpdateAvailable(info);
-      logCtx.info(`New version ${info.version} available`, "", "update available");
-    });
-    autoUpdateManager.onUpdateNotAvailable(() => setStoredUpdateAvailable(null));
-    autoUpdateManager.onDownloadProgress(setDownloadProgress);
-    autoUpdateManager.onUpdateDownloaded(setStoredUpdateAvailable);
-    autoUpdateManager.onUpdateError((msg) => {
-      setUpdateError(msg);
-      if (msg.includes("APPIMAGE")) setIsAppImage(false);
-    });
+    const unsubscribers = [
+      autoUpdateManager.onCheckingForUpdate(setCheckingForUpdate),
+      autoUpdateManager.onUpdateAvailable((info) => {
+        setStoredUpdateAvailableRef.current(info);
+        logCtxRef.current.info(`New version ${info.version} available`, "", "update available");
+      }),
+      autoUpdateManager.onUpdateNotAvailable(() => setStoredUpdateAvailableRef.current(null)),
+      autoUpdateManager.onDownloadProgress(setDownloadProgress),
+      autoUpdateManager.onUpdateDownloaded((info) => setStoredUpdateAvailableRef.current(info)),
+      autoUpdateManager.onUpdateError((msg) => {
+        setUpdateError(msg);
+        if (msg.includes("APPIMAGE")) setIsAppImage(false);
+      }),
+    ];
 
-    updateIsAppImage(autoUpdateManager);
-  }, [autoUpdateManager, logCtx, setStoredUpdateAvailable, updateIsAppImage]);
+    return () => {
+      for (const unsubscribe of unsubscribers) unsubscribe?.();
+    };
+  }, [autoUpdateManager]);
+
+  // Detect the package type once per manager
+  useEffect(() => {
+    if (!autoUpdateManager) return;
+    let cancelled = false;
+
+    autoUpdateManager
+      .isAppImage()
+      .then((result) => {
+        if (!cancelled) setIsAppImage(result);
+      })
+      .catch((e) => {
+        console.error("isAppImage() failed:", e);
+        if (!cancelled) setIsAppImage(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [autoUpdateManager]);
 
   const updateLocalProviderId = useCallback(() => {
     if (!localProviderId) {
@@ -419,6 +454,27 @@ export const AutoUpdateProvider = ({
       : pkgVersion !== storedUpdateAvailable?.version;
     if (newRelease) setUpdateAvailable(storedUpdateAvailable);
   }, [storedUpdateAvailable, autoUpdateManager]);
+
+  // Single automatic check: runs once per channel, after the package type is known
+  useEffect(() => {
+    if (!autoUpdateManager || isAppImage === null) return;
+    if (autoCheckChannelRef.current === updateChannel) return;
+
+    const allowed = autoCheckAllowed(checkTimestamp);
+    // a pinned version looks like "1.2.3"
+    const pinned = updateChannel.split(".").length === 3;
+
+    // AppImage: background check if enabled in the settings
+    const appImageCheck = isAppImage && checkForUpdates && allowed;
+    // Fetch via GitHub: needs the local provider
+    const providerCheck = !!localProviderId && (allowed || pinned);
+
+    if (!appImageCheck && !providerCheck) return;
+
+    // Mark before the call: checkForUpdate() changes checkTimestamp and re-triggers this effect
+    autoCheckChannelRef.current = updateChannel;
+    checkForUpdate(updateChannel);
+  }, [autoUpdateManager, isAppImage, checkForUpdates, localProviderId, updateChannel, checkTimestamp, checkForUpdate]);
 
   const contextValue = useMemo(
     () => ({

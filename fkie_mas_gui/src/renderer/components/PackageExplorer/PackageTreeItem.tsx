@@ -20,7 +20,7 @@ interface PackageTreeItemProps {
   onDoubleClick?: (labelText: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function PackageTreeItem(props: PackageTreeItemProps): JSX.Element {
+export default function PackageTreeItem(props: PackageTreeItemProps): React.JSX.Element {
   const {
     itemId,
     packageName,
@@ -95,8 +95,7 @@ export default function PackageTreeItem(props: PackageTreeItemProps): JSX.Elemen
                 <Typography
                   // noWrap
                   variant="body2"
-                  sx={{ fontWeight: "normal", flexGrow: 1, ml: 0.5 }}
-                  color="grey"
+                  sx={{ fontWeight: "normal", flexGrow: 1, ml: 0.5, color: "grey" }}
                   noWrap
                 >
                   | {providerName}

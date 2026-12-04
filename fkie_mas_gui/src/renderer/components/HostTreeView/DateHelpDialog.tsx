@@ -13,7 +13,7 @@ interface DateHelpDialogProps {
   onClose: () => void;
 }
 
-export default function DateHelpDialog(props: DateHelpDialogProps): JSX.Element {
+export default function DateHelpDialog(props: DateHelpDialogProps): React.JSX.Element {
   const { open, onClose = (): void => {}, ...other } = props;
 
   const codeSnippet = `

@@ -13,6 +13,9 @@ export const AutoUpdateManagerEvents = {
   onUpdateError: "au:update-error",
 };
 
+/** Function that removes exactly the listener it was returned for */
+export type AutoUpdateUnsubscribe = () => void;
+
 export type AuCheckingForUpdateCallback = (state: boolean) => void;
 export type AuUpdateAvailableCallback = (info: UpdateInfo) => void;
 export type AuDownloadProgressCallback = (info: ProgressInfo) => void;
@@ -25,10 +28,11 @@ export type TAutoUpdateManager = {
   setChannel: (channelType: "prerelease" | "release") => void;
   isAppImage: () => Promise<boolean>;
 
-  onCheckingForUpdate: (callback: AuCheckingForUpdateCallback) => void;
-  onUpdateAvailable: (callback: AuUpdateAvailableCallback) => void;
-  onUpdateNotAvailable: (callback: AuUpdateAvailableCallback) => void;
-  onDownloadProgress: (callback: AuDownloadProgressCallback) => void;
-  onUpdateDownloaded: (callback: AuUpdateDownloadedCallback) => void;
-  onUpdateError: (callback: AuUpdateErrorCallback) => void;
+  // Every subscription returns an unsubscribe function
+  onCheckingForUpdate: (callback: AuCheckingForUpdateCallback) => AutoUpdateUnsubscribe;
+  onUpdateAvailable: (callback: AuUpdateAvailableCallback) => AutoUpdateUnsubscribe;
+  onUpdateNotAvailable: (callback: AuUpdateAvailableCallback) => AutoUpdateUnsubscribe;
+  onDownloadProgress: (callback: AuDownloadProgressCallback) => AutoUpdateUnsubscribe;
+  onUpdateDownloaded: (callback: AuUpdateDownloadedCallback) => AutoUpdateUnsubscribe;
+  onUpdateError: (callback: AuUpdateErrorCallback) => AutoUpdateUnsubscribe;
 };

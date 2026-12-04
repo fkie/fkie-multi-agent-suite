@@ -103,7 +103,7 @@ const applicationRows: RowType[] = [
   },
 ];
 
-export default function ExternalAppsModal(): JSX.Element {
+export default function ExternalAppsModal(): React.JSX.Element {
   const rosCtx = useRosContext();
 
   const [open, setOpen] = useState(false);
@@ -178,7 +178,7 @@ export default function ExternalAppsModal(): JSX.Element {
   // );
 
   return (
-    <Stack padding={0}>
+    <Stack sx={{ padding: 0 }}>
       <Dialog
         open={open}
         onClose={(reason: "backdropClick" | "escapeKeyDown") => handleClose(reason)}
@@ -227,8 +227,7 @@ export default function ExternalAppsModal(): JSX.Element {
                                   key={`${domainId}`}
                                   noWrap
                                   href="#"
-                                  underline="none"
-                                  color="inherit"
+                                  sx={{ color: "inherit", underline: "none" }}
                                   onClick={() => {
                                     runApp(command, domainId);
                                   }}
@@ -254,7 +253,7 @@ export default function ExternalAppsModal(): JSX.Element {
       </Dialog>
       <Tooltip title="External Apps" placement="right" disableInteractive>
         <IconButton
-          sx={{
+          style={{
             padding: "0em",
             color: useDarkMode ? "#fff" : "rgba(0, 0, 0, 0.54)",
           }}

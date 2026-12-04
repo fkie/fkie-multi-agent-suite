@@ -47,7 +47,7 @@ interface LaunchFileModalProps {
   onLaunchCallback: () => void;
 }
 
-export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Element {
+export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.Element {
   const {
     selectedProvider = undefined,
     selectedLaunchFile,
@@ -95,7 +95,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
   const booleanWordRegex = /\b(true|false)\b/;
 
   // Make a request to provider and get Launch attributes like required arguments, status and paths
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: prevent infinite loop, only want to run this when selectedLaunchFile changes
   const getLaunchFile = useCallback(
     async (file: string): Promise<void> => {
       const provider = rosCtx.getProviderById(selectedProvider || selectedLaunchFile.providerId || "", true);
@@ -217,7 +217,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
   );
 
   // The user clicked on launch, fill arguments a make a request to provider
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only want to run this when selectedLaunchFile changes
   const launchSelectedFile = useCallback(async (): Promise<void> => {
     setOpen(false);
     if (!selectedLaunch) return;
@@ -316,7 +316,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
     onLaunchCallback();
   }, [currentArgs, argHistory, selectedLaunch, selectedProvider, logCtx.success, setSelectedLaunchFile, setArgHistory]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only want to run this when selectedLaunchFile changes
   useEffect(() => {
     if (selectedLaunchFile) setOpen(true);
     getLaunchFile(selectedLaunchFile.path);
@@ -463,14 +463,14 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
       </DialogTitle>
       <DialogContent sx={{ overflow: scrollBar }}>
         {selectedLaunch?.paths && selectedLaunch.paths.length > 0 && (
-          <Stack paddingBottom={1}>
+          <Stack sx={{ paddingBottom: 1 }}>
             <Typography variant="body2" sx={{ color: "grey", wordBreak: "break-all", overflow: "hidden" }}>
               {getDir(selectedLaunch.paths[0])}/<b>{getFileName(selectedLaunch.paths[0])}</b>
             </Typography>
           </Stack>
         )}
         {loading && (
-          <Stack alignItems="center" justifyContent="center" sx={{ py: 4 }}>
+          <Stack sx={{ py: 4, alignItems: "center", justifyContent: "center" }}>
             <CircularProgress />
             <Typography variant="body2" sx={{ mt: 1 }}>
               Requesting launch parameter...
@@ -504,7 +504,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
                         <TextField
                           {...params}
                           label={arg.name}
-                          color="info"
+                          sx={{ color: "info" }}
                           variant="outlined"
                           margin="dense"
                           size="small"
@@ -527,11 +527,9 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
                             {...(optionProps as HTMLAttributes<HTMLDivElement>)}
                             key={option}
                             direction="row"
-                            alignItems="center"
+                            sx={{ alignItems: "center" }}
                           >
-                            <Typography style={{ overflowWrap: "anywhere" }} width="stretch">
-                              {option}
-                            </Typography>
+                            <Typography sx={{ overflowWrap: "anywhere", width: "stretch" }}>{option}</Typography>
                             {/* Only history entries can be removed, declared choices stay */}
                             {deletable ? (
                               <IconButton
@@ -601,14 +599,10 @@ export default function LaunchFileModal(props: LaunchFileModalProps): JSX.Elemen
                       <Tooltip
                         title={
                           <div>
-                            <Typography fontWeight="bold" fontSize="inherit">
-                              Select a file
-                            </Typography>
+                            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Select a file</Typography>
                             <Stack direction="row" spacing={"0.2em"}>
-                              <Typography fontWeight={"bold"} fontSize={"inherit"}>
-                                Shift:
-                              </Typography>
-                              <Typography fontSize={"inherit"}>select a directory</Typography>
+                              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift:</Typography>
+                              <Typography sx={{ fontSize: "inherit" }}>select a directory</Typography>
                             </Stack>
                           </div>
                         }

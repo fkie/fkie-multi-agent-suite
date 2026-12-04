@@ -67,7 +67,7 @@ const AccordionDetails = styled(MuiAccordionDetails)(() => ({
   // borderTop: '1px solid rgba(0, 0, 0, .125)',
 }));
 
-export default function ProviderPanel(): JSX.Element {
+export default function ProviderPanel(): React.JSX.Element {
   const rosCtx = useRosContext();
   const cliCtx = useCliArgs();
   const [expandedProviderCfg, setExpandedProviderCfg] = useState(true);
@@ -401,14 +401,8 @@ export default function ProviderPanel(): JSX.Element {
   }, [showStartConfigurations, rosCtx]);
 
   return (
-    <Stack
-      spacing={1}
-      height="100%"
-      // width="100%"
-      // overflow="auto"
-      style={{ backgroundColor: backgroundColor }}
-    >
-      <Stack direction="row" spacing={0.5} alignItems="center">
+    <Stack spacing={1} sx={{ backgroundColor: backgroundColor, height: "100%" }}>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         {buttonLocation === BUTTON_LOCATIONS.LEFT && createReloadButton}
         <SearchBar
           onSearch={(value) => {
@@ -458,7 +452,7 @@ export default function ProviderPanel(): JSX.Element {
         }}
         sx={{ pl: 0, padding: 0 }}
       >
-        <Stack direction="row" alignItems="center" spacing="0.3em" flexGrow={1} minWidth={0}>
+        <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center", flexGrow: 1, minWidth: 0 }}>
           <AccordionSummary
             // disabled={!startSystemNodes}
             expandIcon={<ExpandMoreIcon />}
@@ -475,7 +469,7 @@ export default function ProviderPanel(): JSX.Element {
               },
             }}
           >
-            <Stack direction="row" alignItems="center" spacing="0.3em" flexGrow={1} minWidth={0}>
+            <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center", flexGrow: 1, minWidth: 0 }}>
               <SettingsOutlinedIcon fontSize="inherit" />
               <Typography
                 variant="subtitle1"
@@ -511,7 +505,7 @@ export default function ProviderPanel(): JSX.Element {
           </Stack>
         </AccordionDetails>
       </AccordionAdv>
-      <Stack flexGrow={1}>{createProviderTable}</Stack>
+      <Stack sx={{ flexGrow: 1 }}>{createProviderTable}</Stack>
       <Dialog
         key="start-cfg-hint-dialog"
         open={openHintDialog}

@@ -43,7 +43,7 @@ export function DirtyEditorGuardProvider({
   children: React.ReactNode;
   onCancel?: () => void;
   onFocus?: () => void;
-}): JSX.Element {
+}): React.JSX.Element {
   const monacoCtx = useMonacoContext();
   const [pending, setPending] = useState<TCloseRequest[]>([]);
 

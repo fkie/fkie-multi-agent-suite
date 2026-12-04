@@ -1,11 +1,12 @@
 // import { electronAPI } from "@electron-toolkit/preload";
 
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import { ConnectConfig } from "ssh2";
 import {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
   AutoUpdateManagerEvents,
+  AutoUpdateUnsubscribe,
   AuUpdateAvailableCallback,
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
@@ -49,6 +50,20 @@ import { TTerminalConfig } from "@/types/TerminalManager";
 // Custom APIs for renderer
 // const api = {};
 
+/**
+ * Subscribe to an IPC channel and return a function that removes exactly this listener.
+ * The wrapper is kept in a closure, so removeListener() gets the same reference as on().
+ */
+function subscribe<T>(channel: string, callback: (value: T) => void): AutoUpdateUnsubscribe {
+  const listener = (_event: IpcRendererEvent, value: T): void => {
+    callback(value);
+  };
+  ipcRenderer.on(channel, listener);
+  return (): void => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
 // just add to the DOM global.
@@ -71,39 +86,25 @@ if (process.contextIsolated) {
       quitAndInstall: () => {
         return ipcRenderer.invoke(AutoUpdateManagerEvents.quitAndInstall);
       },
-
       setChannel: (channelType: "prerelease" | "release") => {
         return ipcRenderer.invoke(AutoUpdateManagerEvents.setChannel, channelType);
       },
-
       isAppImage: () => {
         return ipcRenderer.invoke(AutoUpdateManagerEvents.isAppImage);
       },
 
-      onCheckingForUpdate: (callback: AuCheckingForUpdateCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onCheckingForUpdate, (_event, state) => {
-          callback(state);
-        }),
-      onUpdateAvailable: (callback: AuUpdateAvailableCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateAvailable, (_event, info) => {
-          callback(info);
-        }),
-      onUpdateNotAvailable: (callback: AuUpdateAvailableCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateNotAvailable, (_event, info) => {
-          callback(info);
-        }),
-      onDownloadProgress: (callback: AuDownloadProgressCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onDownloadProgress, (_event, info) => {
-          callback(info);
-        }),
-      onUpdateDownloaded: (callback: AuUpdateDownloadedCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateDownloaded, (_event, info) => {
-          callback(info);
-        }),
-      onUpdateError: (callback: AuUpdateErrorCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateError, (_event, message) => {
-          callback(message);
-        }),
+      onCheckingForUpdate: (callback: AuCheckingForUpdateCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onCheckingForUpdate, callback),
+      onUpdateAvailable: (callback: AuUpdateAvailableCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateAvailable, callback),
+      onUpdateNotAvailable: (callback: AuUpdateAvailableCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateNotAvailable, callback),
+      onDownloadProgress: (callback: AuDownloadProgressCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onDownloadProgress, callback),
+      onUpdateDownloaded: (callback: AuUpdateDownloadedCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateDownloaded, callback),
+      onUpdateError: (callback: AuUpdateErrorCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateError, callback),
     } as TAutoUpdateManager);
 
     // Register Command Executor

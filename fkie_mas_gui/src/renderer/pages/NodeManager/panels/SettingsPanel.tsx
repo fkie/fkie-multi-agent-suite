@@ -1,6 +1,6 @@
 import GuiPanel from "@/renderer/components/SettingsModal/GuiPanel";
 
-function SettingsPanel(): JSX.Element {
+function SettingsPanel(): React.JSX.Element {
   return <GuiPanel />;
 }
 

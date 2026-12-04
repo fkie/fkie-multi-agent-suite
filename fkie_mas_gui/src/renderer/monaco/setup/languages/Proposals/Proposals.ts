@@ -64,9 +64,9 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
       proposals: [
         ...all,
         createProposal(
-          "depricated",
-          'depricated="${1:MESSAGE}"',
-          "Add a deprication message to the launch configuration"
+          "deprecated",
+          'deprecated="${1:MESSAGE}"',
+          "Add a deprecated message to the launch configuration"
         ),
       ],
     },

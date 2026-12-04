@@ -15,7 +15,7 @@ interface HistoryGroupItemProps {
   onDoubleClick?: (labelText: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function HistoryGroupItem(props: HistoryGroupItemProps): JSX.Element {
+export default function HistoryGroupItem(props: HistoryGroupItemProps): React.JSX.Element {
   const {
     itemId,
     providerId,

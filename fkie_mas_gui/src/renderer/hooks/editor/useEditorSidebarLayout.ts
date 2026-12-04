@@ -1,10 +1,11 @@
-import { RefObject, useEffect, useRef, useState } from "react";
+import { RefObject, useEffect, useState } from "react";
 
 import { useAppState } from "../useAppState";
 import { useSetting } from "../useSetting";
 
 interface UseEditorSidebarProps {
-  panelRef: RefObject<HTMLDivElement>;
+  // Same type as in EditorSidebar, the ref itself is never null
+  panelRef: RefObject<HTMLDivElement | null>;
   sideBarWidth: number;
   enableExplorer: boolean;
   enableGlobalSearch: boolean;
@@ -13,90 +14,69 @@ interface UseEditorSidebarProps {
 export function useEditorSidebarLayout(props: UseEditorSidebarProps) {
   const { panelRef, sideBarWidth, enableExplorer, enableGlobalSearch } = props;
 
-  const resizeObserver = useRef<ResizeObserver>();
-
-  const [panelSize, setPanelSize] = useState<DOMRect>();
   const [fontSize] = useSetting<number>("fontSize");
-  const { value: savedExplorerBarHight, set: setSavedExplorerBarHight } = useAppState<number>(
+  const { value: savedExplorerBarHeight, set: setSavedExplorerBarHeight } = useAppState<number>(
     "editor",
     "explorer-bar-height",
     fontSize * 20,
     {
       version: 1,
-      migrateFrom: {
-        localStorageKey: "Editor:explorerBarHight",
-      },
+      // The storage key must stay unchanged to keep migrating old values
+      migrateFrom: { localStorageKey: "Editor:explorerBarHight" },
     }
   );
 
-  const [panelHeight, setPanelHeight] = useState<number>(panelSize?.height || fontSize * 2);
-  const [explorerBarMinSize, setExplorerBarMinSize] = useState<number>(fontSize * 2);
+  // Store only the height instead of a DOMRect snapshot
+  const [panelHeight, setPanelHeight] = useState<number>(fontSize * 2);
   const [explorerBarHeight, _setExplorerBarHeight] = useState<number>(fontSize * 2);
-  const [globalSearchHeight, setGlobalSearchHeight] = useState<number>(100);
-  const [showExplorerName, setShowExplorerName] = useState<boolean>(false);
 
-  useEffect(() => {
-    setExplorerBarMinSize(fontSize * 2 + 2);
-  }, [fontSize]);
+  // Derived values: no extra state and no effects needed
+  const explorerBarMinSize = fontSize * 2 + 2;
+  const showExplorerName = enableExplorer && sideBarWidth > fontSize * 7;
+  // Never negative, otherwise the container gets an invalid height
+  const globalSearchHeight = Math.max(0, panelHeight - explorerBarHeight - fontSize * 2 - 8);
 
-  useEffect(() => {
-    setShowExplorerName(enableExplorer && sideBarWidth > fontSize * 7);
-  }, [enableExplorer, sideBarWidth, fontSize]);
-
-  const setExplorerBarHeight: (size: number) => void = (size) => {
-    if (size !== explorerBarHeight && size >= explorerBarMinSize) {
-      if (enableExplorer && enableGlobalSearch) {
-        setSavedExplorerBarHight(size);
-      }
+  const setExplorerBarHeight = (size: number): void => {
+    if (size !== explorerBarHeight && size >= explorerBarMinSize && enableExplorer && enableGlobalSearch) {
+      setSavedExplorerBarHeight(size);
     }
     _setExplorerBarHeight(size);
   };
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it is not a useCallback
   useEffect(() => {
-    // update height and width of the split panel on the left side
+    // Update the height of the split panel on the left side
     if (enableExplorer) {
       if (enableGlobalSearch) {
-        setExplorerBarHeight(savedExplorerBarHight);
+        setExplorerBarHeight(savedExplorerBarHeight);
       } else {
         setExplorerBarHeight(panelHeight - explorerBarMinSize);
       }
     } else {
       setExplorerBarHeight(explorerBarMinSize);
     }
-  }, [enableExplorer, enableGlobalSearch, panelHeight]);
+    // savedExplorerBarHeight is intentionally not a dependency: it changes while
+    // dragging the sash and would reset the height during the drag
+  }, [enableExplorer, enableGlobalSearch, panelHeight, explorerBarMinSize]);
 
   useEffect(() => {
-    setGlobalSearchHeight(panelHeight - explorerBarHeight - fontSize * 2 - 8);
-  }, [panelHeight, explorerBarHeight, fontSize]);
+    const panel = panelRef.current;
+    if (!panel) return;
 
-  useEffect(() => {
-    if (!panelSize) return;
-    setPanelHeight(panelSize.height);
-  }, [panelSize]);
-
-  useEffect(() => {
-    if (!panelRef.current) return;
-
-    resizeObserver.current = new ResizeObserver(() => {
-      const rect = panelRef.current?.getBoundingClientRect();
-      if (!rect) return;
-
-      setPanelSize(rect);
+    // Local observer: no ref needed. It fires once on observe(), so the initial height is set as well.
+    const observer = new ResizeObserver(() => {
+      setPanelHeight(panel.getBoundingClientRect().height);
     });
+    observer.observe(panel);
 
-    resizeObserver.current.observe(panelRef.current);
-
-    return () => resizeObserver.current?.disconnect();
-  }, []);
+    return () => observer.disconnect();
+  }, [panelRef]);
 
   return {
     fontSize,
-
     explorerBarHeight,
     explorerBarMinSize,
-
     setExplorerBarHeight,
-
     globalSearchHeight,
     showExplorerName,
   };

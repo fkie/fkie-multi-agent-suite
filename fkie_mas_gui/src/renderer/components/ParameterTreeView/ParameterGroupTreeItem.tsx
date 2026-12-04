@@ -7,7 +7,7 @@ import {
   UseTreeItemContentSlotOwnProps,
   UseTreeItemIconContainerSlotOwnProps,
 } from "@mui/x-tree-view";
-import React, { useCallback } from "react";
+import React, { useCallback, useRef } from "react";
 
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -25,7 +25,7 @@ interface ParameterGroupTreeItemProps {
   children: React.ReactNode;
 }
 
-export default function ParameterGroupTreeItem(props: ParameterGroupTreeItemProps): JSX.Element {
+export default function ParameterGroupTreeItem(props: ParameterGroupTreeItemProps): React.JSX.Element {
   const {
     itemId,
     namespacePart,
@@ -63,17 +63,18 @@ export default function ParameterGroupTreeItem(props: ParameterGroupTreeItemProp
   );
 
   // avoid selection if collapse icon was clicked
-  let toggled = false;
+  const toggledRef = useRef(false);
   const handleContentClick: UseTreeItemContentSlotOwnProps["onClick"] = (event) => {
-    event.defaultMuiPrevented = toggled;
-    toggled = false;
+    event.defaultMuiPrevented = toggledRef.current;
+    toggledRef.current = false;
   };
 
   const handleLabelClick: UseTreeItemContentSlotOwnProps["onClick"] = () => {};
 
   const handleIconContainerClick: UseTreeItemIconContainerSlotOwnProps["onClick"] = () => {
-    toggled = true;
+    toggledRef.current = true;
   };
+
   return (
     <StyledTreeItem
       itemId={itemId}
@@ -102,7 +103,7 @@ export default function ParameterGroupTreeItem(props: ParameterGroupTreeItemProp
               alignItems: "center",
             }}
           >
-            {icon && <Box component={icon} color="inherit" sx={{ mr: 1 }} />}
+            {icon && <Box component={icon} sx={{ mr: 1, color: "inherit" }} />}
             <Typography variant="body2" sx={{ fontWeight: "inherit", userSelect: "none" }}>
               {namespacePart.length > 0 ? `${namespacePart}.` : ""}
             </Typography>
@@ -112,7 +113,7 @@ export default function ParameterGroupTreeItem(props: ParameterGroupTreeItemProp
             {requestData && <CircularProgress size="1em" />}
             {requestError && (
               <Tooltip title={requestError} placement="bottom" disableInteractive>
-                <WarningAmberIcon color="warning" fontSize="inherit" />
+                <WarningAmberIcon sx={{ color: "warning", fontSize: "inherit" }} />
               </Tooltip>
             )}
           </Stack>
@@ -124,8 +125,7 @@ export default function ParameterGroupTreeItem(props: ParameterGroupTreeItemProp
             }}
           >
             {countChildren > 0 && (
-              // <Tag text={countChildren} color="default" copyButton={false}></Tag>
-              <Typography variant="caption" color="inherit" padding={0.2}>
+              <Typography variant="caption" sx={{ color: "inherit", padding: 0.2 }}>
                 [{countChildren}]
               </Typography>
             )}

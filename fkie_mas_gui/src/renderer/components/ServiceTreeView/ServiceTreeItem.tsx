@@ -35,7 +35,7 @@ export default function ServiceTreeItem({
   selected,
   depth,
   onSelect,
-}: ServiceTreeItemProps): JSX.Element {
+}: ServiceTreeItemProps): React.JSX.Element {
   const logCtx = useLoggingContext();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
@@ -179,18 +179,18 @@ export default function ServiceTreeItem({
           }}
           onClick={handleRowClick}
         >
-          <Stack spacing={1} direction="row" sx={{ flexGrow: 1, alignItems: "center" }}>
-            <Stack direction="row" sx={getHostStyle(serviceInfo.nodeProviders[0]?.providerId)}>
+          <Stack spacing={1} direction="row" style={{ flexGrow: 1, alignItems: "center" }}>
+            <Stack direction="row" style={getHostStyle(serviceInfo.nodeProviders[0]?.providerId)}>
               <Typography
                 variant="body2"
-                sx={{ fontSize: "inherit", userSelect: "none" }}
+                style={{ fontSize: "inherit", userSelect: "none"}}
                 onClick={(e) => handleDoubleClickCopy(e, serviceInfo.name, "service name")}
               >
                 {namespace}
               </Typography>
               <Typography
                 variant="body2"
-                sx={{ fontSize: "inherit", fontWeight: "bold", userSelect: "none" }}
+                style={{ fontSize: "inherit", fontWeight: "bold", userSelect: "none" }}
                 onClick={(e) => handleDoubleClickCopy(e, serviceInfo.name, "service name")}
               >
                 {name}
@@ -202,8 +202,7 @@ export default function ServiceTreeItem({
             {serviceInfo.srvType && (
               <Typography
                 variant="caption"
-                color="inherit"
-                padding={0.2}
+                style={{ padding: 0.2, color: "inherit" }}
                 onClick={(e) => handleDoubleClickCopy(e, serviceInfo.srvType, "service type")}
               >
                 {serviceInfo.srvType}
@@ -214,19 +213,19 @@ export default function ServiceTreeItem({
 
         {/* Extended info – remains visible until service is clicked again in this domain */}
         {showExtendedInfo && serviceInfo && (
-          <Stack paddingLeft={3}>
-            <Typography fontWeight="bold" fontSize="small">
+          <Stack sx={{ paddingLeft: 3 }}>
+            <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>
               Provider [{serviceInfo.nodeProviders.length}]:
             </Typography>
             {serviceInfo.nodeProviders.map((item: TServiceNodeInfo) => (
               <Stack
                 key={`${item.providerId}-${item.nodeId}`}
-                paddingLeft={3}
+                sx={{ paddingLeft: 3 }}
                 direction="row"
-                sx={getHostStyle(item.providerId)}
+                style={getHostStyle(item.providerId)}
               >
                 <Typography
-                  fontSize="small"
+                  sx={{ fontSize: "small" }}
                   onClick={(event) => {
                     event.stopPropagation();
                     const id = `${item.providerId}${item.nodeId.replaceAll("/", "#")}`;
@@ -240,18 +239,18 @@ export default function ServiceTreeItem({
 
             {serviceInfo.nodeRequester.length > 0 && (
               <>
-                <Typography fontWeight="bold" fontSize="small">
+                <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>
                   Requester [{serviceInfo.nodeRequester.length}]:
                 </Typography>
                 {serviceInfo.nodeRequester.map((item: TServiceNodeInfo) => (
                   <Stack
                     key={`${item.providerId}-${item.nodeId}`}
-                    paddingLeft={3}
+                    sx={{ paddingLeft: 3 }}
                     direction="row"
-                    sx={getHostStyle(item.providerId)}
+                    style={getHostStyle(item.providerId)}
                   >
                     <Typography
-                      fontSize="small"
+                      sx={{ fontSize: "small" }}
                       onClick={(event) => {
                         event.stopPropagation();
                         const id = `${item.providerId}${item.nodeId.replaceAll("/", "#")}`;

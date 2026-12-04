@@ -30,7 +30,7 @@ import {
   UseTreeItemContentSlotOwnProps,
   UseTreeItemIconContainerSlotOwnProps,
 } from "@mui/x-tree-view";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
@@ -132,7 +132,7 @@ function diagUsagePercent(status: TDiagStatus): number | undefined {
   return undefined;
 }
 
-function diagIcon(status: TDiagStatus, color: string): JSX.Element {
+function diagIcon(status: TDiagStatus, color: string): React.JSX.Element {
   const name = (status.name || "").toLowerCase();
   const sx = { fontSize: "inherit", color: color };
   if (name.includes("cpu")) return <DeveloperBoardIcon sx={sx} />;
@@ -151,7 +151,7 @@ interface HostItemProps {
   unassigned?: boolean;
 }
 
-export default function HostItem(props: HostItemProps): JSX.Element {
+export default function HostItem(props: HostItemProps): React.JSX.Element {
   const {
     provider,
     stopNodes = (): void => {},
@@ -324,7 +324,7 @@ export default function HostItem(props: HostItemProps): JSX.Element {
     return green[600];
   }, []);
 
-  const generateDiagnosticsView = useCallback((): JSX.Element | null => {
+  const generateDiagnosticsView = useCallback((): React.JSX.Element | null => {
     if (!provider.isAvailable() || systemDiagnostics.length === 0) return null;
     const now = Date.now();
     // show only values not older than 15s and with a real measurement or a non-OK state
@@ -334,7 +334,7 @@ export default function HostItem(props: HostItemProps): JSX.Element {
       .filter((status) => hasDiagValues(status) || status.level > 0);
     if (visible.length === 0) return null;
     return (
-      <Stack direction="row" alignItems="center" spacing="0.2em" sx={{ marginLeft: "0.3em", fontSize: "1rem" }}>
+      <Stack direction="row" spacing="0.2em" sx={{ marginLeft: "0.3em", fontSize: "1rem", alignItems: "center" }}>
         {visible.map((status) => {
           const usage = diagUsagePercent(status);
           return (
@@ -344,25 +344,22 @@ export default function HostItem(props: HostItemProps): JSX.Element {
               disableInteractive
               title={
                 <div>
-                  <Typography fontWeight="bold" fontSize="inherit">
+                  <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                     {status.name}
                     {usage !== undefined && !Number.isNaN(usage) ? `: ${usage.toFixed(1)}%` : ""}
                   </Typography>
-                  {status.message && <Typography fontSize="inherit">{status.message}</Typography>}
+                  {status.message && <Typography sx={{ fontSize: "inherit" }}>{status.message}</Typography>}
                   {status.values?.map((item) => (
                     <Stack key={item.key} direction="row" spacing="0.2em">
-                      <Typography fontSize="inherit" fontWeight="bold">
-                        {item.key}:
-                      </Typography>
-                      <Typography fontSize="inherit">{diagValueDisplay(status, item)}</Typography>
+                      <Typography sx={{ fontSize: "inherit", fontWeight: "bold" }}>{item.key}:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>{diagValueDisplay(status, item)}</Typography>
                     </Stack>
                   ))}
                 </div>
               }
             >
               <Box
-                display="flex"
-                alignItems="center"
+                sx={{ display: "flex", alignItems: "center" }}
                 onClick={(event) => event.stopPropagation()}
                 onDoubleClick={(event) => event.stopPropagation()}
               >
@@ -397,16 +394,16 @@ export default function HostItem(props: HostItemProps): JSX.Element {
   );
 
   // avoid selection if collapse icon was clicked
-  let toggled = false;
+  const toggledRef = useRef(false);
   const handleContentClick: UseTreeItemContentSlotOwnProps["onClick"] = (event) => {
-    event.defaultMuiPrevented = toggled;
-    toggled = false;
+    event.defaultMuiPrevented = toggledRef.current;
+    toggledRef.current = false;
   };
 
   const handleLabelClick: UseTreeItemContentSlotOwnProps["onClick"] = () => {};
 
   const handleIconContainerClick: UseTreeItemIconContainerSlotOwnProps["onClick"] = () => {
-    toggled = true;
+    toggledRef.current = true;
   };
 
   return (
@@ -422,7 +419,7 @@ export default function HostItem(props: HostItemProps): JSX.Element {
       sx={getHostStyle(provider)}
       onDoubleClick={(event) => onDoubleClick(event, provider.id)}
       label={
-        <Box display="flex" alignItems="center" paddingLeft={0.0}>
+        <Box sx={{ display: "flex", alignItems: "center", paddingLeft: 0.0 }}>
           {provider.rosState.ros_version === "1" && (
             <Tooltip title="Toggle Master Sync" placement="bottom-start">
               <IconButton
@@ -556,18 +553,18 @@ export default function HostItem(props: HostItemProps): JSX.Element {
             ))}
           </Menu>
 
-          <Stack direction="row" display="flex" alignItems="center" sx={{ flexGrow: 1, userSelect: "none" }}>
-            <Typography variant="body1" alignItems="center" marginRight={1}>
+          <Stack direction="row" sx={{ flexGrow: 1, userSelect: "none", display: "flex", alignItems: "center" }}>
+            <Typography variant="body1" sx={{ alignItems: "center", marginRight: 1 }}>
               {provider.name()}
             </Typography>
             {provider.isLocalHost && (
-              <Typography variant="body2" color="grey">
+              <Typography variant="body2" sx={{ color: "grey" }}>
                 (localhost)
               </Typography>
             )}
             {generateDiagnosticsView()}
 
-            <Typography variant="body1" alignItems="center" flexGrow={1} marginRight={1} />
+            <Typography variant="body1" sx={{ alignItems: "center", flexGrow: 1, marginRight: 1 }} />
 
             {nodeCount > 0 && (
               <Tooltip title="count of running / total nodes" disableInteractive>

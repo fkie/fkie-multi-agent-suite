@@ -1,5 +1,5 @@
 import { Model } from "flexlayout-react";
-import React, { createContext, useCallback, useMemo, useState } from "react";
+import React, { createContext, useCallback, useMemo, useRef, useState } from "react";
 
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitEditorSelectRange, emitOpenComponent } from "@/renderer/components/layout/events";
@@ -119,7 +119,7 @@ interface INavigationProvider {
   children: React.ReactNode;
 }
 
-export function NavigationProvider({ children }: INavigationProvider): JSX.Element {
+export function NavigationProvider({ children }: INavigationProvider): React.JSX.Element {
   const logCtx = useLoggingContext();
   const rosCtx = useRosContext();
   const [editorOpenExternal] = useSetting<boolean>("editorOpenExternal");
@@ -134,6 +134,7 @@ export function NavigationProvider({ children }: INavigationProvider): JSX.Eleme
   const [openAsPopout] = useSetting<boolean>("openAsPopout");
 
   const [selection, setSelection] = useState<TNavSelection>(NO_SELECTION);
+  const selectionRef = useRef<TNavSelection>(NO_SELECTION);
 
   const [history, setHistory] = useState<TNavSelection[]>([]);
   const [layoutModel, setLayoutModel] = useState<Model | null>(null);
@@ -148,20 +149,28 @@ export function NavigationProvider({ children }: INavigationProvider): JSX.Eleme
   // useCallback keeps stable function references for context consumers
   const setSelected = useCallback(
     (triggerId: string, ids: string[], addToHistory = true): void => {
-      setSelection((prevSelection) => {
-        const providerIds = ids.filter((id) => isProviderId(id)) || [];
-        const nodeIds: string[] = [];
-        for (const id of ids) {
-          const n = rosCtx.nodeMap.get(id);
-          if (n) {
-            nodeIds.push(id);
-          }
-        }
-        if (providerIds.length === 0 && addToHistory) {
-          setHistory((prev) => (prevSelection ? [...prev, prevSelection] : []));
-        }
-        return { triggerId: triggerId, selected: ids, selectedNodes: nodeIds, selectedProviders: providerIds };
-      });
+      const prev = selectionRef.current;
+      // nothing changed -> no re-render of all context consumers
+      if (
+        prev.triggerId === triggerId &&
+        prev.selected.length === ids.length &&
+        prev.selected.every((value, index) => value === ids[index])
+      ) {
+        return;
+      }
+      const providerIds = ids.filter((id) => isProviderId(id));
+      const nodeIds = ids.filter((id) => rosCtx.nodeMap.has(id));
+      const next: TNavSelection = {
+        triggerId,
+        selected: ids,
+        selectedNodes: nodeIds,
+        selectedProviders: providerIds,
+      };
+      selectionRef.current = next;
+      if (providerIds.length === 0 && addToHistory) {
+        setHistory((h) => [...h, prev]);
+      }
+      setSelection(next);
     },
     [isProviderId, rosCtx.nodeMap]
   );
@@ -654,11 +663,11 @@ export function NavigationProvider({ children }: INavigationProvider): JSX.Eleme
       const provider = rosCtx.getProviderById(providerId);
       if (!provider) return;
 
-      const id = `terminal-${type}-${provider.connection.host}-${provider.connection.port}-${screen || node || anonymous ? generateUniqueId() : ""}`;
+      const id = `terminal-${type}-${provider.connection.host}-${provider.connection.port}-${screen || node || (anonymous ? generateUniqueId() : "")}`;
       const openExternal =
-        type === CmdTypes.SCREEN
+        (type === CmdTypes.SCREEN
           ? xor(screenOpenExternal, externalKeyModifier)
-          : xor(logOpenExternal, externalKeyModifier) && !layoutModel?.getNodeById(id);
+          : xor(logOpenExternal, externalKeyModifier)) && !layoutModel?.getNodeById(id);
 
       logCtx.debug(`openExternal ${openExternal}`);
       const env = provider.createRosEnv();

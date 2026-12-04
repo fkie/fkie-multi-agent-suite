@@ -1,6 +1,6 @@
 import { Alert, AlertTitle } from "@mui/material";
 
-export default function InfoNoRunningDaemons(): JSX.Element {
+export default function InfoNoRunningDaemons(): React.JSX.Element {
   return (
     <Alert severity="info">
       <AlertTitle>No running daemons found</AlertTitle>

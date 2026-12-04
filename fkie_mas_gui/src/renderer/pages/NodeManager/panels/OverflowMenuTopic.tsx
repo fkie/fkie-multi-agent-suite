@@ -1,8 +1,8 @@
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import MoreVertSharpIcon from "@mui/icons-material/MoreVert";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import TroubleshootOutlinedIcon from "@mui/icons-material/TroubleshootOutlined";
 import { Stack, Typography } from "@mui/material";
 import { useMemo } from "react";
@@ -24,7 +24,7 @@ interface OverflowMenuTopicProps {
   onClick: (type: EMenuTopic, topic: string, messageType: string, providerId: string) => void;
 }
 
-export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.Element {
+export default function OverflowMenuTopic(props: OverflowMenuTopicProps): React.JSX.Element {
   const { topicName, messageType, providerId, onClick } = props;
 
   const createMenu = useMemo(() => {
@@ -34,7 +34,7 @@ export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.El
         options={[
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems={"center"}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <InfoOutlinedIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Info</Typography>
               </Stack>
@@ -46,7 +46,7 @@ export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.El
           },
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems={"center"}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <TroubleshootOutlinedIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Statistics</Typography>
               </Stack>
@@ -58,8 +58,8 @@ export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.El
           },
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems={"center"}>
-                <ChatBubbleOutlineIcon sx={{ fontSize: "inherit" }} />
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <ChatBubbleOutlineOutlinedIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Echo</Typography>
               </Stack>
             ),
@@ -70,8 +70,8 @@ export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.El
           },
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems={"center"}>
-                <PlayCircleOutlineIcon sx={{ fontSize: "inherit" }} />
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <PlayCircleOutlinedIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Publish</Typography>
               </Stack>
             ),
@@ -82,7 +82,7 @@ export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.El
           },
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems={"center"}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <ContentCopyIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Copy name to Clipboard</Typography>
               </Stack>
@@ -96,7 +96,7 @@ export default function OverflowMenuTopic(props: OverflowMenuTopicProps): JSX.El
         id="topic-options"
       />
     );
-  }, [topicName, providerId]);
+  }, [topicName, providerId, messageType, onClick]);
 
   return createMenu;
 }

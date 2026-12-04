@@ -2,7 +2,7 @@ import * as Monaco from "@monaco-editor/react";
 import { Stack } from "@mui/material";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { editor } from "monaco-editor";
-import { ForwardedRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import SplitPane, { Pane, SashContent } from "split-pane-react";
 import { useMonacoEditor } from "@/renderer/hooks/editor/useMonacoEditor";
@@ -31,7 +31,6 @@ import { Provider } from "@/renderer/providers";
 import { EventProviderLaunchLoaded, EventProviderPathEvent } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_LAUNCH_LOADED, EVENT_PROVIDER_PATH_EVENT } from "@/renderer/providers/eventTypes";
 import { TFileRange, TLaunchArg, TParameterRequest } from "@/types";
-import "./FileEditorPanel.css";
 
 type TAlertNotification = {
   message?: string;
@@ -52,7 +51,7 @@ interface FileEditorPanelProps {
   selectParameter?: TParameterRequest;
 }
 
-export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Element {
+export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.Element {
   const {
     editorId,
     provider,
@@ -99,6 +98,8 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
   // a requested parameter is applied by an effect, never inside setEditorModel:
   // the model must be active and dirty-tracked before the insert happens
   const [parameterRequest, setParameterRequest] = useState<TParameterRequest | null>(null);
+  /** true while neither explorer nor search is active in the sidebar */
+  const [sideBarCollapsed, setSideBarCollapsed] = useState<boolean>(true);
 
   const {
     panelRef,
@@ -527,6 +528,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
 
   const onStateChange = useCallback(
     (collapsed: boolean): void => {
+      setSideBarCollapsed(collapsed);
       if (collapsed) {
         setSideBarWidth(sideBarMinSize);
       } else if (sideBarWidth <= sideBarMinSize) {
@@ -539,26 +541,37 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
   return (
     <Stack
       direction="row"
-      height="100%"
-      width="100%"
       onKeyDown={onKeyDown}
       onMouseDown={(event) => setEventButton(event)}
-      ref={panelRef as ForwardedRef<HTMLDivElement>}
-      overflow="hidden"
+      ref={panelRef}
+      sx={{ overflow: "hidden", height: "100%", width: "100%" }}
     >
       <SplitPane
         sizes={[sideBarWidth, "auto"]}
+        // block dragging while the sidebar is collapsed
+        allowResize={!sideBarCollapsed}
         onChange={([size]) => {
-          if (size !== sideBarMinSize && size >= sideBarMinSize) {
+          // second guard: ignore any resize while collapsed
+          if (sideBarCollapsed || size === undefined) return;
+          if (size > sideBarMinSize) {
             setSavedSideBarUserWidth(size);
           }
           setSideBarWidth(size);
         }}
         split="vertical"
         resizerSize={6}
-        sashRender={(_index, active) => <SashContent className={`sash-wrap-line ${active ? "active" : "inactive"}`} />}
+        sashRender={(_index, active) => (
+          <SashContent
+            className={`sash-wrap-line ${active ? "active" : "inactive"} ${sideBarCollapsed ? "disabled" : ""}`}
+          />
+        )}
       >
-        <Pane minSize={sideBarMinSize} style={{ backgroundColor: backgroundColor }}>
+        {/* maxSize == minSize fixes the width as a fallback while collapsed */}
+        <Pane
+          minSize={sideBarMinSize}
+          maxSize={sideBarCollapsed ? sideBarMinSize : undefined}
+          style={{ backgroundColor: backgroundColor }}
+        >
           <EditorSidebar
             editorId={editorId}
             provider={provider}
@@ -573,9 +586,9 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
           />
         </Pane>
         <Pane>
-          <Stack sx={{ flex: 1, margin: 0 }} overflow="hidden">
+          <Stack sx={{ flex: 1, margin: 0, overflow: "hidden" }}>
             <EditorToolbar
-              refEl={toolbarRef as ForwardedRef<HTMLDivElement>}
+              refEl={toolbarRef}
               providerId={provider.id}
               providerName={providerName}
               packageName={packageName}
@@ -596,7 +609,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
             {/* the span wrapper avoids the prop-types warning of mui containers */}
             <span style={{ display: "contents" }}>{pendingEditWidget}</span>
             <AlertsBar
-              refEl={alertRef as ForwardedRef<HTMLDivElement>}
+              refEl={alertRef}
               activeModel={activeModel}
               message={notificationDescription?.message}
               messageSeverity={notificationDescription?.messageSeverity}

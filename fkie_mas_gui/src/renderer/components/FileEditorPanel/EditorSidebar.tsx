@@ -1,7 +1,7 @@
 import FolderCopyOutlinedIcon from "@mui/icons-material/FolderCopyOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Stack, ToggleButton, Tooltip, Typography } from "@mui/material";
-import React, { RefObject, useCallback, useEffect, useState } from "react";
+import React, { RefObject, useCallback, useEffect, useRef, useState } from "react";
 import SplitPane, { Pane, SashContent } from "split-pane-react";
 
 import { useEditorSidebarLayout } from "@/renderer/hooks/editor/useEditorSidebarLayout";
@@ -20,7 +20,7 @@ interface EditorSidebarProps {
   modifiedUriPaths: string[];
   sideBarWidth: number;
   keyboardEvent?: React.KeyboardEvent;
-  panelRef: RefObject<HTMLDivElement>;
+  panelRef: RefObject<HTMLDivElement | null>;
   onStateChange: (collapsed: boolean) => void;
 }
 
@@ -54,8 +54,14 @@ export function EditorSidebar(props: EditorSidebarProps) {
     showExplorerName,
   } = useEditorSidebarLayout({ panelRef, sideBarWidth, enableGlobalSearch, enableExplorer });
 
+  // Keep the latest callback without re-triggering the effect
+  const onStateChangeRef = useRef(onStateChange);
   useEffect(() => {
-    onStateChange(!(enableExplorer || enableGlobalSearch));
+    onStateChangeRef.current = onStateChange;
+  }, [onStateChange]);
+
+  useEffect(() => {
+    onStateChangeRef.current(!(enableExplorer || enableGlobalSearch));
   }, [enableExplorer, enableGlobalSearch]);
 
   useEffect(() => {
@@ -81,6 +87,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
       // defaultSize={sideBarWidth}
       sizes={[explorerBarHeight]}
       onChange={([size]) => {
+        if (size === undefined) return;
         setExplorerBarHeight(size);
       }}
       split="horizontal"
@@ -93,7 +100,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
     >
       <Pane minSize={explorerBarMinSize}>
         <Stack>
-          <Stack direction="row" alignItems="center" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Tooltip title="Explorer (Ctrl+Shift+E)" placement="right" disableInteractive>
               <ToggleButton
                 size="small"
@@ -106,15 +113,13 @@ export function EditorSidebar(props: EditorSidebarProps) {
                 <FolderCopyOutlinedIcon sx={{ fontSize: "inherit" }} />
               </ToggleButton>
             </Tooltip>
-            {showExplorerName && <Typography fontSize="0.8em">Explorer</Typography>}
+            {showExplorerName && <Typography sx={{ fontSize: "0.8em" }}>Explorer</Typography>}
           </Stack>
           {enableExplorer && (
             <Stack
               id="explorer-tree"
-              overflow="auto"
               direction="column"
-              height={explorerBarHeight - fontSize * 2 - 2}
-              width={sideBarWidth}
+              sx={{ height: explorerBarHeight - fontSize * 2 - 2, width: sideBarWidth, overflow: "auto" }}
             >
               <ExplorerTree
                 editorId={editorId}
@@ -130,8 +135,8 @@ export function EditorSidebar(props: EditorSidebarProps) {
           )}
         </Stack>
       </Pane>
-      <Stack paddingTop="2px">
-        <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack sx={{ paddingTop: "2px" }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Tooltip title="Search (Ctrl+Shift+F)" placement="right" disableInteractive>
             <ToggleButton
               size="small"
@@ -154,7 +159,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           )}
         </Stack>
         {enableGlobalSearch && (
-          <Stack direction="column" height={globalSearchHeight} overflow="auto">
+          <Stack direction="column" sx={{ height: globalSearchHeight, overflow: "auto" }}>
             <SearchTree
               editorId={editorId}
               provider={provider}

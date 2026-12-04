@@ -83,7 +83,7 @@ interface InputElementsProps {
   showRoot?: boolean;
 }
 
-export default function InputElements(props: InputElementsProps): JSX.Element {
+export default function InputElements(props: InputElementsProps): React.JSX.Element {
   const { messageStruct, parentName = "undefined", filterText = "", expanded = true, showRoot = true } = props;
 
   const [arrayCount, setArrayCount] = useState<number>(0);
@@ -185,7 +185,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
     });
   }
   // create input mask for an element of the array
-  function createListEntry(element: TRosMessageStruct[], index: number): JSX.Element {
+  function createListEntry(element: TRosMessageStruct[], index: number): React.JSX.Element {
     return (
       <Stack direction="column" spacing={1} key={`liststack-${messageStruct.name}-${index}`}>
         <Divider textAlign="left">{`${messageStruct.name}[${index}]`}</Divider>
@@ -215,7 +215,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
           }}
           sx={{ display: `${isVisible}` }}
         >
-          <Stack direction="row" alignItems="center" sx={{ backgroundColor: backgroundColor }}>
+          <Stack direction="row" sx={{ backgroundColor: backgroundColor, alignItems: "center" }}>
             <AccordionSummary
               // aria-controls="ttyd_panel-content"
               id={`accordion-summary-${idSuffix}`}
@@ -230,7 +230,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
                 />
               }
             >
-              <Stack direction="row" spacing={1} sx={{ width: "100%" }} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ width: "100%", alignItems: "center" }}>
                 <FormLabel
                   sx={{
                     typography: "body1",

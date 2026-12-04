@@ -6,7 +6,7 @@ import { useSetting } from "@/renderer/hooks/useSetting";
 import DraggablePaper from "../UI/DraggablePaper";
 import About from "./About";
 
-export default function AboutModal(): JSX.Element {
+export default function AboutModal(): React.JSX.Element {
   const [useDarkMode] = useSetting<boolean>("useDarkMode");
   const [open, setOpen] = useState(false);
   function handleOpen(): void {

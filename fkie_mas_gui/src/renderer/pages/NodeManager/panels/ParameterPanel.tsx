@@ -27,7 +27,17 @@ interface ParameterPanelProps {
   providers: string[];
 }
 
-export default function ParameterPanel(props: ParameterPanelProps): JSX.Element {
+/** collect the root entries of a provider: ROS1 has one entry, ROS2 one per running node */
+function collectRootData(provider: Provider): TRootData[] {
+  if (provider.rosVersion === "1") {
+    return [{ provider, rosNode: undefined, updateOnCreate: true }];
+  }
+  return provider.rosNodes
+    .filter((item) => item.status === RosNodeStatus.RUNNING)
+    .map((item) => ({ provider, rosNode: item, updateOnCreate: false }));
+}
+
+export default function ParameterPanel(props: ParameterPanelProps): React.JSX.Element {
   const { nodes, providers } = props;
   const rosCtx = useRosContext();
   const logCtx = useLoggingContext();
@@ -52,7 +62,7 @@ export default function ParameterPanel(props: ParameterPanelProps): JSX.Element 
         return;
       }
 
-      const nodesParameter = {};
+      const nodesParameter: Record<string, string[]> = {};
       for (const p of selectedParameter.params) {
         if (!nodesParameter[p.node]) {
           nodesParameter[p.node] = [];
@@ -80,54 +90,36 @@ export default function ParameterPanel(props: ParameterPanelProps): JSX.Element 
       );
     }
     // TODO: update only involved provider / nodes
+    setSelectedParameter(undefined);
     setForceReload();
   }
 
   useEffect(() => {
     if (!rosCtx.initialized) return;
+
+    let newRootData: TRootData[] = [];
     if (nodes?.length > 0) {
-      const newRootData: TRootData[] = [];
       for (const node of nodes) {
-        const provider: Provider | undefined = rosCtx.getProviderById(node.providerId);
+        const provider = rosCtx.getProviderById(node.providerId);
         if (provider) {
-          newRootData.push({ provider: provider, rosNode: node, updateOnCreate: true } as TRootData);
+          newRootData.push({ provider, rosNode: node, updateOnCreate: true });
         }
       }
-      setRootData(newRootData);
     } else if (providers?.length > 0) {
-      const newRootData: TRootData[] = [];
-      for (const providerId of providers) {
-        const provider: Provider | undefined = rosCtx.getProviderById(providerId);
-        if (provider) {
-          if (provider.rosVersion === "1") {
-            newRootData.push({ provider: provider, rosNode: undefined, updateOnCreate: true } as TRootData);
-          } else {
-            provider.rosNodes.map((item) => {
-              if (item.status === RosNodeStatus.RUNNING) {
-                newRootData.push({ provider: provider, rosNode: item, updateOnCreate: false } as TRootData);
-              }
-            });
-          }
-        }
-      }
-      setRootData(newRootData);
+      newRootData = providers
+        .map((providerId) => rosCtx.getProviderById(providerId))
+        // Drop unknown provider ids
+        .filter((provider): provider is Provider => provider !== undefined)
+        .flatMap(collectRootData);
     } else {
-      const newRootData: TRootData[] = [];
-      for (const provider of rosCtx.providers) {
-        if (provider.rosVersion === "1") {
-          newRootData.push({ provider: provider, rosNode: undefined, updateOnCreate: true } as TRootData);
-        } else {
-          provider.rosNodes.map((item) => {
-            if (item.status === RosNodeStatus.RUNNING) {
-              newRootData.push({ provider: provider, rosNode: item, updateOnCreate: false } as TRootData);
-            }
-          });
-        }
-      }
+      newRootData = rosCtx.providers.flatMap(collectRootData);
       setShowWarning(newRootData.length > 5);
-      setRootData(newRootData);
     }
-  }, [rosCtx.initialized, rosCtx.providers]);
+    setRootData(newRootData);
+    // Dependencies are kept as before: nodes/providers are not added on purpose,
+    // because parents may pass new array instances on every render and reset the tree
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rosCtx.initialized, rosCtx.providers, rosCtx.getProviderById, nodes, providers]);
 
   useCustomEventListener(EVENT_PROVIDER_ROS_NODES, (data: EventProviderRosNodes) => {
     if (nodes.length === 1 && nodes[0].providerId === data.provider.id) {
@@ -172,7 +164,7 @@ export default function ParameterPanel(props: ParameterPanelProps): JSX.Element 
 
   const createButtons = useMemo(() => {
     return (
-      <Stack direction="row" spacing={0.5} alignItems="center">
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         <Tooltip title="Reload parameter list" placement="bottom" disableInteractive>
           <IconButton
             size="small"
@@ -203,7 +195,8 @@ export default function ParameterPanel(props: ParameterPanelProps): JSX.Element 
                 size="small"
                 aria-label="Delete selected parameter"
                 onClick={() => {
-                  deleteSelectedParameters();
+                  // Explicitly ignore the promise, errors are logged inside the function
+                  void deleteSelectedParameters();
                 }}
               >
                 <DeleteIcon fontSize="inherit" />
@@ -216,9 +209,9 @@ export default function ParameterPanel(props: ParameterPanelProps): JSX.Element 
   }, [selectedParameter, showParameterType, setShowParameterType]);
 
   return (
-    <Box height="100%" sx={{ backgroundColor: backgroundColor }}>
-      <Stack spacing={1} height="100%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+    <Box sx={{ backgroundColor: backgroundColor, height: "100%" }}>
+      <Stack spacing={1} sx={{ height: "100%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && createButtons}
 
           <SearchBar
@@ -245,9 +238,7 @@ export default function ParameterPanel(props: ParameterPanelProps): JSX.Element 
             {"Use the filter and then click on refresh. And then delete filter!"}
           </Alert>
         )}
-        <Box height="100%" overflow="auto" sx={{ backgroundColor: backgroundColor }}>
-          {createParameterItems}
-        </Box>
+        <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "auto" }}>{createParameterItems}</Box>
       </Stack>
     </Box>
   );

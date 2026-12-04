@@ -16,7 +16,7 @@ interface IPublisherInfo {
   topicType: string;
 }
 
-export default function PublisherApp(): JSX.Element {
+export default function PublisherApp(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const rosCtx = useRosContext();
   const settingsCtx = useSettingsContext();
@@ -65,6 +65,7 @@ export default function PublisherApp(): JSX.Element {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
     // Anything in here is fired on component mount.
     if (window.publishManager) {
@@ -95,7 +96,7 @@ export default function PublisherApp(): JSX.Element {
   }, []);
 
   return (
-    <Stack width="100%" height="100vh">
+    <Stack sx={{ width: "100%", height: "100vh" }}>
       {pubInfo && rosCtx.mapProviderRosNodes.size > 0 && (
         <TopicPublishPanel
           topicName={pubInfo.topicName}

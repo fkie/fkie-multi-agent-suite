@@ -40,7 +40,7 @@ interface ExplorerTreeProps {
   onExpandedItemsChange: Dispatch<SetStateAction<string[]>>;
 }
 
-export default function ExplorerTree(props: ExplorerTreeProps): JSX.Element {
+export default function ExplorerTree(props: ExplorerTreeProps): React.JSX.Element {
   const {
     editorId,
     provider,
@@ -146,7 +146,7 @@ export default function ExplorerTree(props: ExplorerTreeProps): JSX.Element {
 
   // Render tree without any state updates
   const includeFilesToTree = useCallback(
-    (item: TLaunchIncludeItem, lineNumber: number, siblingIndex: number): JSX.Element => {
+    (item: TLaunchIncludeItem, lineNumber: number, siblingIndex: number): React.JSX.Element => {
       if (!item) return <></>;
       const id = getStableId(item, lineNumber, siblingIndex);
       const selected =

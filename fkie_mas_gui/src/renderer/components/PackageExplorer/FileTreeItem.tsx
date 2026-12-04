@@ -17,7 +17,7 @@ interface PackageItemTreeProps {
   onDoubleClick?: (labelText: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function FileTreeItem(props: PackageItemTreeProps): JSX.Element {
+export default function FileTreeItem(props: PackageItemTreeProps): React.JSX.Element {
   const { itemId, file, showPackage = false, onClick = () => {}, onDoubleClick = () => {} } = props;
 
   const fileExtension = getFileExtension(file.name as string);

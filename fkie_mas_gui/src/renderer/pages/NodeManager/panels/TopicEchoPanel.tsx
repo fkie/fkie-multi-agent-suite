@@ -28,6 +28,7 @@ import { v4 as uuid } from "uuid";
 
 import { Tag } from "@/renderer/components/UI";
 import SearchBar from "@/renderer/components/UI/SearchBar";
+import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
@@ -39,6 +40,17 @@ import { EVENT_PROVIDER_SUBSCRIBER_EVENT_PREFIX } from "@/renderer/providers/eve
 import { TEventCollapsedState } from "../../../components/layout/events";
 import MessageFrame from "./MessageFrame";
 
+function normalizePrint(size: number | undefined, fixed: number = 2, per: string = ""): string {
+  if (size === undefined) return "n/a";
+  if (size > 999999) {
+    return `${(size / 1048576.0).toFixed(fixed)}MiB${per}`;
+  }
+  if (size > 999) {
+    return `${(size / 1024.0).toFixed(fixed)}KiB${per}`;
+  }
+  return `${size.toFixed(fixed)}B${per}`;
+}
+
 interface TopicEchoPanelProps {
   showOptions: boolean;
   provider: Provider;
@@ -46,11 +58,14 @@ interface TopicEchoPanelProps {
   defaultNoData: boolean;
 }
 
-export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element {
+export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.Element {
   const { showOptions, provider, defaultTopic = "", defaultNoData = false } = props;
 
   const rosCtx = useRosContext();
   const logCtx = useLoggingContext();
+  // Stable refs: always point to the latest context, but never trigger effects
+  const rosCtxRef = useAlwaysCurrentRef(rosCtx);
+  const logCtxRef = useAlwaysCurrentRef(logCtx);
 
   const [selectedProvider] = useState(provider.id);
   const [currentProvider, setCurrentProvider] = useState<Provider>();
@@ -99,7 +114,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
   const [_previousSubscriberId, setPreviousSubscriberId] = useState<number[]>([]);
   const [multipleSubscriberId, setMultipleSubscriberId] = useState<boolean>(false);
   const [receivedIndex, setReceivedIndex] = useState(0);
-  const [qosAnchorEl, setQosAnchorEl] = useState(null);
+  const [qosAnchorEl, setQosAnchorEl] = useState<HTMLElement | null>(null);
   const [currentQos, setCurrentQos] = useState<RosQos | undefined>(undefined);
   const openQos = Boolean(qosAnchorEl);
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
@@ -107,7 +122,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
 
   // let receivedIndex = 0;
 
-  function handleQosClick(event): void {
+  function handleQosClick(event: React.MouseEvent<HTMLButtonElement>): void {
     setQosAnchorEl(event.currentTarget);
   }
   function handleQosClose(): void {
@@ -122,16 +137,22 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
   }, [defaultTopic]);
 
   useEffect(() => {
-    if (content && history[0]?.receivedIndex !== content.receivedIndex) {
-      setHistory((prev) => [content, ...prev.slice(0, msgCount - 1)]);
-    }
+    if (!content) return;
+
+    setHistory((prev) => {
+      // Skip duplicates: the same message must not be added twice (e.g. when only msgCount changed)
+      if (prev[0]?.receivedIndex === content.receivedIndex) return prev;
+      return [content, ...prev.slice(0, msgCount - 1)];
+    });
   }, [content, msgCount]);
 
   useEffect(() => {
     if (!event || event.receivedIndex !== -1) return;
     event.key = uuid();
-    if ((event.data?.header as { seq: number })?.seq) {
-      event.seq = (event.data?.header as { seq: number }).seq;
+    // Read header once and treat it as possibly undefined
+    const header = event.data?.header as { seq?: number } | undefined;
+    if (typeof header?.seq === "number") {
+      event.seq = header.seq;
     }
     event.receivedIndex = receivedIndex;
     event.timestamp = Date.now();
@@ -187,27 +208,24 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
     if (!provider) return;
     setContent(undefined);
     const filterMsg = new SubscriberFilter(noData, noArr, noStr, hz, windowSize, arrayItemsCount, true);
-    rosCtx.updateFilterRosTopic(provider, topicName, filterMsg);
-  }, [provider, noData, noArr, noStr, hz, windowSize, arrayItemsCount, setContent]);
+    rosCtxRef.current.updateFilterRosTopic(provider, topicName, filterMsg);
+  }, [provider, noData, noArr, noStr, hz, windowSize, arrayItemsCount, topicName, rosCtxRef]);
 
-  // initialize provider
+  // initialize provider: only re-run if the filter values really change
   useEffect(() => {
     if (!provider) return;
     const filterMsg = new SubscriberFilter(noData, noArr, noStr, hz, windowSize, arrayItemsCount);
-    rosCtx.updateFilterRosTopic(provider, topicName, filterMsg);
-  }, [provider, noData, noArr, noStr, hz, windowSize, arrayItemsCount]);
+    rosCtxRef.current.updateFilterRosTopic(provider, topicName, filterMsg);
+  }, [provider, noData, noArr, noStr, hz, windowSize, arrayItemsCount, topicName, rosCtxRef]);
 
   const close = useCallback(() => {
-    if (rosCtx) {
-      setSubscribed(false);
-      logCtx.debug(`unregister subscriber to topic ${topicName}`);
-      rosCtx.unregisterSubscriber(provider, topicName);
-    }
-  }, [provider, rosCtx]);
+    setSubscribed(false);
+    logCtxRef.current.debug(`unregister subscriber to topic ${topicName}`);
+    rosCtxRef.current.unregisterSubscriber(provider, topicName);
+  }, [provider, topicName, rosCtxRef, logCtxRef]);
 
   useEffect(() => {
     if (subscribed || pause) return;
-    // get current provider
     if (!provider) return;
     setCurrentProvider(provider);
 
@@ -244,45 +262,22 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
     setTopicType(msgType);
     setCurrentQos(qos);
     if (msgType) {
-      logCtx.debug(`register subscriber to topic ${topicName}`);
+      logCtxRef.current.debug(`register subscriber to topic ${topicName}`);
       const filterMsg = new SubscriberFilter(noData, noArr, noStr, hz, windowSize, arrayItemsCount);
-      rosCtx.registerSubscriber(provider, topicName, msgType, filterMsg, qos);
+      rosCtxRef.current.registerSubscriber(provider, topicName, msgType, filterMsg, qos);
       setSubscribed(true);
     }
-  }, [provider, topicName, rosCtx.mapProviderRosNodes, pause, subscribed]);
+    // logCtx removed: logging must not re-trigger this effect
+  }, [provider, topicName, rosCtx.mapProviderRosNodes, pause, subscribed, rosCtxRef, logCtxRef]);
 
-  // useEffect(() => {
-  //   updateSubscriberNodeState();
-  // }, [rosCtx.mapProviderRosNodes]);
-
+  // biome-ignore lint/correctness/useExhaustiveDependencies: execute return statement on close this panel
   useEffect(() => {
     return (): void => {
       if (topicName) {
         close();
       }
     };
-    // no dependencies: execute return statement on close this panel
   }, []);
-
-  // const updateSubscriberNodeState = useCallback(async () => {
-  //   const result = await currentProvider?.getCountTopicSubscriptions(topicName);
-  //   if ((result?.length || 0) > 0) {
-  //     setPause(false);
-  //   } else {
-  //     setPause(true);
-  //   }
-  // }, [topicName, currentProvider, rosCtx.mapProviderRosNodes]);
-
-  function normalizePrint(size: number | undefined, fixed: number = 2, per: string = ""): string {
-    if (size === undefined) return "n/a";
-    if (size > 999999) {
-      return `${(size / 1048576.0).toFixed(fixed)}MiB${per}`;
-    }
-    if (size > 999) {
-      return `${(size / 1024.0).toFixed(fixed)}KiB${per}`;
-    }
-    return `${size.toFixed(fixed)}B${per}`;
-  }
 
   const generateJsonTopics = useMemo(() => {
     return history.map((event) => {
@@ -290,7 +285,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
         <MessageFrame
           key={event.key}
           event={event}
-          domainId={`${currentProvider?.connection.domainId}` || "0"}
+          domainId={String(currentProvider?.connection.domainId ?? 0)}
           qos={currentQos}
           filter={filterText}
           initRootCollapsed={rootCollapsed}
@@ -298,14 +293,16 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
         />
       );
     });
-  }, [history, collapsedKeys, filterText, showWholeFilteredMessage]);
+  }, [history, collapsedKeys, filterText, currentProvider, currentQos, rootCollapsed]);
+
+  const rate = content?.rate;
 
   const createStatistics = useMemo(() => {
     return (
-      <Stack margin={0} spacing={0}>
+      <Stack spacing={0} sx={{ margin: 0 }}>
         <Stack
           direction="row"
-          alignItems="center"
+          sx={{ alignItems: "center" }}
           onClick={() => {
             setShowStatistics((prev) => !prev);
           }}
@@ -313,12 +310,12 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
           <ExpandMoreIcon style={{ transform: `${showStatistics ? "" : "rotate(-90deg)"}` }} fontSize="small" />
           <Button
             size="small"
+            color="inherit"
             style={{
               textTransform: "none",
-              color: "inherit",
             }}
           >
-            <Stack spacing={1} direction="row" fontSize="0.8em" alignItems="center">
+            <Stack spacing={1} direction="row" sx={{ fontSize: "0.8em", alignItems: "center" }}>
               <Tag text={`${content?.count || 0}`} color="info" tooltip="count of received message" />
               {content?.latched && (
                 <Typography variant="body2" style={{ fontWeight: "bold" }}>
@@ -329,7 +326,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
                 rate:
               </Typography>
               <Typography variant="body2">
-                {(content?.rate || -2) > -1 ? `${content?.rate.toFixed(2)} Hz` : "n/a"}
+                {rate !== undefined && rate > -1 ? `${rate.toFixed(2)} Hz` : "n/a"}
               </Typography>
             </Stack>
           </Button>
@@ -346,7 +343,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
           </Tooltip>
         </Stack>
         {showStatistics && (
-          <Stack marginLeft="0.7em" spacing={0} direction="column">
+          <Stack spacing={0} direction="column" sx={{ marginLeft: "0.7em" }}>
             <Stack spacing={1} direction="row">
               <Typography variant="body2" style={{ fontWeight: "bold" }}>
                 size:
@@ -375,7 +372,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
 
   const generateOptions = useMemo(() => {
     return (
-      <Stack spacing={0.5} margin={0.5} direction="column">
+      <Stack spacing={0.5} direction="column" sx={{ margin: 0.5 }}>
         <Stack spacing={0.5} direction="row">
           <Tooltip title="show message data" placement="bottom" disableInteractive>
             <ToggleButton size="small" value="noData" selected={!noData} onChange={() => setNoData(!noData)}>
@@ -445,7 +442,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
           </Tooltip>
         </Stack>
         {createStatistics}
-        <Stack margin={0.5} direction="row">
+        <Stack direction="row" sx={{ margin: 0.5 }}>
           {currentProvider?.rosVersion === "X" && (
             <>
               <Button
@@ -462,9 +459,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
               </Button>
               <Menu
                 id="qos-menu"
-                MenuListProps={{
-                  "aria-labelledby": "qos-button",
-                }}
+                slotProps={{ list: { "aria-labelledby": "qos-button" } }}
                 anchorEl={qosAnchorEl}
                 open={openQos}
                 onClose={handleQosClose}
@@ -566,7 +561,8 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
     topicType,
     currentQos,
     content,
-    showStatistics,
+    filterText,
+    createStatistics,
   ]);
 
   const getHostStyle = useCallback(
@@ -583,7 +579,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
       }
       return { flexGrow: 1, backgroundColor: backgroundColor };
     },
-    [currentProvider, backgroundColor, colorizeHosts]
+    [currentProvider, backgroundColor, colorizeHosts, rosCtx]
   );
 
   function onKeyDown(event: React.KeyboardEvent): void {
@@ -596,23 +592,20 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): JSX.Element 
   return (
     <Stack
       onKeyDown={(event) => onKeyDown(event)}
-      height="100%"
-      overflow="auto"
-      alignItems="center"
-      sx={getHostStyle()}
+      sx={{ ...getHostStyle(), height: "100%", overflow: "auto", alignItems: "center" }}
     >
-      <Stack spacing={1} height="100%" width="100%">
+      <Stack spacing={1} sx={{ height: "100%", width: "100%" }}>
         <Paper elevation={1}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography fontWeight="bold">{topicName}</Typography>
-            <Typography color="grey" fontSize="0.8em">
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Typography sx={{ fontWeight: "bold" }}>{topicName}</Typography>
+            <Typography color="grey" sx={{ fontSize: "0.8em" }}>
               {currentProvider?.name()}
             </Typography>
           </Stack>
           <Stack>{showOptions && generateOptions}</Stack>
         </Paper>
         {multipleSubscriberId && <Typography color="red">Multiple MAS-Subscriber detected!</Typography>}
-        <Stack width="100%" height="100%" overflow="auto">
+        <Stack sx={{ width: "100%", height: "100%", overflow: "auto" }}>
           {history && !noData && generateJsonTopics}
           {!currentProvider && (
             <Alert severity="info">Wait until the provider is initialized: [{selectedProvider}]</Alert>

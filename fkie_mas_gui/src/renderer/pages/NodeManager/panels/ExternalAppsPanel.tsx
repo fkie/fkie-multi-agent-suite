@@ -78,7 +78,7 @@ interface ExternalAppsProps {
   contentId?: TContentId;
 }
 
-export default function ExternalAppsPanel(props: ExternalAppsProps): JSX.Element {
+export default function ExternalAppsPanel(props: ExternalAppsProps): React.JSX.Element {
   const { contentId } = props;
   const rosCtx = useRosContext();
 
@@ -130,7 +130,7 @@ export default function ExternalAppsPanel(props: ExternalAppsProps): JSX.Element
   // );
 
   return (
-    <Stack padding={0}>
+    <Stack sx={{ padding: 0 }}>
       {!localProvider && (
         <Alert severity="warning">
           <AlertTitle>No local running daemons for this domain found</AlertTitle>
@@ -155,17 +155,23 @@ export default function ExternalAppsPanel(props: ExternalAppsProps): JSX.Element
               disableRipple={false}
               disabled={!localProvider}
               key={`${row.application}-${contentToId(contentId)}`}
-              sx={{ justifyContent: "flex-start", textTransform: "none", textAlign: "left", borderRadius: 0, py: 1 }}
               color="inherit"
+              sx={{
+                justifyContent: "flex-start",
+                textTransform: "none",
+                textAlign: "left",
+                borderRadius: 0,
+                py: 1,
+              }}
               onClick={() => {
                 runApp(cmd);
               }}
             >
-              <Stack direction="column" spacing="3px" alignItems="flex-start" sx={{ width: "100%" }}>
+              <Stack direction="column">
                 <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>
                   {row.application}
                 </Typography>
-                <Typography variant="body2" noWrap sx={{ width: "100%" }}>
+                <Typography variant="body2" noWrap>
                   {`${cmd.binary} ${cmd.args.join(" ")}`}
                 </Typography>
               </Stack>

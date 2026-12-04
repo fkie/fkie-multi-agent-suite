@@ -21,7 +21,7 @@ interface SingleTerminalPanelProps {
   env?: TEnvEntry[];
 }
 
-export default function SingleTerminalPanel(props: SingleTerminalPanelProps): JSX.Element {
+export default function SingleTerminalPanel(props: SingleTerminalPanelProps): React.JSX.Element {
   const { id, type, provider, nodeName = "", screen = "", cmd = "", env = [] } = props;
 
   const rosCtx = useRosContext();
@@ -151,14 +151,16 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): JS
     return (
       <Box
         key={id}
-        width="100%"
-        height="100%"
-        display="flex"
-        flexDirection="column"
         // scrolling is owned by xterm's viewport, an outer scrollbar would not match the buffer
-        overflow="hidden"
-        minHeight={0}
-        sx={getHostStyle()}
+        sx={{
+          width: "100%",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
+          minHeight: 0,
+        }}
+        style={getHostStyle()}
       >
         {!nodeName && type !== CmdTypes.CMD && type !== CmdTypes.TERMINAL && (
           <Alert severity="info">

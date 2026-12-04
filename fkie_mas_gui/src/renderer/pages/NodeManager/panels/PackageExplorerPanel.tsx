@@ -4,6 +4,7 @@ import InputIcon from "@mui/icons-material/Input";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import {
   Autocomplete,
+  AutocompleteRenderInputParams,
   alpha,
   Box,
   ButtonGroup,
@@ -17,6 +18,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { grey } from "@mui/material/colors";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
+import { useListRef } from "react-window";
 import LaunchFileModal from "@/renderer/components/LaunchFileModal/LaunchFileModal";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import TreeDirectory from "@/renderer/components/PackageExplorer/TreeDirectory";
@@ -71,7 +73,7 @@ export class ProviderPackage {
   }
 }
 
-export default function PackageExplorerPanel(): JSX.Element {
+export default function PackageExplorerPanel(): React.JSX.Element {
   const logCtx = useLoggingContext();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
@@ -95,6 +97,8 @@ export default function PackageExplorerPanel(): JSX.Element {
   const [buttonLocation] = useSetting<string>("buttonLocation");
   const [launchHistoryLength] = useSetting<number>("launchHistoryLength");
   const [dedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
+  const listboxApiRef = useListRef(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const { value: launchFileHistory, set: setLaunchFileHistory } = useAppState<PathItem[]>(
     "packages",
@@ -500,45 +504,32 @@ export default function PackageExplorerPanel(): JSX.Element {
           listbox: VirtualizedListboxComponent,
         }}
         getOptionLabel={(option) => option.rosPackage.name}
-        isOptionEqualToValue={(option, value) => option.rosPackage.name === value.rosPackage.name}
+        isOptionEqualToValue={(option, value) =>
+          option.providerId === value.providerId && option.rosPackage.name === value.rosPackage.name
+        }
         value={selectedPackage}
-        renderInput={(params) => (
+        renderInput={(params: AutocompleteRenderInputParams) => (
           <TextField
             {...params}
             label="Search Package"
-            color="info"
+            sx={{ color: "info", fontSize: "inherit" }}
             variant="outlined"
             margin="dense"
             size="small"
-            sx={{ fontSize: "inherit" }}
             slotProps={{
+              // Keep htmlInput and inputLabel from params, otherwise the input ref is lost
+              ...params.slotProps,
               input: {
-                ...params.InputProps,
+                ...params.slotProps.input,
                 endAdornment: (
                   <>
-                    {loading ? <CircularProgress color="inherit" size={20} /> : null}
-                    {params.InputProps.endAdornment}
+                    {loading ? <CircularProgress sx={{ color: "inherit" }} size={20} /> : null}
+                    {params.slotProps.input.endAdornment}
                   </>
                 ),
               },
             }}
           />
-        )}
-        renderOption={(props, option) => (
-          <Stack
-            {...(props as HTMLAttributes<HTMLDivElement>)}
-            key={option.id}
-            direction="row"
-            alignItems="center"
-            style={getHostStyle(option.providerId)}
-            sx={{ cursor: "pointer" }}
-          >
-            <Tooltip title={`${option.rosPackage.name} | ${option.providerName}`} placement="top" disableInteractive>
-              <Typography sx={{ ml: 0, fontWeight: "bold" }} noWrap>
-                {option.rosPackage.name}
-              </Typography>
-            </Tooltip>
-          </Stack>
         )}
         onChange={(_event, newSelectedPackage: ProviderPackage | null) => {
           if (!newSelectedPackage) {
@@ -548,22 +539,64 @@ export default function PackageExplorerPanel(): JSX.Element {
           setSelectedPackage(newSelectedPackage);
           void handleOnSelectPackage(newSelectedPackage);
         }}
+        onHighlightChange={(_event, option, reason) => {
+          if (!option) {
+            setHighlightedId(null);
+            return;
+          }
+          setHighlightedId(option.id);
+
+          // Scroll only on keyboard navigation, the row may not be rendered yet
+          if (reason === "keyboard") {
+            const index = packageListFiltered.findIndex((p) => p.id === option.id);
+            if (index >= 0) {
+              listboxApiRef.current?.scrollToRow({ index, align: "auto", behavior: "instant" });
+            }
+          }
+        }}
+        renderOption={(props, option) => {
+          // key must not be spread into JSX; merge style instead of overriding it
+          const { key, style, ...optionProps } = props as HTMLAttributes<HTMLLIElement> & { key?: string };
+          const isHighlighted = option.id === highlightedId;
+          return (
+            <Stack
+              component="li"
+              key={option.id}
+              {...optionProps}
+              direction="row"
+              style={{ ...style, ...getHostStyle(option.providerId) }}
+              sx={{
+                cursor: "pointer",
+                alignItems: "center",
+                // Custom option has no default MUI focus styling
+                backgroundColor: isHighlighted ? "action.focus" : undefined,
+                "&[aria-selected='true']": { backgroundColor: "action.selected" },
+              }}
+            >
+              <Tooltip title={`${option.rosPackage.name} | ${option.providerName}`} placement="top" disableInteractive>
+                <Typography sx={{ ml: 0, fontWeight: "bold" }} noWrap>
+                  {option.rosPackage.name}
+                </Typography>
+              </Tooltip>
+            </Stack>
+          );
+        }}
       />
     );
-  }, [packageListFiltered, selectedPackage, loading, getHostStyle]);
+  }, [packageListFiltered, selectedPackage, loading, getHostStyle, highlightedId, listboxApiRef]);
 
   const createReloadButton = useMemo(() => {
     return (
       <Tooltip
         title={
           <Stack spacing={0.5}>
-            <Typography variant="body2" fontWeight="bold" fontSize="inherit">
+            <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
               Reload package list
             </Typography>
-            <Typography variant="caption" display="block" fontSize="inherit">
+            <Typography variant="caption" sx={{ display: "block", fontSize: "inherit" }}>
               Reloads the daemon environment.
             </Typography>
-            <Typography variant="caption" display="block" fontSize="inherit">
+            <Typography variant="caption" sx={{ display: "block", fontSize: "inherit" }}>
               Clears the daemon caches for files, messages and service structs.
             </Typography>
           </Stack>
@@ -634,30 +667,27 @@ export default function PackageExplorerPanel(): JSX.Element {
         </Tooltip>
       </ButtonGroup>
     );
-  }, [packageListFiltered, selectedPackage, loading, selectedFile]);
+  }, [packageListFiltered, selectedPackage, loading, selectedFile, logCtx]);
 
   return (
     <Stack
-      width="100%"
-      height="100%"
-      sx={{ backgroundColor: backgroundColor }}
+      sx={{ backgroundColor: backgroundColor, width: "100%", height: "100%" }}
       // paddingLeft="10px"
     >
-      <Stack direction="row" alignItems="center" height="3.5em">
+      <Stack direction="row" sx={{ alignItems: "center", height: "3.5em" }}>
         {buttonLocation === BUTTON_LOCATIONS.LEFT && createReloadButton}
         {createPackageSelector}
         {buttonLocation === BUTTON_LOCATIONS.RIGHT && createReloadButton}
       </Stack>
 
-      <Stack direction="row" height="calc(100% - 3.5em)">
+      <Stack direction="row" sx={{ height: "calc(100% - 3.5em)" }}>
         {buttonLocation === BUTTON_LOCATIONS.LEFT && (
-          <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }} flexDirection="column" flexGrow={1}>
+          <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, flexDirection: "column", flexGrow: 1 }}>
             {createButtons}
           </Box>
         )}
         <Stack
-          width="100%"
-          overflow="auto"
+          sx={{ width: "100%", overflow: "auto" }}
           direction="column"
           onKeyUp={(e) => {
             if (e.key === "Delete") {
@@ -697,7 +727,7 @@ export default function PackageExplorerPanel(): JSX.Element {
           )}
         </Stack>
         {buttonLocation === BUTTON_LOCATIONS.RIGHT && (
-          <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }} flexDirection="column" flexGrow={1}>
+          <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, flexDirection: "column", flexGrow: 1 }}>
             {createButtons}
           </Box>
         )}

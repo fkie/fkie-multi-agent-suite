@@ -19,7 +19,7 @@ interface MessageFrameProps {
   initCollapsed?: (string | number)[];
 }
 
-export default function MessageFrame(props: MessageFrameProps): JSX.Element {
+export default function MessageFrame(props: MessageFrameProps): React.JSX.Element {
   const {
     event,
     domainId = 0,
@@ -112,14 +112,14 @@ export default function MessageFrame(props: MessageFrameProps): JSX.Element {
   return (
     <Stack key={`box-${event.key}`} direction="column">
       <Divider sx={{ borderStyle: "dashed" }} textAlign="left" flexItem>
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {event.seq === undefined && (
-            <Typography fontStyle="italic" fontSize="0.8em" color="gray">
+            <Typography sx={{ color: "gray", fontStyle: "italic", fontSize: "0.8em" }}>
               {event.receivedIndex} --- {new Date(event.timestamp).toLocaleTimeString()}
             </Typography>
           )}
           {event.seq !== undefined && (
-            <Typography fontStyle="italic" fontSize="0.8em" color="gray">
+            <Typography sx={{ color: "gray", fontStyle: "italic", fontSize: "0.8em" }}>
               {event.seq} --- {new Date(event.timestamp).toLocaleTimeString()}
             </Typography>
           )}

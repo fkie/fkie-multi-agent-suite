@@ -63,7 +63,7 @@ const eventColor: Record<string, "info" | "success" | "default"> = {
   RESPONSE_RECEIVED: "success",
 };
 
-export default function ActionIntrospectionPanel(props: ActionIntrospectionPanelProps): JSX.Element {
+export default function ActionIntrospectionPanel(props: ActionIntrospectionPanelProps): React.JSX.Element {
   const { actionName, actionType, providerId } = props;
   const rosCtx = useRosContext();
 
@@ -280,34 +280,24 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={getHostStyle()}>
-      <Stack height="100%" spacing={1} marginLeft={1} marginRight={1} marginBottom={1}>
-        <Stack direction="column" alignItems="left" spacing={0.3} paddingTop={1}>
-          <Stack direction="row" alignItems="center" spacing={1}>
+    <Box style={getHostStyle()} sx={{ height: "100%", overflow: "hidden" }}>
+      <Stack spacing={1} sx={{ height: "100%", marginLeft: 1, marginRight: 1, marginBottom: 1 }}>
+        <Stack direction="column" spacing={0.3} sx={{ alignItems: "left", paddingTop: 1 }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Chip
               label={monitoring ? "monitoring" : isStarting ? "starting" : "stopped"}
               color={monitoring ? "success" : isStarting ? "info" : "default"}
               size="small"
               variant="outlined"
             />
-            <Typography fontWeight="bold" flexGrow={1}>
-              {actionName}
-            </Typography>
-            <Typography color="grey" fontSize="0.8em">
-              {provider?.name()}
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>{actionName}</Typography>
+            <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>
-          <Typography color="grey" fontSize="0.8em">
-            {actionType || "detecting type..."}
-          </Typography>
-          {targetNodeName && (
-            <Typography color="grey" fontSize="0.8em">
-              node: {targetNodeName}
-            </Typography>
-          )}
+          <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{actionType || "detecting type..."}</Typography>
+          {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
         </Stack>
 
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
           {monitoring ? (
             <Button variant="outlined" color="warning" size="small" startIcon={<StopIcon />} onClick={stopMonitoring}>
               Stop
@@ -384,12 +374,12 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
               placement="top"
               disableInteractive
             >
-              <WarningAmberIcon color="warning" fontSize="small" />
+              <WarningAmberIcon sx={{ color: "warning", fontSize: "small" }} />
             </Tooltip>
           )}
           <Tooltip title="Clear events" disableInteractive>
             <IconButton size="small" onClick={() => setEvents([])}>
-              <PlaylistRemoveIcon fontSize="small" />
+              <PlaylistRemoveIcon sx={{ fontSize: "small" }} />
             </IconButton>
           </Tooltip>
 
@@ -468,11 +458,11 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
           <Alert severity="info">Starting action introspection, waiting for provider subscriptions to appear...</Alert>
         )}
 
-        <Stack spacing={0.5} height="100%" sx={{ overflow: "auto" }}>
+        <Stack spacing={0.5} sx={{ height: "100%", overflow: "auto" }}>
           {filtered.map((evt) => (
             <Paper key={evt.key} elevation={1} sx={{ p: 0.5 }}>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                <Typography variant="caption" color="grey">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+                <Typography variant="caption" sx={{ color: "grey" }}>
                   #{evt.receivedIndex} {new Date(evt.timestamp).toLocaleTimeString()}
                 </Typography>
                 <Chip label={evt.phase} size="small" color={phaseColor[evt.phase] ?? "default"} variant="outlined" />
@@ -490,7 +480,7 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
                   displaySize="collapsed"
                 />
               ) : (
-                <Typography variant="caption" color="grey">
+                <Typography variant="caption" sx={{ color: "grey" }}>
                   (metadata only – no payload, state = METADATA)
                 </Typography>
               )}

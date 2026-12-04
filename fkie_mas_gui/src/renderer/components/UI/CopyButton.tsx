@@ -9,7 +9,7 @@ interface CopyButtonProps {
   fontSize?: string;
 }
 
-export default function CopyButton(props: CopyButtonProps): JSX.Element {
+export default function CopyButton(props: CopyButtonProps): React.JSX.Element {
   const { value, fontSize = "inherit", logText = value } = props;
   const logCtx = useLoggingContext();
 

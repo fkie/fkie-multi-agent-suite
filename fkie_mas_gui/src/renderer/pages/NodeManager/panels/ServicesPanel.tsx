@@ -64,7 +64,7 @@ function isActionService(serviceName: string): boolean {
   return ACTION_SERVICE_SUFFIXES.some((suffix) => serviceName.endsWith(suffix));
 }
 
-export default function ServicesPanel({ contentId, initialSearchTerm = "" }: ServicesPanelProps): JSX.Element {
+export default function ServicesPanel({ contentId, initialSearchTerm = "" }: ServicesPanelProps): React.JSX.Element {
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
 
@@ -499,14 +499,10 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Call service
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Call service</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -532,14 +528,10 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Introspect service
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Introspect service</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -635,9 +627,9 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={{ backgroundColor: backgroundColor }}>
-      <Stack spacing={1} height="100%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+    <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "hidden" }}>
+      <Stack spacing={1} sx={{ height: "100%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}
           <SearchBar
             onSearch={onSearch}
@@ -648,18 +640,14 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && reloadButton}
         </Stack>
 
-        <Stack direction="row" height="100%" overflow="hidden">
+        <Stack direction="row" sx={{ height: "100%", overflow: "hidden" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, height: "100%" }}>{buttonBox}</Box>
           )}
 
           {/* Click on empty area deselects the current item */}
           <Box
-            width="100%"
-            height="100%"
-            overflow="hidden"
+            sx={{ width: "100%", height: "100%", overflow: "hidden" }}
             onClick={() => {
               setSelected(null);
             }}
@@ -668,9 +656,7 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
           </Box>
 
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, height: "100%" }}>{buttonBox}</Box>
           )}
         </Stack>
       </Stack>

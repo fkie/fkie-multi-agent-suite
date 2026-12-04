@@ -14,7 +14,7 @@ interface PasswordDialogProps {
   onClose: (provider: Provider) => void;
 }
 
-export default function PasswordDialog(props: PasswordDialogProps): JSX.Element {
+export default function PasswordDialog(props: PasswordDialogProps): React.JSX.Element {
   const { provider, connectConfig, launchConfig, onClose = (): void => {} } = props;
 
   const rosCtx = useRosContext();

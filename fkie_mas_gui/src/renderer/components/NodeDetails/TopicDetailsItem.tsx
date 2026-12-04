@@ -1,6 +1,6 @@
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
-import PlayArrowRoundedIcon from "@mui/icons-material/PlayArrowRounded";
+import PlayArrowOutlinedIcon from "@mui/icons-material/PlayArrowOutlined";
 import { Button, Stack, Tooltip, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
@@ -28,7 +28,7 @@ type TopicDetailsItemsProps = {
   nodeName: string;
 };
 
-export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Element {
+export default function TopicDetailsItem(props: TopicDetailsItemsProps): React.JSX.Element {
   const { providerId, topicId, showConnections = true, nodeName = "" } = props;
 
   const logCtx = useLoggingContext();
@@ -152,8 +152,8 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
     }
     let index = 0;
     return (
-      <Stack direction="row" spacing={"0.5em"} paddingLeft={"1em"}>
-        <Typography variant="caption" fontFamily="monospace" color="inherit">
+      <Stack direction="row" spacing={"0.5em"} sx={{ paddingLeft: "1em" }}>
+        <Typography variant="caption" sx={{ fontFamily: "monospace", color: "inherit" }}>
           Reliability:
         </Typography>
         {Object.entries(values).map(([key, value]) => {
@@ -161,15 +161,15 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
           return (
             <Stack key={`qos-reliability-${key}`} direction="row" spacing={"0.2em"}>
               {index > 1 && (
-                <Typography variant="body2" fontFamily="monospace" color="inherit">
+                <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                   +
                 </Typography>
               )}
-              <Typography variant="body2" fontFamily="monospace" color="inherit">
+              <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                 {reliabilityToString(Number.parseInt(key))}
               </Typography>
               {index > 1 && (
-                <Typography variant="body2" fontFamily="monospace" color="inherit">
+                <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                   {JSON.stringify(value.map((item) => removeDDSuid(item.nodeId)))}
                 </Typography>
               )}
@@ -191,19 +191,19 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
     }
     let index = 0;
     return (
-      <Stack direction="row" spacing={"0.5em"} paddingLeft={"1em"}>
-        <Typography variant="caption" fontFamily="monospace" color="inherit">
+      <Stack direction="row" spacing={"0.5em"} sx={{ paddingLeft: "1em" }}>
+        <Typography variant="caption" sx={{ fontFamily: "monospace", color: "inherit" }}>
           Durability:
         </Typography>
         {Object.entries(values).map(([key, value]) => {
           index += 1;
           return (
             <Stack key={`qos-durability-${key}`} direction="row" spacing={"0.2em"}>
-              <Typography variant="body2" fontFamily="monospace" color="inherit">
+              <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                 {durabilityToString(Number.parseInt(key))}
               </Typography>
               {index > 1 && (
-                <Typography variant="body2" fontFamily="monospace" color="inherit">
+                <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                   {JSON.stringify(value.map((item) => removeDDSuid(item.nodeId)))}
                 </Typography>
               )}
@@ -225,19 +225,19 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
     }
     let index = 0;
     return (
-      <Stack direction="row" spacing={"0.5em"} paddingLeft={"1em"}>
-        <Typography variant="caption" fontFamily="monospace" color="inherit">
+      <Stack direction="row" spacing={"0.5em"} sx={{ paddingLeft: "1em" }}>
+        <Typography variant="caption" sx={{ fontFamily: "monospace", color: "inherit" }}>
           Liveliness:
         </Typography>
         {Object.entries(values).map(([key, value]) => {
           index += 1;
           return (
             <Stack key={`qos-liveliness-${key}`} direction="row" spacing={"0.2em"}>
-              <Typography variant="body2" fontFamily="monospace" color="inherit">
+              <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                 {livelinessToString(Number.parseInt(key))}
               </Typography>
               {index > 1 && (
-                <Typography variant="body2" fontFamily="monospace" color="inherit">
+                <Typography variant="body2" sx={{ fontFamily: "monospace", color: "inherit" }}>
                   {JSON.stringify(value.map((item) => removeDDSuid(item.nodeId)))}
                 </Typography>
               )}
@@ -258,13 +258,12 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
     }
 
     return (
-      <Stack direction="row" alignItems="center" spacing={0}>
+      <Stack direction="row" spacing={0} sx={{ alignItems: "center" }}>
         <Stack
           key={`pub-sub-${topicInfo.id}`}
-          alignItems="center"
           direction="row"
-          margin={0}
           spacing={"0.1em"}
+          sx={{ alignItems: "center", margin: 0 }}
           style={{ display: "flex", flexGrow: 1, borderBottom: `1px solid ${alpha(grey[600], 0.4)}` }}
         >
           <LongPressChip
@@ -278,28 +277,22 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
             avatar={
               <Tooltip
                 title={
-                  <Stack padding={0} margin={0}>
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      Create a publisher
-                    </Typography>
+                  <Stack sx={{ padding: 0, margin: 0 }}>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Create a publisher</Typography>
                     <Stack direction="row" spacing={"0.2em"}>
-                      <Typography fontWeight={"bold"} fontSize={"inherit"}>
-                        Shift or long press:
-                      </Typography>
-                      <Typography fontSize={"inherit"}>alternative open location</Typography>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
                     </Stack>
                     <Stack direction="row" spacing={"0.2em"}>
-                      <Typography fontWeight={"bold"} fontSize={"inherit"}>
-                        Ctrl:
-                      </Typography>
-                      <Typography fontSize={"inherit"}>open in a terminal</Typography>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Ctrl:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>open in a terminal</Typography>
                     </Stack>
                   </Stack>
                 }
                 placement="left"
                 disableInteractive
               >
-                <PlayArrowRoundedIcon
+                <PlayArrowOutlinedIcon
                   style={{ padding: 1, color: "#09770fff" }}
                   sx={{ fontSize: (theme) => theme.typography.fontSize }}
                 />
@@ -308,8 +301,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
             label={
               showConnections && (
                 <Typography
-                  fontSize="inherit"
-                  color={(topicInfo.publishers || []).length === 0 ? "warning" : "default"}
+                  sx={{ fontSize: "inherit", color: (topicInfo.publishers || []).length === 0 ? "warning" : "default" }}
                 >
                   {topicInfo.publishers ? topicInfo.publishers.length : 0}
                 </Typography>
@@ -327,28 +319,22 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
             avatar={
               <Tooltip
                 title={
-                  <Stack padding={0} margin={0}>
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      Create a subscriber
-                    </Typography>
+                  <Stack sx={{ padding: 0, margin: 0 }}>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Create a subscriber</Typography>
                     <Stack direction="row" spacing={"0.2em"}>
-                      <Typography fontWeight={"bold"} fontSize={"inherit"}>
-                        Shift or long press:
-                      </Typography>
-                      <Typography fontSize={"inherit"}>alternative open location</Typography>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
                     </Stack>
                     <Stack direction="row" spacing={"0.2em"}>
-                      <Typography fontWeight={"bold"} fontSize={"inherit"}>
-                        Ctrl:
-                      </Typography>
-                      <Typography fontSize={"inherit"}>open in a terminal</Typography>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Ctrl:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>open in a terminal</Typography>
                     </Stack>
                   </Stack>
                 }
                 placement="left"
                 disableInteractive
               >
-                <ChatBubbleOutlineIcon
+                <ChatBubbleOutlineOutlinedIcon
                   style={{ paddingLeft: 3, paddingRight: 0, color: "#6c50e9ff" }}
                   sx={{ fontSize: (theme) => theme.typography.fontSize }}
                 />
@@ -356,7 +342,9 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
             }
             label={
               showConnections && (
-                <Typography fontSize="inherit" color={(topicInfo.subscribers || []).length > 0 ? "default" : "warning"}>
+                <Typography
+                  sx={{ fontSize: "inherit", color: (topicInfo.subscribers || []).length > 0 ? "default" : "warning" }}
+                >
                   {topicInfo.subscribers ? topicInfo.subscribers.length : 0}
                 </Typography>
               )
@@ -396,14 +384,12 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
         key={`info-${topicInfo.id}`}
         style={{ marginLeft: 15, paddingLeft: 5, borderLeft: `1px dashed ${alpha(grey[600], 0.4)}` }}
       >
-        <Stack direction="row" alignItems="center" spacing="0.3em">
-          <Typography fontWeight="500" fontStyle="italic" fontSize="small">
-            Type:
-          </Typography>
-          <Typography fontSize="small">{topicInfo.msgType}</Typography>
+        <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center" }}>
+          <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>Type:</Typography>
+          <Typography sx={{ fontSize: "small" }}>{topicInfo.msgType}</Typography>
           <CopyButton value={topicInfo.msgType} fontSize="0.7em" />
         </Stack>
-        <Typography fontWeight="500" fontStyle="italic" fontSize="small">
+        <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>
           Publisher [{topicInfo.publishers?.length || 0}]:
         </Typography>
         {topicInfo.publishers?.map((item: EndpointExtendedInfo) => {
@@ -411,11 +397,10 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
           return (
             <Stack
               key={item.info.node_id}
-              paddingLeft={"0.5em"}
-              alignItems="center"
               direction="row"
               spacing="0.5em"
               style={getHostStyle(item.providerId)}
+              sx={{ paddingLeft: "0.5em", alignItems: "center" }}
             >
               {item.info.incompatible_qos && item.info.incompatible_qos.length > 0 && (
                 <Tooltip
@@ -454,7 +439,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
             </Stack>
           );
         })}
-        <Typography fontWeight="500" fontStyle="italic" fontSize="small">
+        <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>
           Subscriber [{topicInfo.subscribers.length || 0}]:
         </Typography>
         {topicInfo.subscribers.map((item: EndpointExtendedInfo) => {
@@ -462,11 +447,10 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
           return (
             <Stack
               key={item.info.node_id}
-              paddingLeft={"0.5em"}
-              alignItems="center"
               direction="row"
               spacing="0.5em"
               style={getHostStyle(item.providerId)}
+              sx={{ paddingLeft: "0.5em", alignItems: "center" }}
             >
               {item.info.incompatible_qos && item.info.incompatible_qos.length > 0 && (
                 <Tooltip
@@ -507,9 +491,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
           );
         })}
         {topicInfo?.hasQos && (
-          <Typography fontWeight="500" fontStyle="italic" fontSize="small">
-            Qos profiles:
-          </Typography>
+          <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>Qos profiles:</Typography>
         )}
         {topicInfo?.hasQos && createReliabilityItem(topicInfo)}
         {topicInfo?.hasQos && createDurabilityItem(topicInfo)}
@@ -519,7 +501,7 @@ export default function TopicDetailsItem(props: TopicDetailsItemsProps): JSX.Ele
   }, [topicInfo]);
 
   return (
-    <Stack direction="column" alignItems="left" spacing={0}>
+    <Stack direction="column" spacing={0} sx={{ alignItems: "left" }}>
       {createInfo}
       {showInfo && createExtendedInfo}
     </Stack>

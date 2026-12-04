@@ -2,6 +2,7 @@ import {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
   AutoUpdateManagerEvents,
+  AutoUpdateUnsubscribe,
   AuUpdateAvailableCallback,
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
@@ -46,6 +47,7 @@ import { TTag } from "./TTag";
 export type {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
+  AutoUpdateUnsubscribe,
   AuUpdateAvailableCallback,
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,

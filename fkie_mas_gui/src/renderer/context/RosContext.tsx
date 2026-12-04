@@ -187,7 +187,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
     (host: string, rosVersion: string, port = 0, domainId = 0, useSSL = false): Provider => {
       return new Provider(logCtxRef, settingsCtxRef, host, rosVersion, port, domainId, useSSL);
     },
-    [logCtxRef.current, settingsCtxRef.current]
+    [logCtxRef, settingsCtxRef]
   );
 
   /** Returns true if the given host resolves to the local machine. */
@@ -197,7 +197,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       if (host === "localhost" || host === info?.osInfo?.hostname) return true;
       return (info?.networkInterfaces ?? []).some((ni) => ni.ip4 === host);
     },
-    [systemInfoRef.current]
+    [systemInfoRef]
   );
 
   /** Return a provider by id. By default also returns unavailable providers. */
@@ -208,7 +208,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       if (found) return found;
       return providersAddQueueRef.current.find((p) => (p.isAvailable() || includeNotAvailable) && p.id === providerId);
     },
-    [providersRef.current]
+    [providersRef]
   );
 
   /**
@@ -928,7 +928,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       provider: Provider,
       changedNodes: string[],
       modifiedFile: string
-    ): JSX.Element => (
+    ): React.JSX.Element => (
       <RestartNodesAlertComponent
         id={key}
         message={message}
@@ -954,7 +954,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       modification: PATH_EVENT_TYPE,
       launchFilePath: string,
       onReload: (providerId: string, modifiedFile: string) => Promise<void>
-    ): JSX.Element => (
+    ): React.JSX.Element => (
       <ReloadFileAlertComponent
         id={key}
         message={message}

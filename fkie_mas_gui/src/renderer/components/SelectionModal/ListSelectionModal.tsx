@@ -25,7 +25,7 @@ interface ListSelectionModalProps {
   onCancelCallback?: () => void;
 }
 
-export default function ListSelectionModal(props: ListSelectionModalProps): JSX.Element {
+export default function ListSelectionModal(props: ListSelectionModalProps): React.JSX.Element {
   const {
     title = "Confirm Selection",
     list,
@@ -101,7 +101,7 @@ export default function ListSelectionModal(props: ListSelectionModalProps): JSX.
                           checked={selectedItems.indexOf(node) !== -1}
                           tabIndex={-1}
                           disableRipple
-                          inputProps={{ "aria-labelledby": labelId }}
+                          slotProps={{ input: { "aria-labelledby": labelId } }}
                           sx={{ padding: 0 }}
                         />
                       </ListItemIcon>

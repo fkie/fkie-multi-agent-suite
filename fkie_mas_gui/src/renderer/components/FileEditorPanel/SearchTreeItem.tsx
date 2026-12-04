@@ -7,7 +7,7 @@ import {
   UseTreeItemContentSlotOwnProps,
   UseTreeItemIconContainerSlotOwnProps,
 } from "@mui/x-tree-view";
-import React from "react";
+import React, { useRef } from "react";
 
 const SearchTreeItemRoot = styled(TreeItem)(({ theme }) => ({
   color: theme.palette.text.secondary,
@@ -48,20 +48,20 @@ interface SearchFileTreeItemProps {
   children: React.ReactNode;
 }
 
-export function SearchFileTreeItem(props: SearchFileTreeItemProps): JSX.Element {
+export function SearchFileTreeItem(props: SearchFileTreeItemProps): React.JSX.Element {
   const { itemId, fileName, countChildren, ...children } = props;
 
   // avoid selection if collapse icon was clicked
-  let toggled = false;
+  const toggledRef = useRef(false);
   const handleContentClick: UseTreeItemContentSlotOwnProps["onClick"] = (event) => {
-    event.defaultMuiPrevented = toggled;
-    toggled = false;
+    event.defaultMuiPrevented = toggledRef.current;
+    toggledRef.current = false;
   };
 
   const handleLabelClick: UseTreeItemContentSlotOwnProps["onClick"] = () => {};
 
   const handleIconContainerClick: UseTreeItemIconContainerSlotOwnProps["onClick"] = () => {
-    toggled = true;
+    toggledRef.current = true;
   };
 
   return (
@@ -76,12 +76,12 @@ export function SearchFileTreeItem(props: SearchFileTreeItemProps): JSX.Element 
       }
       label={
         <Stack direction="column">
-          <Stack spacing={1} direction="row" alignItems="center" marginLeft={1}>
-            <Typography flexGrow={1} variant="body2" sx={{ fontSize: "0.8em", fontWeight: "inherit" }}>
+          <Stack spacing={1} direction="row" sx={{ alignItems: "center", marginLeft: 1 }}>
+            <Typography variant="body2" sx={{ flexGrow: 1, fontSize: "0.8em", fontWeight: "inherit" }}>
               {fileName}
             </Typography>
 
-            <Typography variant="caption" color="inherit">
+            <Typography variant="caption" sx={{ color: "inherit" }}>
               [{countChildren}]
             </Typography>
           </Stack>
@@ -101,20 +101,20 @@ interface SearchResultTreeItemProps {
   children?: React.ReactNode;
 }
 
-export function SearchResultTreeItem(props: SearchResultTreeItemProps): JSX.Element {
+export function SearchResultTreeItem(props: SearchResultTreeItemProps): React.JSX.Element {
   const { itemId, lineNumber, lineText, onClick = (): void => {}, ...children } = props;
 
   // avoid selection if collapse icon was clicked
-  let toggled = false;
+  const toggledRef = useRef(false);
   const handleContentClick: UseTreeItemContentSlotOwnProps["onClick"] = (event) => {
-    event.defaultMuiPrevented = toggled;
-    toggled = false;
+    event.defaultMuiPrevented = toggledRef.current;
+    toggledRef.current = false;
   };
 
   const handleLabelClick: UseTreeItemContentSlotOwnProps["onClick"] = () => {};
 
   const handleIconContainerClick: UseTreeItemIconContainerSlotOwnProps["onClick"] = () => {
-    toggled = true;
+    toggledRef.current = true;
   };
 
   return (
@@ -129,12 +129,12 @@ export function SearchResultTreeItem(props: SearchResultTreeItemProps): JSX.Elem
       }
       label={
         <Stack direction="column">
-          <Stack spacing={1} direction="row" alignItems="center">
+          <Stack spacing={1} direction="row" sx={{ alignItems: "center" }}>
             <Typography variant="body2" sx={{ fontWeight: "inherit" }}>
               {lineNumber}
             </Typography>
 
-            <Typography noWrap variant="caption" color="inherit">
+            <Typography noWrap variant="caption" sx={{ color: "inherit" }}>
               {lineText}
             </Typography>
           </Stack>

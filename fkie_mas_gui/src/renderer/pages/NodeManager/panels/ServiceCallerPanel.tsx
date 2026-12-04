@@ -1,9 +1,9 @@
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditNoteIcon from "@mui/icons-material/EditNote";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined";
 import StarIcon from "@mui/icons-material/Star";
-import StarOutlineIcon from "@mui/icons-material/StarOutline";
+import StarOutlinedIcon from "@mui/icons-material/StarOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import {
   Alert,
@@ -40,7 +40,7 @@ interface ServiceCallerPanelProps {
   providerId: string;
 }
 
-export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.Element {
+export default function ServiceCallerPanel(props: ServiceCallerPanelProps): React.JSX.Element {
   const { serviceName, serviceType, providerId } = props;
 
   const logCtx = useLoggingContext();
@@ -221,7 +221,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   }, [searchTerm]);
 
   // create input mask for an element of the array
-  function createHistoryButton(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryButton(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Tooltip key={`history-button-${entry.id}`} title={`${entry.name}`} placement="bottom" disableInteractive>
         <Button
@@ -239,7 +239,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   }
 
   // create edit mask for an element of the history array
-  function createHistoryEditItem(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryEditItem(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Stack key={`history-edit-item-${entry.id}`} direction="row" spacing="0.5em">
         <Tooltip title="favorite entries are not automatically deleted" placement="bottom" disableInteractive>
@@ -251,7 +251,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
             }}
             size="small"
           >
-            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlineIcon />}
+            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlinedIcon />}
           </IconButton>
         </Tooltip>
         <TextField
@@ -274,7 +274,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
           }}
           size="small"
         >
-          <RemoveCircleOutlineIcon />
+          <RemoveCircleOutlinedIcon />
         </IconButton>
       </Stack>
     );
@@ -353,8 +353,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   }, [provider, callServiceIsSubmitting, serviceType, serviceStruct, resultError, resultMessage]);
 
   return (
-    <Box height="100%" overflow="auto" alignItems="center" sx={getHostStyle()}>
-      <Stack spacing={1} margin={1}>
+    <Box style={{ height: "100%", overflow: "auto", alignItems: "center" }} sx={getHostStyle()}>
+      <Stack sx={{ spacing: 1, margin: 1 }}>
         {serviceStruct && (serviceStruct.def || []).length > 0 && (
           <Stack direction="row" spacing={1}>
             <SearchBar
@@ -366,33 +366,25 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
             />
           </Stack>
         )}
-        <Stack direction="column" alignItems="left" spacing={0.3}>
-          <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="column" spacing={0.3} sx={{ alignItems: "left" }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Chip
               label={serviceStatus}
-              color={statusColor}
               size="small"
               variant="outlined"
+              color={statusColor}
               sx={{ alignSelf: "flex-start" }}
             />
-            <Typography fontWeight="bold" flexGrow={1}>
-              {serviceName}
-            </Typography>
-            <Typography color="grey" fontSize="0.8em">
+            <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>{serviceName}</Typography>
+            <Typography color="grey" sx={{ fontSize: "0.8em" }}>
               {provider?.name()}
             </Typography>
           </Stack>
-          <Typography color="grey" fontSize="0.8em">
-            {serviceType || "detecting type..."}
-          </Typography>
-          {targetNodeName && (
-            <Typography color="grey" fontSize="0.8em">
-              node: {targetNodeName}
-            </Typography>
-          )}
+          <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{serviceType || "detecting type..."}</Typography>
+          {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
         </Stack>
         {history.length > 0 && (
-          <Stack direction="column" spacing={1} alignItems="left">
+          <Stack direction="column" spacing={1} sx={{ alignItems: "left" }}>
             <ButtonGroup sx={{ maxHeight: "24px" }}>
               <Tooltip title="edit history">
                 <Button
@@ -410,8 +402,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
               {history.map((entry) => createHistoryButton(entry))}
             </ButtonGroup>
             {historyEditMode && (
-              <Stack direction="column" alignContent="start">
-                <Stack direction="row" alignContent="start">
+              <Stack direction="column" sx={{ alignItems: "start" }}>
+                <Stack direction="row" sx={{ alignItems: "start" }}>
                   <Slider
                     aria-label="Temperature"
                     value={maxHistoryLength}

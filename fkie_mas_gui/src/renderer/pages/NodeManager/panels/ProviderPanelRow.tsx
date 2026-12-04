@@ -76,7 +76,7 @@ function diagUsagePercent(status: TDiagStatus): number | undefined {
   return undefined;
 }
 
-function diagIcon(status: TDiagStatus, color: string): JSX.Element {
+function diagIcon(status: TDiagStatus, color: string): React.JSX.Element {
   const name = (status.name || "").toLowerCase();
   const sx = { fontSize: "inherit", color: color };
   if (name.includes("cpu")) return <DeveloperBoardIcon sx={sx} />;
@@ -89,7 +89,7 @@ interface ProviderPanelRowProps {
   provider: Provider;
 }
 
-export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Element {
+export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JSX.Element {
   const { provider } = props;
   const auCtx = useAutoUpdateContext();
   const rosCtx = useRosContext();
@@ -178,11 +178,11 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
     return "green";
   }, []);
 
-  const generateDiagnosticsView = useCallback((): JSX.Element => {
+  const generateDiagnosticsView = useCallback((): React.JSX.Element => {
     if (!provider.isAvailable() || systemDiagnostics.length === 0) return <></>;
     const criticalDiagnostics = systemDiagnostics.filter((status) => getDiagnosticColor(status) !== "green");
     return (
-      <Stack direction="row" alignItems="center" spacing="0.1em">
+      <Stack direction="row" spacing="0.1em" sx={{ alignItems: "center" }}>
         {criticalDiagnostics.map((status) => {
           const color = getDiagnosticColor(status);
           const usage = diagUsagePercent(status);
@@ -193,17 +193,15 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
               disableInteractive
               title={
                 <div>
-                  <Typography fontWeight="bold" fontSize="inherit">
+                  <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                     {status.name}
                     {usage !== undefined && !Number.isNaN(usage) ? `: ${usage.toFixed(1)}%` : ""}
                   </Typography>
-                  <Typography fontSize="inherit">{status.message}</Typography>
+                  <Typography sx={{ fontSize: "inherit" }}>{status.message}</Typography>
                   {status.values?.map((item) => (
                     <Stack key={item.key} direction="row" spacing="0.2em">
-                      <Typography fontSize="inherit" fontWeight="bold">
-                        {item.key}:
-                      </Typography>
-                      <Typography fontSize="inherit">{item.value}</Typography>
+                      <Typography sx={{ fontSize: "inherit", fontWeight: "bold" }}>{item.key}:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>{item.value}</Typography>
                     </Stack>
                   ))}
                 </div>
@@ -248,7 +246,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
     }
   }
 
-  function generateStatusView(provider: Provider): JSX.Element {
+  function generateStatusView(provider: Provider): React.JSX.Element {
     switch (provider.connectionState) {
       case ConnectionState.STATES.SERVER_CONNECTED:
       case ConnectionState.STATES.SUBSCRIPTIONS_REGISTERED:
@@ -257,7 +255,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
           forceUpdate();
         }, 3000);
         return (
-          <Stack direction="row" alignItems="center" spacing="0.5em" paddingRight="0.5em">
+          <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", paddingRight: "0.5em" }}>
             <Tooltip title="Connecting" placement="bottom" disableInteractive>
               <span style={{ color: "blue" }}>connecting</span>
             </Tooltip>
@@ -280,14 +278,14 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
           forceUpdate();
         }, 3000);
         return (
-          <Stack direction="row" alignItems="center" spacing="0.5em" paddingRight="0.5em">
+          <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", paddingRight: "0.5em" }}>
             <div style={{ color: "blue" }}>{provider.connectionState}</div>
             <CircularProgress size="1em" />
           </Stack>
         );
       case ConnectionState.STATES.CONNECTED:
         return (
-          <Stack direction="row" alignItems="center">
+          <Stack direction="row" sx={{ alignItems: "center" }}>
             {/* <div style={{ color: 'green' }}>{provider.connectionState}</div> */}
             <CheckIcon style={{ color: "green", fontSize: "0.6em" }} />
 
@@ -305,15 +303,15 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
         );
       case ConnectionState.STATES.AUTHZ:
         return (
-          <Stack direction="row" alignItems="center">
+          <Stack direction="row" sx={{ alignItems: "center" }}>
             <Tooltip title={`Can't access remote host! Wrong SSH credentials?`} placement="bottom" disableInteractive>
               <Button
+                color="error"
                 style={{ textTransform: "none" }}
                 onClick={() => {
                   // TODO: add information panel how to configure SSH
                 }}
                 variant="text"
-                color="error"
                 size="small"
               >
                 <Typography noWrap variant="body2">
@@ -323,7 +321,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
             </Tooltip>
             {/* <Tooltip title="Start daemon" placement="bottom" disableInteractive>
               <IconButton
-                color="default"
+                sx={{ color: "default" }}
                 onClick={() => {
                   handleStartProvider(provider);
                 }}
@@ -338,7 +336,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
       case ConnectionState.STATES.UNREACHABLE:
       case ConnectionState.STATES.ERRORED: {
         return (
-          <Stack direction="row" alignItems="center" justifyContent="center">
+          <Stack direction="row" sx={{ alignItems: "center", justifyContent: "center" }}>
             {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
               <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
                 <IconButton
@@ -367,7 +365,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
       }
       default:
         return (
-          <Stack direction="row" alignItems="center">
+          <Stack direction="row" sx={{ alignItems: "center" }}>
             <div style={{ color: "grey" }}>{provider.connectionState}</div>
             {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
               <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
@@ -388,7 +386,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
                   handleJoinProvider(provider);
                 }}
               >
-                <JoinFullIcon fontSize="inherit" />
+                <JoinFullIcon sx={{ fontSize: "inherit" }} />
               </IconButton>
             </Tooltip>
           </Stack>
@@ -396,7 +394,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
     }
   }
 
-  function generateWarningsView(provider: Provider): JSX.Element {
+  function generateWarningsView(provider: Provider): React.JSX.Element {
     if (!provider.warnings) return <></>;
     const warnings = provider.warnings.filter((group) => (group.warnings || []).length > 0);
     if (warnings.length > 0) {
@@ -407,12 +405,12 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
           disableInteractive
         >
           <IconButton
-            color="default"
+            sx={{ color: "default" }}
             onClick={() => {
               onProviderMenuClick(EMenuProvider.INFO, provider);
             }}
           >
-            <WarningAmberIcon color="warning" fontSize="inherit" />
+            <WarningAmberIcon sx={{ color: "warning", fontSize: "inherit" }} />
           </IconButton>
         </Tooltip>
       );
@@ -518,49 +516,40 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
           }}
           sx={getHostStyle(provider)}
         >
-          <Stack direction="row" spacing="0.2em" alignItems="center" flexGrow={1}>
+          <Stack direction="row" spacing="0.2em" sx={{ alignItems: "center", flexGrow: 1 }}>
             {/* {provider.isLocalHost && <OverflowMenuExternalApps provider={provider} />} */}
             <Tooltip
               title={
                 <div>
-                  <Typography fontWeight="bold" fontSize="inherit">
-                    {provider.name()}
-                  </Typography>
+                  <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>{provider.name()}</Typography>
                   {provider.isLocalHost && (
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      &gt;localhost&lt;
-                    </Typography>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>&gt;localhost&lt;</Typography>
                   )}
                   <Stack direction="row" spacing={"0.2em"}>
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      {domainTitle}:
-                    </Typography>
-                    <Typography fontSize="inherit">{provider.connection.domainId}</Typography>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>{domainTitle}:</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>{provider.connection.domainId}</Typography>
                   </Stack>
                   <Stack direction="row" spacing={"0.2em"}>
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      daemon websocket port:
-                    </Typography>
-                    <Typography fontSize="inherit">{provider.connection.port}</Typography>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>daemon websocket port:</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>{provider.connection.port}</Typography>
                   </Stack>
                   <Stack direction="row" spacing={"0.2em"}>
-                    <Typography fontSize="inherit">{provider.additionInfo}</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>{provider.additionInfo}</Typography>
                   </Stack>
                 </div>
               }
               placement="bottom-start"
               disableInteractive
             >
-              <Stack direction="row" spacing="0.2em" alignItems="center" flexGrow={1}>
+              <Stack direction="row" spacing="0.2em" sx={{ alignItems: "center", flexGrow: 1 }}>
                 <Link
                   noWrap
                   href="#"
                   underline="none"
-                  color="inherit"
                   onClick={() => {
                     onProviderMenuClick(EMenuProvider.INFO, provider);
                   }}
-                  sx={{ flexShrink: 1, minWidth: 20, overflow: "hidden", textOverflow: "ellipsis" }}
+                  sx={{ color: "inherit", flexShrink: 1, minWidth: 20, overflow: "hidden", textOverflow: "ellipsis" }}
                 >
                   <Typography
                     variant="body2"
@@ -572,8 +561,8 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
                 {provider.isLocalHost && (
                   <Typography
                     variant="body2"
-                    color="grey"
                     sx={{
+                      color: "grey",
                       flexShrink: 1,
                       minWidth: 20,
                       overflow: "hidden",
@@ -585,8 +574,8 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
                   </Typography>
                 )}
                 {providersActivity && (
-                  <Stack minWidth="2em">
-                    <LinearProgress sx={{ marginTop: "0.3em" }} variant="query" color="inherit" />
+                  <Stack sx={{ minWidth: "2em" }}>
+                    <LinearProgress sx={{ marginTop: "0.3em", color: "inherit" }} variant="query" />
                   </Stack>
                 )}
               </Stack>
@@ -602,9 +591,13 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
             <Tooltip title="websocket delay from the host" placement="bottom-start" disableInteractive>
               <Typography
                 variant="body2"
-                fontSize="0.8em"
-                sx={{ paddingTop: "0.5em", paddingLeft: "0.5em", paddingRight: "0.5em" }}
-                color={getDelayColor(provider.currentDelay)}
+                sx={{
+                  color: getDelayColor(provider.currentDelay),
+                  paddingTop: "0.5em",
+                  paddingLeft: "0.5em",
+                  paddingRight: "0.5em",
+                  fontSize: "0.8em",
+                }}
               >
                 {formatDelay(provider.currentDelay)}
               </Typography>
@@ -632,7 +625,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): JSX.Elem
                   });
                 }}
               >
-                <UpgradeIcon sx={{ fontSize: "inherit", color: getVersionColor() }} />
+                <UpgradeIcon style={{ fontSize: "inherit", color: getVersionColor() }} />
               </IconButton>
             </Tooltip>
           )}

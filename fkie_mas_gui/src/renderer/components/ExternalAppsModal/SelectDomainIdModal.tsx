@@ -16,7 +16,7 @@ interface SelectDomainIdModalProps {
   onClose: (domainId?: string) => void;
 }
 
-export default function SelectDomainIdModal(props: SelectDomainIdModalProps): JSX.Element {
+export default function SelectDomainIdModal(props: SelectDomainIdModalProps): React.JSX.Element {
   const { domainIds, onClose = (): void => {} } = props;
 
   const [open, setOpen] = useState(true);
@@ -59,7 +59,7 @@ export default function SelectDomainIdModal(props: SelectDomainIdModalProps): JS
               <TextField
                 {...params}
                 label="Topic Name"
-                color="info"
+                sx={{ color: "info" }}
                 variant="outlined"
                 margin="dense"
                 size="small"

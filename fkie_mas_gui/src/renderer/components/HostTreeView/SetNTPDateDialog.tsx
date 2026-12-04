@@ -9,7 +9,7 @@ interface SetNTPDateDialogProps {
   onClose: (cmd: string) => void;
 }
 
-export default function SetNTPDateDialog(props: SetNTPDateDialogProps): JSX.Element {
+export default function SetNTPDateDialog(props: SetNTPDateDialogProps): React.JSX.Element {
   const { open, defaultCmd, onClose = (): void => {} } = props;
 
   const [value, setValue] = useState<string>(defaultCmd);

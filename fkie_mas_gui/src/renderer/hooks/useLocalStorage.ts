@@ -167,7 +167,7 @@ export default function useLocalStorage<T, TOld = unknown>(
 
   const [storedValue, setStoredValue] = useState<T>(() => readValue());
 
-  const setValueRef = useRef<SetValue<T>>();
+  const setValueRef = useRef<SetValue<T>>(null);
 
   setValueRef.current = (value): void => {
     // Avoid issues during SSR

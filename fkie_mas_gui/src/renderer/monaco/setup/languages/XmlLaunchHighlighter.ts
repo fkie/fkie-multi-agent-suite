@@ -6,7 +6,7 @@ export const Ros1XmlLanguage: languages.IMonarchLanguage = {
 
   qualifiedTags: /launch|node|machine|remap|env|param|rosparam|group|test|arg|\?xml/,
 
-  qualifiedLaunchAttrs: /if|unless|depricated/,
+  qualifiedLaunchAttrs: /if|unless|deprecated/,
   qualifiedMachineAttrs: /if|unless|name|address|env-loader|default|user|password|timeout|ros-root|ros-package-path/,
   qualifiedNodeAttrs:
     /if|unless|pkg|type|name|args|machine|respawn|respawn_delay|required|ns|clear_params|output|cwd|launch-prefix/,
@@ -145,11 +145,11 @@ export const Ros1XmlLanguage: languages.IMonarchLanguage = {
       [/<!--/, "comment", "@comment"],
       // unknown tags
       [
-        /<[^>]+\/>/, // self-closing unbekannte Tags
+        /<[^>]+\/>/, // self-closing unknown tags
         { token: "tag.unknown" },
       ],
       [
-        /<[^>]+>/, // normale unbekannte Tags
+        /<[^>]+>/, // unknown tags
         { token: "tag.unknown" },
       ],
     ],

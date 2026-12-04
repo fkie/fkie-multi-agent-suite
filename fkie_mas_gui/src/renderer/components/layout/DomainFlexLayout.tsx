@@ -73,13 +73,13 @@ type DomainFlexLayoutProps = {
   storageKey: string;
   insideTabId?: string;
   contentId: TContentId;
-  factory: (tabNode: FlexLayout.TabNode, contentId: TContentId) => JSX.Element;
+  factory: (tabNode: FlexLayout.TabNode, contentId: TContentId) => React.JSX.Element;
   onRenderTab: (node: FlexLayout.TabNode, renderValues: FlexLayout.ITabRenderValues) => void;
   onCloseTab: (id: string) => void;
   onMoveTabOut: (tab: TMovableTab) => void;
 };
 
-export function DomainFlexLayout(props: DomainFlexLayoutProps): JSX.Element | null {
+export function DomainFlexLayout(props: DomainFlexLayoutProps): React.JSX.Element | null {
   const { contentId, storageKey, factory, onRenderTab, onCloseTab, onMoveTabOut } = props;
   const [tabMenu, setTabMenu] = useState<{ tabId: string; left: number; top: number } | null>(null);
 
@@ -129,7 +129,7 @@ export function DomainFlexLayout(props: DomainFlexLayoutProps): JSX.Element | nu
   }, [model, nodesTabId]);
 
   const nodeFactory = useCallback(
-    (tabNode: FlexLayout.TabNode): JSX.Element => factory(tabNode, contentId),
+    (tabNode: FlexLayout.TabNode): React.JSX.Element => factory(tabNode, contentId),
     [factory, contentId]
   );
 
@@ -177,7 +177,7 @@ export function DomainFlexLayout(props: DomainFlexLayoutProps): JSX.Element | nu
     const hasNodesTab = node.getChildren().some((child) => child.getId() === nodesTabId);
     if (!hasNodesTab) return;
 
-    const buttons: { id: string; title: string; component: string; icon: JSX.Element }[] = [
+    const buttons: { id: string; title: string; component: string; icon: React.JSX.Element }[] = [
       {
         id: LAYOUT_TABS.TOPICS,
         title: "Topics",

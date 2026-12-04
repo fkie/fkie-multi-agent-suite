@@ -56,47 +56,45 @@ const RestartNodesAlertComponent = forwardRef<HTMLDivElement, RestartNodesCompon
     }
 
     function handleToggle(value: string): void {
-      const currentIndex = checked.indexOf(value);
-      const newChecked = [...checked];
-
-      if (currentIndex === -1) {
-        newChecked.push(value);
-      } else {
-        newChecked.splice(currentIndex, 1);
-      }
-
-      setChecked(newChecked);
+      // Functional update avoids stale state when toggling quickly
+      setChecked((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
     }
 
     // remove nodes started from this list to close this alert if the list is empty
     useCustomEventListener(
       EVENT_PROVIDER_NODE_STARTED,
       (data: EventProviderNodeStarted) => {
-        if (data.provider.id === provider.id) {
-          // remote node from checked and currentNodeList
-          setChecked((prev) => prev.filter((value) => value !== data.node.name));
-          const newNodeList = currentNodeList.filter((value) => value !== data.node.name);
-          if (newNodeList.length > 0) {
-            setCurrentNodeList(currentNodeList.filter((value) => value !== data.node.name));
-          } else {
-            // close this alert if all nodes are started on another way, e.g. restart button.
-            handleDismiss();
-          }
+        if (data.provider.id !== provider.id) return;
+
+        setChecked((prev) => prev.filter((value) => value !== data.node.name));
+
+        const newNodeList = currentNodeList.filter((value) => value !== data.node.name);
+        if (newNodeList.length > 0) {
+          // Reuse the already computed list
+          setCurrentNodeList(newNodeList);
+        } else {
+          // Close this alert if all nodes were started in another way
+          handleDismiss();
         }
       },
-      [checked, currentNodeList]
+      [currentNodeList]
     );
 
     // remove nodes started from this list to close this alert if the list is empty
     useCustomEventListener(
       EVENT_PROVIDER_NODE_BINARY_MODIFIED,
       (data: EventProviderNodeBinaryModified) => {
-        if (data.provider.id === provider.id) {
-          setChecked((prev) => [...prev, ...data.nodeNames.filter((name) => !prev.includes(name))]);
-          setCurrentNodeList((prev) => [...prev, ...data.nodeNames.filter((name) => !prev.includes(name))]);
-        }
+        if (data.provider.id !== provider.id) return;
+
+        // Compare against the node list (not the checked list), so that nodes
+        // unchecked by the user are not added a second time
+        const newNames = data.nodeNames.filter((name) => !currentNodeList.includes(name));
+        if (newNames.length === 0) return;
+
+        setCurrentNodeList((prev) => [...prev, ...newNames]);
+        setChecked((prev) => [...prev, ...newNames]);
       },
-      [checked, currentNodeList]
+      [currentNodeList]
     );
 
     return (
@@ -109,7 +107,7 @@ const RestartNodesAlertComponent = forwardRef<HTMLDivElement, RestartNodesCompon
           }}
         >
           <CardActions>
-            <Stack sx={{ width: "100%", flexWrap: "wrap" }} direction="row" spacing="0.5em" alignItems="center">
+            <Stack direction="row" spacing="0.5em" sx={{ width: "100%", flexWrap: "wrap", alignItems: "center" }}>
               <Box sx={{ flexGrow: 1 }} />
 
               <IconButton
@@ -186,7 +184,7 @@ const RestartNodesAlertComponent = forwardRef<HTMLDivElement, RestartNodesCompon
                             checked={checked.indexOf(node) !== -1}
                             tabIndex={-1}
                             disableRipple
-                            inputProps={{ "aria-labelledby": labelId }}
+                            slotProps={{ input: { "aria-labelledby": labelId } }}
                             sx={{ padding: 0 }}
                           />
                         </ListItemIcon>

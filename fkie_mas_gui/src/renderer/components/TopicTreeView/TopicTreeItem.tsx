@@ -33,7 +33,7 @@ export default function TopicTreeItem({
   selected,
   depth,
   onSelect,
-}: TopicTreeItemProps): JSX.Element {
+}: TopicTreeItemProps): React.JSX.Element {
   const logCtx = useLoggingContext();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
@@ -118,7 +118,7 @@ export default function TopicTreeItem({
       label: string,
       qosKey: "reliability" | "durability" | "liveliness",
       converter: (v: number) => string
-    ): JSX.Element => {
+    ): React.JSX.Element => {
       const values: { [key: string]: { nodeId: string; type: string }[] } = {};
 
       // collect QoS values from publishers
@@ -128,8 +128,8 @@ export default function TopicTreeItem({
 
       let index = 0;
       return (
-        <Stack direction="row" spacing="0.5em" paddingLeft="1em">
-          <Typography variant="caption" color="inherit">
+        <Stack direction="row" spacing="0.5em" sx={{ paddingLeft: "1em" }}>
+          <Typography variant="caption" sx={{ color: "inherit" }}>
             {label}:
           </Typography>
           {Object.entries(values).map(([key, value]) => {
@@ -137,15 +137,15 @@ export default function TopicTreeItem({
             return (
               <Stack key={`${qosKey}-${key}`} direction="row" spacing="0.2em">
                 {index > 1 && (
-                  <Typography variant="body2" color="inherit">
+                  <Typography variant="body2" sx={{ color: "inherit" }}>
                     +
                   </Typography>
                 )}
-                <Typography variant="body2" color="inherit">
+                <Typography variant="body2" sx={{ color: "inherit" }}>
                   {converter(Number.parseInt(key))}
                 </Typography>
                 {index > 1 && (
-                  <Typography variant="body2" color="inherit">
+                  <Typography variant="body2" sx={{ color: "inherit" }}>
                     {JSON.stringify(value.map((item) => removeDDSuid(item.nodeId)))}
                   </Typography>
                 )}
@@ -285,8 +285,7 @@ export default function TopicTreeItem({
             {topicInfo.msgType && (
               <Typography
                 variant="caption"
-                color="inherit"
-                padding={0.2}
+                sx={{ color: "inherit", padding: 0.2 }}
                 onClick={(e) => handleDoubleClickCopy(e, topicInfo.msgType, "topic type")}
               >
                 {topicInfo.msgType}
@@ -321,9 +320,9 @@ export default function TopicTreeItem({
 
         {/* Extended info – remains visible until topic is clicked again in this domain */}
         {showExtendedInfo && topicInfo && (
-          <Stack paddingLeft={3}>
+          <Stack sx={{ paddingLeft: 3 }}>
             {/* Publisher / Subscriber / QoS details */}
-            <Typography fontWeight="bold" fontSize="small">
+            <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>
               Publisher [{topicInfo.publishers.length}]:
             </Typography>
             {topicInfo.publishers.map((item: EndpointExtendedInfo) => {
@@ -331,12 +330,12 @@ export default function TopicTreeItem({
               return (
                 <Stack
                   key={`${item.providerId}-${item.info.node_id}`}
-                  paddingLeft={3}
+                  sx={{ paddingLeft: 3 }}
                   direction="row"
-                  sx={getHostStyle(item.providerId)}
+                  style={getHostStyle(item.providerId)}
                 >
                   <Typography
-                    fontSize="small"
+                    sx={{ fontSize: "small" }}
                     onClick={(event) => {
                       event.stopPropagation();
                       const id: string = `${item.providerId}${item.info.node_id.replaceAll("/", "#")}`;
@@ -355,7 +354,7 @@ export default function TopicTreeItem({
                 </Stack>
               );
             })}
-            <Typography fontWeight="bold" fontSize="small">
+            <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>
               Subscriber [{topicInfo.subscribers.length}]:
             </Typography>
             {topicInfo.subscribers.map((item: EndpointExtendedInfo) => {
@@ -363,12 +362,12 @@ export default function TopicTreeItem({
               return (
                 <Stack
                   key={`${item.providerId}-${item.info.node_id}`}
-                  paddingLeft={3}
+                  sx={{ paddingLeft: 3 }}
                   direction="row"
-                  sx={getHostStyle(item.providerId)}
+                  style={getHostStyle(item.providerId)}
                 >
                   <Typography
-                    fontSize="small"
+                    sx={{ fontSize: "small" }}
                     onClick={(event) => {
                       event.stopPropagation();
                       const id: string = `${item.providerId}${item.info.node_id.replaceAll("/", "#")}`;
@@ -398,9 +397,7 @@ export default function TopicTreeItem({
             })}
             {topicInfo?.hasQos && (
               <>
-                <Typography fontWeight="bold" fontSize="small">
-                  Qos profiles:
-                </Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>Qos profiles:</Typography>
                 {createQosItem("Reliability", "reliability", reliabilityToString)}
                 {createQosItem("Durability", "durability", durabilityToString)}
                 {createQosItem("Liveliness", "liveliness", livelinessToString)}

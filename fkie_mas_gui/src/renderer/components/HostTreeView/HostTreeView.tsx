@@ -2,7 +2,7 @@ import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import { alpha, Box, Stack } from "@mui/material";
 import { SimpleTreeView } from "@mui/x-tree-view";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
@@ -53,6 +53,10 @@ function compareTreeProvider(a: NodeTreeItem, b: NodeTreeItem): number {
   return 0;
 }
 
+// Compare two string lists by value
+export const sameList = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
 type ExpandedItems = {
   expanded: string[];
   filterIsOn: boolean;
@@ -70,7 +74,7 @@ type HostTreeViewProps = {
   setSelectedNodeItems?: (itemIds: string[]) => void; // id of the items in rosCtx.nodeMap
 };
 
-export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
+export default function HostTreeView(props: HostTreeViewProps): React.JSX.Element {
   const {
     triggerId,
     visibleNodes,
@@ -93,22 +97,6 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
 
   const [expanded, setExpanded] = useState<ExpandedItems>({ expanded: [], filterIsOn: false });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
-
-  useCustomEventListener(
-    EVENT_PROVIDER_LAUNCH_LOADED,
-    (data: EventProviderLaunchLoaded) => {
-      if (providerIdsInTree.includes(data.provider.id)) {
-        setExpanded((prev) => {
-          return {
-            expanded: [...prev.expanded, data.provider.id],
-            filterIsOn: prev.filterIsOn,
-            initialized: prev.initialized,
-          };
-        });
-      }
-    },
-    [setExpanded]
-  );
 
   const { spamNodesRegExp } = useMemo(() => {
     const spamNodesCleared = spamNodes
@@ -298,25 +286,22 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
 
   useEffect(() => {
     setExpanded((prev) => {
-      // Filter is on → use groups of the filter
       if (isFiltered) {
-        return {
-          expanded: expandedGroups,
-          filterIsOn: true,
-          initialized: prev.initialized,
-        };
+        // Keep the previous state object if nothing changed -> no re-render loop
+        if (prev.filterIsOn && sameList(prev.expanded, expandedGroups)) {
+          return prev;
+        }
+        return { expanded: expandedGroups, filterIsOn: true, initialized: prev.initialized };
       }
 
       const filterSwitchedOff = prev.filterIsOn && !isFiltered;
       if ((filterSwitchedOff || !prev.initialized) && providerNodeTree.length > 0) {
-        // expand the provider level
         return {
           expanded: providerNodeTree.map((item) => item.providerId as string).filter(Boolean),
           filterIsOn: false,
           initialized: true,
         };
       }
-
       return prev;
     });
   }, [isFiltered, expandedGroups, providerNodeTree]);
@@ -333,6 +318,22 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
         .map((item) => item.providerId)
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     [providerNodeTree]
+  );
+
+  useCustomEventListener(
+    EVENT_PROVIDER_LAUNCH_LOADED,
+    (data: EventProviderLaunchLoaded) => {
+      if (providerIdsInTree.includes(data.provider.id)) {
+        setExpanded((prev) => {
+          return {
+            expanded: [...prev.expanded, data.provider.id],
+            filterIsOn: prev.filterIsOn,
+            initialized: prev.initialized,
+          };
+        });
+      }
+    },
+    [providerIdsInTree, setExpanded]
   );
 
   /**
@@ -479,7 +480,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
         return nodeId;
       });
     },
-    [rosCtx.nodeMap, keyNodeList, openScreenByDefault, navCtx.openTerminal]
+    [rosCtx.nodeMap, keyNodeList, openScreenByDefault, navCtx.openTerminal, getNodeIdsFromTreeIds]
   );
 
   /**
@@ -703,43 +704,28 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
     return { isValidNode: node !== "", provider: provider, node_name: removeDDSuid(namespace.join("/")) };
   }
 
-  /**
-   * synchronize selected items and available nodes (important in ROS2)
-   * since the running node has an DDS id at the end of the node name separated by '-'
-   */
+  // Mirror of the current selection to avoid side effects inside state updaters
+  const selectedItemsRef = useRef<string[]>([]);
+  useEffect(() => {
+    selectedItemsRef.current = selectedItems;
+  }, [selectedItems]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyToNodeName is not a callback and does not need to be in the dependency array
   const updateSelectedNodeIds = useCallback((): void => {
-    let newSelection: string[] = [];
-    setSelectedItems((prevItems) => {
-      const remapped = prevItems.map((selItem) => {
-        const selItemSplitted = keyToNodeName(selItem);
-        if (selItemSplitted.isValidNode) {
-          const newKey = keyNodeList.find((keyItem) => {
-            const keyItemSplitted = keyToNodeName(keyItem.key);
-            if (!keyItemSplitted.isValidNode) {
-              return false;
-            }
-
-            if (selItemSplitted.provider !== keyItemSplitted.provider) return false;
-
-            // Vergleich Name ohne DDS‑GUID
-            const [entryName] = keyItemSplitted.node_name.split(ID_SEP);
-            const [itemName] = selItemSplitted.node_name.split(ID_SEP);
-
-            return entryName === itemName;
-          });
-
-          if (newKey) {
-            return newKey.key;
-          }
-        }
-        return selItem;
+    const remapped = selectedItemsRef.current.map((selItem) => {
+      const selSplit = keyToNodeName(selItem);
+      if (!selSplit.isValidNode) return selItem;
+      const newKey = keyNodeList.find((keyItem) => {
+        const keySplit = keyToNodeName(keyItem.key);
+        if (!keySplit.isValidNode || selSplit.provider !== keySplit.provider) return false;
+        return keySplit.node_name.split(ID_SEP)[0] === selSplit.node_name.split(ID_SEP)[0];
       });
-      newSelection = getParentAndChildrenIds(remapped);
-      return newSelection;
+      return newKey ? newKey.key : selItem;
     });
-    // IMPORTANT: update NavigationContext
+    const newSelection = getParentAndChildrenIds(remapped);
+
+    // Only update if the selection really changed
+    if (sameList(newSelection, selectedItemsRef.current)) return;
+    setSelectedItems(newSelection);
     if (navCtx.selection.triggerId === triggerId) {
       notifyNavCtxSelection(newSelection);
     }
@@ -894,7 +880,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
    * Create elements of the tree view component
    */
   const buildHostTreeViewItem = useCallback(
-    (providerId: string, treeItem: NodeTreeItem): JSX.Element => {
+    (providerId: string, treeItem: NodeTreeItem): React.JSX.Element => {
       if (!treeItem) {
         console.error("Invalid item ", providerId, treeItem);
         return <div key={`${providerId}#${generateUniqueId()}`} />;
@@ -941,7 +927,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
           itemId={itemId}
           groupName={`${namespacePart}${name}`}
           icon={
-            <Stack direction="row" alignItems="center">
+            <Stack direction="row" sx={{ alignItems: "center" }}>
               <GroupIcon treeItems={children} isDarkMode={useDarkMode} groupName={name} />{" "}
               <MultiScreenIcon treeItems={children} />
             </Stack>
@@ -987,9 +973,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
 
   return (
     <Box
-      width="100%"
-      height="100%"
-      overflow="auto"
+      sx={{ width: "100%", height: "100%", overflow: "auto" }}
       onClick={() => {
         // deselect items
         setSelectedItems([]);

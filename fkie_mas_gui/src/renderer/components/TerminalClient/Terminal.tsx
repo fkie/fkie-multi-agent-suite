@@ -827,13 +827,13 @@ export class Terminal extends React.Component<Props, XtermState> {
     }
   }
 
-  private createAdvButtons(): JSX.Element {
+  private createAdvButtons(): React.JSX.Element {
     return (
-      <Stack direction="row" alignItems="center" flexShrink={0}>
+      <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }}>
         <Tooltip
           title={
             <Stack spacing={0.5}>
-              <Typography variant="body2" fontWeight="bold" fontSize="inherit">
+              <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                 Toggle Search Bar (Ctrl+F)
               </Typography>
             </Stack>
@@ -856,7 +856,7 @@ export class Terminal extends React.Component<Props, XtermState> {
         <Tooltip
           title={
             <Stack spacing={0.5}>
-              <Typography variant="body2" fontWeight="bold" fontSize="inherit">
+              <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                 Toggle line number highlighting (Ctrl+L)
               </Typography>
             </Stack>
@@ -880,10 +880,10 @@ export class Terminal extends React.Component<Props, XtermState> {
     );
   }
 
-  render(): JSX.Element {
+  render(): React.JSX.Element {
     const { state } = this;
     return (
-      <Stack width="100%" height="100%" sx={{ minHeight: 0, overflow: "hidden", position: "relative" }}>
+      <Stack sx={{ minHeight: 0, overflow: "hidden", position: "relative", width: "100%", height: "100%" }}>
         {!state.opened && (
           <Box sx={{ position: "absolute", inset: 0, zIndex: 2 }}>
             <Alert severity="info">
@@ -895,7 +895,7 @@ export class Terminal extends React.Component<Props, XtermState> {
               <Typography sx={{ ml: "1em" }}>ttyd --writable --port 8681 bash</Typography>
               <Typography sx={{ mt: "1em" }}>
                 Install instructions:{" "}
-                <Link mt={2} href="https://github.com/tsl0922/ttyd" target="_blank" color="inherit">
+                <Link href="https://github.com/tsl0922/ttyd" target="_blank" sx={{ color: "inherit", mt: 2 }}>
                   https://github.com/tsl0922/ttyd
                 </Link>
               </Typography>
@@ -924,13 +924,13 @@ export class Terminal extends React.Component<Props, XtermState> {
           </Box>
         )}
 
-        <Stack direction="row" alignItems="center" flexShrink={0}>
+        <Stack direction="row" sx={{ alignItems: "center", flexShrink: 0 }}>
           {this.props.buttonLocation === BUTTON_LOCATIONS.LEFT && this.createAdvButtons()}
           <Typography
             variant="body2"
-            flexGrow={1}
             // noWrap
             sx={{
+              flexGrow: 1,
               color: "text.secondary",
               pl: 0.5,
               fontSize: "0.7em",
@@ -946,12 +946,9 @@ export class Terminal extends React.Component<Props, XtermState> {
 
         {state.opened && state.showSearchBar && (
           <Stack
-            spacing={0.3}
-            width="100%"
             direction="row"
-            alignContent="center"
-            justifyItems="center"
-            alignItems="center"
+            spacing={0.3}
+            sx={{ width: "100%", alignContent: "center", justifyItems: "center", alignItems: "center" }}
           >
             <SearchBar
               onSearch={(value: string) => {
@@ -969,7 +966,7 @@ export class Terminal extends React.Component<Props, XtermState> {
                 <ClosedCaptionOffIcon
                   sx={{
                     marginRight: 1,
-                    color: "gray",
+                    color: "grey",
                     fontSize: "inherit",
                   }}
                 />
@@ -1012,13 +1009,13 @@ export class Terminal extends React.Component<Props, XtermState> {
           ref={(c: HTMLElement | null) => {
             this.container = c;
           }}
-          width="100%"
-          flexGrow={1}
-          // minHeight:0 is required so flexbox may shrink this item below its content height
-          minHeight={0}
-          // scrolling is handled by xterm itself (.xterm-viewport)
-          overflow="hidden"
           sx={{
+            width: "100%",
+            flexGrow: 1,
+            // minHeight:0 is required so flexbox may shrink this item below its content height
+            minHeight: 0,
+            // scrolling is handled by xterm itself (.xterm-viewport)
+            overflow: "hidden",
             // "& .xterm": { padding: "0 2px" },
             // style only, never touch overflow: xterm keeps scrollTop in sync itself
             "& .xterm-viewport": {

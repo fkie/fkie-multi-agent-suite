@@ -22,7 +22,7 @@ type ServiceDetailsItemsProps = {
   nodeName: string;
 };
 
-export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX.Element {
+export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): React.JSX.Element {
   const { providerId, serviceId, nodeName = "" } = props;
 
   const logCtx = useLoggingContext();
@@ -98,13 +98,12 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
     }
 
     return (
-      <Stack direction="row" alignItems="center" spacing={0}>
+      <Stack direction="row" spacing={0} sx={{ alignItems: "center" }}>
         <Stack
           key={`service-${serviceInfo.id}`}
-          alignItems="center"
           direction="row"
-          margin={0}
           spacing={"0.1em"}
+          sx={{ alignItems: "center", margin: 0 }}
           style={{ display: "flex", flexGrow: 1, borderBottom: `1px solid ${alpha(grey[600], 0.4)}` }}
         >
           <IconButton
@@ -146,14 +145,12 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
         key={`info-${serviceInfo.id}`}
         style={{ marginLeft: 15, paddingLeft: 5, borderLeft: `1px dashed ${alpha(grey[600], 0.4)}` }}
       >
-        <Stack direction="row" alignItems="center" spacing="0.3em">
-          <Typography fontWeight="500" fontStyle="italic" fontSize="small">
-            Type:
-          </Typography>
-          <Typography fontSize="small">{serviceInfo.srvType}</Typography>
+        <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center" }}>
+          <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>Type:</Typography>
+          <Typography sx={{ fontSize: "small" }}>{serviceInfo.srvType}</Typography>
           <CopyButton value={serviceInfo.srvType} fontSize="0.7em" />
         </Stack>
-        <Typography fontWeight="500" fontStyle="italic" fontSize="small">
+        <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>
           Provider [{serviceInfo.nodeProviders?.length || 0}]:
         </Typography>
         {serviceInfo.nodeProviders?.map((item: TServiceNodeInfo) => {
@@ -161,10 +158,9 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
           return (
             <Stack
               key={item.nodeId}
-              paddingLeft={"0.5em"}
-              alignItems="center"
               direction="row"
               spacing="0.5em"
+              sx={{ paddingLeft: "0.5em", alignItems: "center" }}
               style={getHostStyle(item.providerId)}
             >
               <Button
@@ -200,7 +196,7 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
   }, [serviceInfo]);
 
   return (
-    <Stack direction="column" alignItems="left" spacing={0}>
+    <Stack direction="column" spacing={0} sx={{ alignItems: "left" }}>
       {createInfo}
       {showInfo && createExtendedInfo}
     </Stack>

@@ -8,7 +8,7 @@ interface ProviderSelectorProps {
   setSelectedProvider: (providerId: string) => void;
 }
 
-export default function ProviderSelector(props: ProviderSelectorProps): JSX.Element {
+export default function ProviderSelector(props: ProviderSelectorProps): React.JSX.Element {
   const { defaultProvider = "", setSelectedProvider = (): void => {} } = props;
   const rosCtx = useRosContext();
   const [currentProvider, setCurrentProvider] = useState<string>(defaultProvider);

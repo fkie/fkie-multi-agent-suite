@@ -37,7 +37,7 @@ interface LaunchFileListProps {
   onMouseOver: (event: React.MouseEvent) => void;
 }
 
-export default function LaunchFileList(props: LaunchFileListProps): JSX.Element {
+export default function LaunchFileList(props: LaunchFileListProps): React.JSX.Element {
   const {
     providerId,
     launchContentList,
@@ -180,7 +180,7 @@ export default function LaunchFileList(props: LaunchFileListProps): JSX.Element 
                       <Tooltip
                         title={
                           <div>
-                            <Typography fontWeight="bold" fontSize="inherit">
+                            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                               [{lc.warnings.length}] warnings while load launch file:
                             </Typography>
                             {formatWarnings(lc.warnings)}
@@ -205,7 +205,7 @@ export default function LaunchFileList(props: LaunchFileListProps): JSX.Element 
                             event.stopPropagation();
                           }}
                         >
-                          <WarningAmberIcon color="warning" fontSize="inherit" />
+                          <WarningAmberIcon sx={{ color: "warning", fontSize: "inherit" }} />
                         </IconButton>
                       </Tooltip>
                     </ListItemAvatar>

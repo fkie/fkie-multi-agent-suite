@@ -94,7 +94,7 @@ interface ProviderLaunchConfigPanelProps {
   config: ProviderLaunchConfiguration;
 }
 
-export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPanelProps): JSX.Element {
+export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPanelProps): React.JSX.Element {
   const { config } = props;
 
   const rosCtx = useRosContext();
@@ -480,9 +480,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, alignItems: "center" }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-rmw"
@@ -520,10 +519,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        paddingRight={2}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, paddingRight: 2, alignItems: "center" }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-zenoh-env"
@@ -616,10 +613,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        paddingRight={2}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, alignItems: "center", paddingRight: 2 }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-cyclone-env"
@@ -644,10 +639,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        paddingRight={2}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, alignItems: "center", paddingRight: 2 }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-env-override"
@@ -669,28 +662,16 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }, [envOverride, rosCtx.rosInfo]);
 
   return (
-    <Stack
-      pr={1}
-      pl={1}
-      spacing={1}
-      height="100%"
-      // width="100%"
-      overflow="auto"
-      sx={{ backgroundColor: backgroundColor }}
-    >
-      <Stack direction="row" spacing="1em" pt={1}>
+    <Stack spacing={1} sx={{ backgroundColor: backgroundColor, pr: 1, pl: 1, height: "100%", overflow: "auto" }}>
+      <Stack direction="row" spacing="1em" sx={{ pt: 1 }}>
         <Tooltip
           title={
             <div>
               {!launchCfg.params.host && (
-                <Typography fontWeight="bold" fontSize="inherit">
-                  No Host selected
-                </Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>No Host selected</Typography>
               )}
               {launchCfg.params.domainId === -1 && (
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Invalid domain id
-                </Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Invalid domain id</Typography>
               )}
             </div>
           }
@@ -702,11 +683,11 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
               variant="contained"
               // display="flex"
               color="success"
+              sx={{ height: "3em", textAlign: "center" }}
               onClick={() => {
                 saveLaunchConfiguration(launchCfg);
                 emitCloseComponent({ id: launchCfg.params.id });
               }}
-              style={{ height: "3em", textAlign: "center" }}
               endIcon={<SaveIcon />}
               disabled={!launchCfg.params.host || launchCfg.params.domainId === -1}
             >
@@ -714,17 +695,17 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
             </Button>
           </span>
         </Tooltip>
-        <Typography flexGrow={1} />
+        <Typography sx={{ flexGrow: 1 }} />
         <Button
           type="submit"
           variant="contained"
           // display="flex"
-          color="error"
           onClick={() => {
             deleteLaunchConfiguration(launchCfg.params.id);
             emitCloseComponent({ id: launchCfg.params.id });
           }}
-          style={{ height: "3em", textAlign: "center" }}
+          color="error"
+          sx={{ height: "3em", textAlign: "center" }}
           endIcon={<DeleteIcon />}
         >
           Delete
@@ -746,8 +727,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
       </Stack>
       {createHostSelector}
       <Stack direction="row" spacing="0.5em">
-        <Stack flexGrow={1}>
-          <Stack direction="row" alignItems="center" spacing="0.5em" margin="0.5em">
+        <Stack sx={{ flexGrow: 1 }}>
+          <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", margin: "0.5em" }}>
             <RadioGroup
               row
               aria-labelledby="ros-version-select-group-label"
@@ -770,7 +751,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
               size="small"
               variant="outlined"
               style={{ minWidth: "9em" }}
-              InputProps={{ inputProps: { min: 0, max: 99 } }}
+              slotProps={{ htmlInput: { min: 0, max: 99 } }}
               // fullWidth
               onChange={(e) => setNetworkId(Number(`${e.target.value}`))}
               value={launchCfg.params.domainId}
@@ -779,11 +760,11 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
               title={
                 <div>
                   <Stack direction="column">
-                    <Typography fontWeight="bold" fontSize="inherit" paddingBottom="0.5em">
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit", paddingBottom: "0.5em" }}>
                       Port for websocket of the mas daemon
                     </Typography>
-                    <Typography fontSize="inherit">Default port (0):</Typography>
-                    <Typography fontSize="inherit">ROS2: 35430+ROS_DOMAIN_ID</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>Default port (0):</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>ROS2: 35430+ROS_DOMAIN_ID</Typography>
                   </Stack>
                 </div>
               }
@@ -799,7 +780,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                 size="small"
                 variant="outlined"
                 style={{ minWidth: "9em" }}
-                InputProps={{ inputProps: { min: 0, max: 99 } }}
+                slotProps={{ htmlInput: { min: 0, max: 99 } }}
                 // fullWidth
                 onChange={(e) => setPort(Number(`${e.target.value}`))}
                 value={launchCfg.params.port}
@@ -1120,8 +1101,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       <Stack
                         direction="row"
                         style={{ marginLeft: 0, paddingLeft: 0, paddingRight: 5 }}
-                        justifyItems="center"
-                        alignItems="center"
+                        sx={{ justifyItems: "center", alignItems: "center" }}
                       >
                         <Checkbox
                           style={{ marginLeft: 0, paddingLeft: 0 }}
@@ -1140,11 +1120,15 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                           title={
                             <>
                               <Typography variant="body1">Install TTYD in the host using:</Typography>
-                              <Stack mt={1} direction="row" justifyContent="center">
+                              <Stack direction="row" sx={{ mt: 1, justifyContent: "center" }}>
                                 <Typography variant="body2">sudo snap install ttyd --classic</Typography>
                                 <CopyButton value="sudo snap install ttyd --classic" />
                               </Stack>
-                              <Link mt={2} href="https://github.com/tsl0922/ttyd" target="_blank" color="inherit">
+                              <Link
+                                href="https://github.com/tsl0922/ttyd"
+                                target="_blank"
+                                sx={{ color: "inherit", mt: 2 }}
+                              >
                                 See https://github.com/tsl0922/ttyd
                               </Link>
                             </>
@@ -1159,7 +1143,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                           placement="bottom-start"
                         >
                           <Stack
-                            marginLeft="3px"
+                            sx={{ marginLeft: "3px" }}
                             onClick={(event) => {
                               setOpenTerminalTooltip(!openTerminalTooltip);
                               event.stopPropagation();
@@ -1264,7 +1248,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             labelPlacement="end"
                           />
                         </FormGroup>
-                        <Stack direction="column" sx={{ display: "grid" }} alignContent="center">
+                        <Stack direction="column" sx={{ display: "grid", alignContent: "center" }}>
                           <Typography
                             noWrap
                             variant="body2"
@@ -1381,16 +1365,16 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             <Stack
                               direction="row"
                               spacing={0.5}
-                              alignItems="center"
                               sx={{
                                 px: 0.75,
                                 py: 0.25,
                                 borderRadius: 1,
                                 color: (theme) => theme.palette.info.dark,
+                                alignItems: "center",
                               }}
                             >
                               <InfoOutlinedIcon fontSize="inherit" />
-                              <Typography variant="caption" fontWeight="bold">
+                              <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                                 Make sure that ZENOH_CONFIG_OVERRIDE is unset or set correctly
                               </Typography>
                             </Stack>
@@ -1491,7 +1475,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                   id="start-commands"
                   sx={{ pl: 0, paddingBottom: 0 }}
                 >
-                  <Stack direction="row" alignItems="center" spacing="0.3em">
+                  <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center" }}>
                     <ChevronRightIcon fontSize="inherit" />
                     <Typography variant="subtitle1">Start commands:</Typography>
                   </Stack>
@@ -1528,7 +1512,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       </Stack>
                     )}
                     {launchCfg.params.discovery.enable && (
-                      <Stack direction="row" alignItems="start">
+                      <Stack direction="row" sx={{ alignItems: "start" }}>
                         <CopyButton value={startCmdDiscovery} fontSize="inherit" />
                         <Typography
                           variant="body2"
@@ -1547,7 +1531,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       </Stack>
                     )}
                     {launchCfg.params.terminal.enable && (
-                      <Stack direction="row" alignItems="start">
+                      <Stack direction="row" sx={{ alignItems: "start" }}>
                         <CopyButton value={startCmdTtyd} fontSize="inherit" />
                         <Typography
                           variant="body2"
@@ -1566,7 +1550,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       </Stack>
                     )}
                     {startCmdZenohDaemon && (
-                      <Stack direction="row" alignItems="start">
+                      <Stack direction="row" sx={{ alignItems: "start" }}>
                         <CopyButton value={startCmdZenohDaemon} fontSize="inherit" />
                         <Typography
                           variant="body2"

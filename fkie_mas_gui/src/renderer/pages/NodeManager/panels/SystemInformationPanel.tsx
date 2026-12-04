@@ -22,7 +22,7 @@ interface SystemInformationPanelProps {
   providerId?: string;
 }
 
-export default function SystemInformationPanel(props: SystemInformationPanelProps): JSX.Element {
+export default function SystemInformationPanel(props: SystemInformationPanelProps): React.JSX.Element {
   const { providerId = "" } = props;
 
   const navCtx = useNavigationContext();
@@ -176,18 +176,13 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
       }
     }
     return (
-      <Stack
-        key={providerId}
-        // spacing={1}
-        alignItems="left"
-        marginBottom={1.5}
-      >
-        <Stack paddingTop={0} marginBottom={0.5} sx={getHostStyle(provider.id)}>
+      <Stack key={providerId} sx={{ alignItems: "left", marginBottom: 1.5 }}>
+        <Stack sx={{ ...getHostStyle(provider.id), paddingTop: 0, marginBottom: 0.5 }}>
           <Typography
             variant="subtitle1"
+            color="#fff"
             style={{
               // cursor: "pointer",
-              color: "#fff",
               backgroundColor: "#16a085",
             }}
             align="center"
@@ -265,11 +260,11 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
               </Stack>
             </Tooltip>
           )}
-          <Box height="100%" overflow="auto" sx={{ backgroundColor: backgroundColor }}>
-            <Stack direction="column" spacing="0.5em" alignItems="left">
+          <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "auto" }}>
+            <Stack direction="column" spacing="0.5em" sx={{ alignItems: "left" }}>
               {providerWarnings.length > 0 && (
                 <Stack sx={{ width: "100%" }}>
-                  <Typography variant="caption" fontWeight="bold">
+                  <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                     Warnings
                   </Typography>
                   {providerWarnings.map((item) => {
@@ -277,19 +272,19 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
                       <Stack key={generateUniqueId()} sx={{ width: "100%" }}>
                         <Stack direction="row" spacing={1}>
                           {item.timestamp && (
-                            <Typography variant="body1" fontSize="0.9em" color="#ff9800">
+                            <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.9em" }}>
                               {tsStr(new Date(item.timestamp * 1000 || 0))}:
                             </Typography>
                           )}
-                          <Typography variant="body1" fontSize="0.9em" color="#ff9800">
+                          <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.9em" }}>
                             {item.msg}
                           </Typography>
                         </Stack>
-                        <Typography paddingLeft={1} variant="body1" fontSize="0.8em" color="#ff9800">
+                        <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.8em", paddingLeft: 1 }}>
                           {item.details}
                         </Typography>
                         {item.hint && (
-                          <Typography paddingLeft={1} variant="body1" fontSize="0.9em" fontStyle="italic">
+                          <Typography variant="body1" sx={{ fontSize: "0.9em", fontStyle: "italic", paddingLeft: 1 }}>
                             Hint: {item.hint}
                           </Typography>
                         )}
@@ -300,7 +295,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
               )}
               <Stack
                 direction="row"
-                alignItems="center"
+                sx={{ alignItems: "center" }}
                 onClick={() => {
                   setShowProviderDetails((prev) => !prev);
                 }}
@@ -311,12 +306,12 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
                 />
                 <Button
                   size="small"
+                  color="inherit"
                   style={{
                     textTransform: "none",
-                    color: "inherit",
                   }}
                 >
-                  <Typography variant="caption" fontWeight="bold">
+                  <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                     Details:
                   </Typography>
                 </Button>
@@ -351,7 +346,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
               )}
               {showProviderDetails && systemInfoContent && (
                 <Stack sx={{ width: "100%" }}>
-                  <Typography variant="caption" fontWeight="bold">
+                  <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                     This System Information
                   </Typography>
                   <JsonView

@@ -46,7 +46,7 @@ const LongPressChip: React.FC<Props> = ({ onLongPress, delay = 800, onClick, siz
   };
 
   return (
-    <Box position="relative" display="inline-flex">
+    <Box sx={{ position: "relative", display: "inline-flex" }}>
       {progress > 0 && (
         <CircularProgress
           variant="determinate"

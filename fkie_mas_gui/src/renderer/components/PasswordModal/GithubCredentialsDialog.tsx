@@ -6,7 +6,7 @@ interface GithubCredentialsDialogProps {
   onCancel: () => void;
 }
 
-export default function GithubCredentialsDialog(props: GithubCredentialsDialogProps): JSX.Element | null {
+export default function GithubCredentialsDialog(props: GithubCredentialsDialogProps): React.JSX.Element | null {
   const { open, onSubmit, onCancel } = props;
   const [username, setUsername] = useState("");
   const [token, setToken] = useState("");

@@ -73,7 +73,7 @@ export function SelectStatesDialog({
   onClose,
   onConfirm,
   disableConfirm,
-}: SelectStateDialogProps): JSX.Element {
+}: SelectStateDialogProps): React.JSX.Element {
   // Resolve default button label/icon based on mode
   const resolvedConfirmLabel = confirmLabel ?? (mode === "export" ? "Export" : mode === "import" ? "Import" : "Reset");
 
@@ -124,14 +124,14 @@ export function SelectStatesDialog({
               />
             }
             label={
-              <Stack direction="row" alignItems="center" spacing={1}>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <Typography>Settings</Typography>
                 {settingsChipLabel && <Chip label={settingsChipLabel} size="small" variant="outlined" />}
               </Stack>
             }
           />
         ) : (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
             No settings available for this operation.
           </Typography>
         )}
@@ -143,13 +143,12 @@ export function SelectStatesDialog({
             {/* Header row: clicking toggles all namespaces */}
             <Stack
               direction="row"
-              alignItems="center"
               spacing={1}
-              sx={{ mb: 1, cursor: "pointer" }}
+              sx={{ mb: 1, cursor: "pointer", alignItems: "center" }}
               onClick={handleToggleAllNamespaces}
             >
-              <StorageIcon fontSize="small" color="action" />
-              <Typography variant="subtitle2" color="text.secondary">
+              <StorageIcon fontSize="small" sx={{ color: "action" }} />
+              <Typography variant="subtitle2" sx={{ color: "text.secondary" }}>
                 Application State
               </Typography>
               <Chip
@@ -180,7 +179,7 @@ export function SelectStatesDialog({
             </List>
           </>
         ) : (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary", mt: 1 }}>
             No application state available for this operation.
           </Typography>
         )}

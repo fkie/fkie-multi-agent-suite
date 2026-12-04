@@ -127,14 +127,10 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
       <Tooltip
         title={
           <div>
-            <Typography fontWeight="bold" fontSize="inherit">
-              Start selected nodes
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Start selected nodes</Typography>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Shift or long press:
-              </Typography>
-              <Typography fontSize="inherit">ignore start timer</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>ignore start timer</Typography>
             </Stack>
           </div>
         }
@@ -158,20 +154,14 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
       <Tooltip
         title={
           <div>
-            <Typography fontWeight="bold" fontSize="inherit">
-              Stop selected nodes
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Stop selected nodes</Typography>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Shift or long press:
-              </Typography>
-              <Typography fontSize="inherit">kill</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>kill</Typography>
             </Stack>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Ctrl+Shift:
-              </Typography>
-              <Typography fontSize="inherit">Unregister ROS1 nodes</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Ctrl+Shift:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>Unregister ROS1 nodes</Typography>
             </Stack>
           </div>
         }
@@ -200,14 +190,10 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
       <Tooltip
         title={
           <div>
-            <Typography fontWeight="bold" fontSize="inherit">
-              Restart selected nodes
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Restart selected nodes</Typography>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Shift or long press:
-              </Typography>
-              <Typography fontSize="inherit">ignore start timer</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>ignore start timer</Typography>
             </Stack>
           </div>
         }
@@ -259,14 +245,10 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
       <Tooltip
         title={
           <div>
-            <Typography fontWeight="bold" fontSize="inherit">
-              Edit
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Edit</Typography>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Shift or long press:
-              </Typography>
-              <Typography fontSize="inherit">alternative open location</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
             </Stack>
           </div>
         }
@@ -317,20 +299,14 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
       <Tooltip
         title={
           <div>
-            <Typography fontWeight="bold" fontSize="inherit">
-              Open screen of the node
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Open screen of the node</Typography>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Shift or long press:
-              </Typography>
-              <Typography fontSize="inherit">alternative open location</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
             </Stack>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Ctrl:
-              </Typography>
-              <Typography fontSize="inherit">open in Terminal</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Ctrl:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>open in Terminal</Typography>
             </Stack>
           </div>
         }
@@ -359,20 +335,14 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
       <Tooltip
         title={
           <div>
-            <Typography fontWeight="bold" fontSize="inherit">
-              Open log of the node
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Open log of the node</Typography>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Shift or long press:
-              </Typography>
-              <Typography fontSize="inherit">alternative open location</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
             </Stack>
             <Stack direction="row" spacing={"0.2em"}>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Ctrl:
-              </Typography>
-              <Typography fontSize="inherit">open in Terminal</Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Ctrl:</Typography>
+              <Typography sx={{ fontSize: "inherit" }}>open in Terminal</Typography>
             </Stack>
           </div>
         }
@@ -426,14 +396,10 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Open Terminal on selected host
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Open Terminal on selected host</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternativ open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternativ open location</Typography>
               </Stack>
             </div>
           }
@@ -462,15 +428,13 @@ const HostTreeViewActions: React.FC<HostTreeViewActionsProps> = (props) => {
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                 First, a SIGTERM is sent to all nodes started via MAS. After that, a SIGKILL is sent to all screen child
                 processes.
               </Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">Terminate all ros2 processes</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>Terminate all ros2 processes</Typography>
               </Stack>
             </div>
           }

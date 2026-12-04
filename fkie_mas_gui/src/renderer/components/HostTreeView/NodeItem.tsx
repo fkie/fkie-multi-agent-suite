@@ -53,7 +53,7 @@ interface NodeItemProps {
   onShowLoggersClick: (event: React.MouseEvent, itemId: string) => void;
 }
 
-export default function NodeItem(props: NodeItemProps): JSX.Element {
+export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   const {
     itemId,
     node,
@@ -126,7 +126,7 @@ export default function NodeItem(props: NodeItemProps): JSX.Element {
     );
   };
 
-  const getLifecycleMenuItems: (node: RosNode, lifecycle?: LifecycleState) => JSX.Element[] = useCallback(
+  const getLifecycleMenuItems: (node: RosNode, lifecycle?: LifecycleState) => React.JSX.Element[] = useCallback(
     (node, lifecycle) => {
       // add menu to change the lifecycle state
       return (
@@ -156,7 +156,7 @@ export default function NodeItem(props: NodeItemProps): JSX.Element {
     isDarkMode?: boolean,
     lifecycle?: LifecycleState,
     requestingLifecycle?: boolean
-  ) => JSX.Element = useCallback(
+  ) => React.JSX.Element = useCallback(
     (node, cmdState, diagnosticColor, isDarkMode = false, lifecycle = undefined, requestingLifecycle = false) => {
       const infoColor = getInfoStateColor(InfoStateLevel.INFO, isDarkMode);
       if (cmdState === "run") {
@@ -180,14 +180,14 @@ export default function NodeItem(props: NodeItemProps): JSX.Element {
                 key={`tooltip-icon-${node.id}`}
                 title={
                   <div>
-                    <Typography fontWeight="bold" fontSize="inherit">
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                       The process of the node was not found on the local host.
                     </Typography>
-                    <Typography fontSize={"inherit"}>
+                    <Typography sx={{ fontSize: "inherit" }}>
                       There is no screen with the name of the node, nor was the ROS node started with the __node:=,
                       __ns:= parameter, nor is the GID of the node detected by mas-discovery.
                     </Typography>
-                    <Typography fontSize={"inherit"}>
+                    <Typography sx={{ fontSize: "inherit" }}>
                       Note: no status checks for life cycle, composable node or other service calls are performed!
                     </Typography>
                   </div>
@@ -263,9 +263,9 @@ export default function NodeItem(props: NodeItemProps): JSX.Element {
                 }) || []),
                 {
                   name: (
-                    <Stack direction="row" alignItems="center" spacing={0.5}>
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
                       <RefreshIcon fontSize="inherit" />
-                      <Typography>refresh</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>refresh</Typography>
                     </Stack>
                   ),
                   key: "refresh",
@@ -349,7 +349,7 @@ export default function NodeItem(props: NodeItemProps): JSX.Element {
     []
   );
 
-  const fromTag: (tag: TTag) => JSX.Element = (tag) => {
+  const fromTag: (tag: TTag) => React.JSX.Element = (tag) => {
     return (
       <Tooltip
         key={tag.id}
@@ -535,11 +535,13 @@ export default function NodeItem(props: NodeItemProps): JSX.Element {
           }
         }}
         label={
-          <Stack direction="row" display="flex" alignItems="center" justifyItems="center" paddingLeft={0.0}>
+          <Stack
+            direction="row"
+            sx={{ display: "flex", alignItems: "center", justifyItems: "center", paddingLeft: 0.0 }}
+          >
             <Stack
               direction="row"
-              flexGrow={1}
-              alignItems="center"
+              sx={{ flexGrow: 1, alignItems: "center" }}
               onContextMenu={(event) => {
                 event.preventDefault();
                 setContextMenu(
@@ -613,11 +615,11 @@ rclpy.init()`}
                         }
                         slotProps={{ tooltip: { sx: { maxWidth: "none" } } }}
                       >
-                        <DynamicFeedOutlinedIcon color="warning" style={{ fontSize: "inherit" }} />
+                        <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
                       </Tooltip>
                     ) : (
                       <Tooltip title="Ghost Screens" disableInteractive>
-                        <DynamicFeedOutlinedIcon color="warning" style={{ fontSize: "inherit" }} />
+                        <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
                       </Tooltip>
                     )
                   }
@@ -650,7 +652,7 @@ rclpy.init()`}
                   <DynamicFeedOutlinedIcon color="warning" style={{ fontSize: "inherit" }} />
                 </Tooltip>
               )} */}
-              <Stack direction="row" paddingLeft={0.5} sx={{ userSelect: "none" }} alignItems="center">
+              <Stack direction="row" sx={{ userSelect: "none", paddingLeft: 0.5, alignItems: "center" }}>
                 <Typography variant="body2" sx={{ fontSize: "inherit", userSelect: "none" }}>
                   {namespacePart}
                 </Typography>
@@ -665,8 +667,8 @@ rclpy.init()`}
                   >
                     <Badge
                       badgeContent={node.countSameName}
-                      color="error"
-                      sx={{
+                      style={{
+                        color: "error",
                         left: 15,
                       }}
                     />
@@ -674,7 +676,10 @@ rclpy.init()`}
                 )}
               </Stack>
             </Stack>
-            <Stack direction="row" display="flex" alignItems="center" justifyItems="center" paddingLeft={0.0}>
+            <Stack
+              direction="row"
+              sx={{ display: "flex", alignItems: "center", justifyItems: "center", paddingLeft: 0.0 }}
+            >
               {associations.length > 0 && (
                 <Tooltip
                   title={
@@ -737,7 +742,7 @@ rclpy.init()`}
                   title={`Delayed start due to configuration ${JSON.stringify(timerPeriod)} sec`}
                   placement="left"
                 >
-                  <ScheduleSendIcon color="warning" style={{ fontSize: "inherit" }} />
+                  <ScheduleSendIcon sx={{ color: "warning", fontSize: "inherit" }} />
                 </Tooltip>
               )}
               {(node.status === RosNodeStatus.RUNNING || node.status === RosNodeStatus.ONLY_SCREEN) &&
@@ -746,12 +751,12 @@ rclpy.init()`}
                     title={`sigkill timeout after stop command ${JSON.stringify(sigKillTimeout)} ms`}
                     placement="left"
                   >
-                    <AutoDeleteIcon color="warning" style={{ fontSize: "inherit" }} />
+                    <AutoDeleteIcon sx={{ color: "warning", fontSize: "inherit" }} />
                   </Tooltip>
                 )}
               {node.status === RosNodeStatus.RUNNING && (node.screens || []).length < 1 && (
                 <Tooltip title="No Screens" placement="left">
-                  <DesktopAccessDisabledOutlinedIcon style={{ fontSize: "inherit" }} />
+                  <DesktopAccessDisabledOutlinedIcon sx={{ fontSize: "inherit" }} />
                 </Tooltip>
               )}
               {showLaunchFile &&
@@ -763,17 +768,15 @@ rclpy.init()`}
                     <Tooltip
                       key={launchInfo.launch_name}
                       title={
-                        <Stack padding={0} margin={0}>
-                          <Typography fontWeight="bold" fontSize="inherit">
+                        <Stack sx={{ padding: 0, margin: 0 }}>
+                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                             {getFileName(launchInfo.launch_name || "")}
                           </Typography>
-                          <Typography fontWeight={"bold"} fontSize={"inherit"}>
-                            Path:
-                          </Typography>
+                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Path:</Typography>
                           <div>{launchInfo.launch_name}</div>
                           {launchInfo.launch_name?.localeCompare(launchInfo.file_name || "") !== 0 && (
                             <Stack>
-                              <Typography fontWeight={"bold"} fontSize={"inherit"}>
+                              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                                 node within the included file:
                               </Typography>
                               <div>{launchInfo.file_name}</div>
@@ -838,6 +841,11 @@ rclpy.init()`}
     composableTag,
     onDoubleClick,
     onMiddleClick,
+    labelText,
+    associations,
+    sameIdTag,
+    namespacePart,
+    onShowLoggersClick,
   ]);
 
   return createNode;

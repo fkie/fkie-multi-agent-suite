@@ -5,7 +5,6 @@ import { useSetting } from "../useSetting";
 
 export function useEditorLayout() {
   const panelRef = useRef<HTMLDivElement>(null);
-  const resizeObserver = useRef<ResizeObserver>();
 
   const [fontSize] = useSetting<number>("fontSize");
   const [panelSize, setPanelSize] = useState<DOMRect>();
@@ -16,8 +15,8 @@ export function useEditorLayout() {
   const [editorWidth, setEditorWidth] = useState(0);
   const [editorHeight, setEditorHeight] = useState(0);
 
-  const toolbarRef = useRef<HTMLDivElement>();
-  const alertRef = useRef<HTMLDivElement>();
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const alertRef = useRef<HTMLDivElement>(null);
   const { value: savedSideBarUserWidth, set: setSavedSideBarUserWidth } = useAppState<number>(
     "editor",
     "sidebar-width",
@@ -36,21 +35,20 @@ export function useEditorLayout() {
   }, [fontSize]);
 
   useEffect(() => {
-    if (!panelRef.current) return;
+    const panel = panelRef.current;
+    if (!panel) return;
 
-    resizeObserver.current = new ResizeObserver(() => {
-      const rect = panelRef.current?.getBoundingClientRect();
-      if (!rect) return;
-
+    // Local observer: no need to keep it in a ref
+    const observer = new ResizeObserver(() => {
+      const rect = panel.getBoundingClientRect();
       setPanelSize(rect);
-
       setEditorWidth(rect.width - sideBarWidth);
       setEditorHeight(rect.height);
     });
 
-    resizeObserver.current.observe(panelRef.current);
+    observer.observe(panel);
 
-    return () => resizeObserver.current?.disconnect();
+    return () => observer.disconnect();
   }, [sideBarWidth]);
 
   useEffect(() => {

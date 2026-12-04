@@ -1,7 +1,7 @@
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AppsIcon from "@mui/icons-material/Apps";
 import BorderColorIcon from "@mui/icons-material/BorderColor";
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import DesktopWindowsIcon from "@mui/icons-material/DesktopWindows";
 import DesktopWindowsOutlinedIcon from "@mui/icons-material/DesktopWindowsOutlined";
@@ -10,7 +10,7 @@ import DvrIcon from "@mui/icons-material/Dvr";
 import FeaturedPlayListIcon from "@mui/icons-material/FeaturedPlayList";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LaunchIcon from "@mui/icons-material/Launch";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SettingsInputCompositeOutlinedIcon from "@mui/icons-material/SettingsInputCompositeOutlined";
 import StartIcon from "@mui/icons-material/Start";
@@ -130,13 +130,15 @@ interface ITabAttributesExt extends ITabAttributes {
   toNodeId: string;
 }
 
-export default function NodeManager(): JSX.Element {
+export default function NodeManager(): React.JSX.Element {
   const auCtx = useAutoUpdateContext();
   const electronCtx = useContext(ElectronContext);
   const rosCtx = useRosContext();
   const logCtx = useLoggingContext();
   const monacoCtx = useMonacoContext();
   const navCtx = useNavigationContext();
+
+  const { setLayoutModel } = navCtx; // useState setter -> stable reference
 
   const [tabFullName] = useSetting<boolean>("tabFullName");
   const [useDarkMode] = useSetting<boolean>("useDarkMode");
@@ -237,8 +239,8 @@ export default function NodeManager(): JSX.Element {
   );
 
   useEffect(() => {
-    navCtx.setLayoutModel(model);
-  }, [model, navCtx]);
+    setLayoutModel(model);
+  }, [model, setLayoutModel]);
 
   // layout reset
   useEffect(() => {
@@ -249,7 +251,7 @@ export default function NodeManager(): JSX.Element {
       setResetLayout(false);
       logCtx.success("Layout reset!", "", "layout reset");
     }
-  }, [resetLayout, layoutJson, replaceLayout, setResetLayout, logCtx, rosCtx]);
+  }, [resetLayout, layoutJson, replaceLayout, setResetLayout, logCtx]);
 
   /** Hide bottom panel when last terminal is closed and handle editor tabs with unsaved changes */
   const deleteTab = useCallback(
@@ -465,7 +467,6 @@ export default function NodeManager(): JSX.Element {
         }
       }
 
-      console.log(`add tab: ${tab.id}, to panel: ${target}`);
       modelRef.current.doAction(Actions.addTab(tab, target.id, DockLocation.CENTER, -1));
 
       if (target.isBorder) {
@@ -483,7 +484,7 @@ export default function NodeManager(): JSX.Element {
     setAddToLayout((prev) => prev.filter((t) => t.id !== tab?.id));
   }, [addToLayout, deleteTab]);
 
-  function factory(node: TabNode, contentId?: TContentId): JSX.Element {
+  function factory(node: TabNode, contentId?: TContentId): React.JSX.Element {
     const component = node.getComponent();
     const config: TLayoutTabConfig = node.getConfig();
     const custom = layoutComponentsRef.current[node.getId()];
@@ -499,7 +500,7 @@ export default function NodeManager(): JSX.Element {
     return renderPanel(node, effectiveContentId);
   }
 
-  function renderPanel(node: TabNode, contentId?: TContentId): JSX.Element {
+  function renderPanel(node: TabNode, contentId?: TContentId): React.JSX.Element {
     const component = node.getComponent();
     const config: TLayoutTabConfig = node.getConfig();
 
@@ -776,10 +777,10 @@ export default function NodeManager(): JSX.Element {
         renderNameValues.leading = (
           <Tooltip title="Logging (mas gui)" placement="top" disableInteractive>
             <Badge
-              color="info"
               badgeContent={`${logCtx.countErrors}`}
               invisible
               sx={{
+                color: "info",
                 "& .MuiBadge-badge": {
                   fontSize: "inherit",
                   height: 12,
@@ -814,12 +815,12 @@ export default function NodeManager(): JSX.Element {
             break;
           case LAYOUT_TABS.TOPIC_ECHO:
             renderNameValues.leading = (
-              <ChatBubbleOutlineIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
+              <ChatBubbleOutlineOutlinedIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
             );
             break;
           case LAYOUT_TABS.TOPIC_PUBLISHER:
             renderNameValues.leading = (
-              <PlayCircleOutlineIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
+              <PlayCircleOutlinedIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
             );
             break;
           case LAYOUT_TABS.ACTION_SEND_GOAL:
@@ -871,10 +872,10 @@ export default function NodeManager(): JSX.Element {
               key={`button-close-${node.getId()}`}
               title={
                 <Stack spacing={0.5}>
-                  <Typography variant="body2" fontWeight="bold" fontSize="inherit">
+                  <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                     Open in external new window
                   </Typography>
-                  <Typography variant="caption" display="block" fontSize="inherit">
+                  <Typography variant="caption" sx={{ display: "block", fontSize: "inherit" }}>
                     The window state is not preserved
                   </Typography>
                 </Stack>
@@ -910,7 +911,7 @@ export default function NodeManager(): JSX.Element {
                   }
                   if (cfg.subscriberConfig) {
                     if (!isElectron()) {
-                      openBrowserSite("publisher", node.getId(), cfg.subscriberConfig, openAsPopout);
+                      openBrowserSite("subscriber", node.getId(), cfg.subscriberConfig, openAsPopout);
                     } else {
                       window.subscriberManager?.open(cfg.subscriberConfig);
                     }
@@ -1102,7 +1103,7 @@ export default function NodeManager(): JSX.Element {
                 });
               }}
               variant="text"
-              color="info"
+              sx={{ color: "info" }}
               size="small"
             >
               <Typography noWrap variant="body2">

@@ -100,11 +100,11 @@ export const Ros2XmlLanguage: languages.IMonarchLanguage = {
       [/<!--/, "comment", "@comment"],
       // unknown tags
       [
-        /<[^>]+\/>/, // self-closing unbekannte Tags
+        /<[^>]+\/>/, // self-closing unknown tags
         { token: "tag.unknown" },
       ],
       [
-        /<[^>]+>/, // normale unbekannte Tags
+        /<[^>]+>/, // unknown tags
         { token: "tag.unknown" },
       ],
     ],

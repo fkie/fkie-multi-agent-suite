@@ -32,7 +32,7 @@ interface MapSelectionModalProps {
   useRadioGroup?: boolean;
 }
 
-export default function MapSelectionModal(props: MapSelectionModalProps): JSX.Element {
+export default function MapSelectionModal(props: MapSelectionModalProps): React.JSX.Element {
   const {
     title = "Confirm Selection",
     list,
@@ -170,8 +170,10 @@ export default function MapSelectionModal(props: MapSelectionModalProps): JSX.El
                                   tabIndex={-1}
                                   disableRipple
                                   sx={{ padding: 0, margin: 0 }}
-                                  inputProps={{
-                                    "aria-labelledby": labelId,
+                                  slotProps={{
+                                    input: {
+                                      "aria-labelledby": labelId,
+                                    },
                                   }}
                                 />
                               </ListItemIcon>

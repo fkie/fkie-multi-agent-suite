@@ -9,7 +9,7 @@ import {
   UseTreeItemContentSlotOwnProps,
   UseTreeItemIconContainerSlotOwnProps,
 } from "@mui/x-tree-view";
-import React from "react";
+import React, { useRef } from "react";
 import { FileIcon } from "react-file-icon";
 
 import { emitEditorSelectRange } from "@/renderer/components/layout/events";
@@ -68,7 +68,7 @@ interface FileTreeItemProps {
   children: React.ReactNode;
 }
 
-export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
+export default function FileTreeItem(props: FileTreeItemProps): React.JSX.Element {
   const { editorId, itemId, item, selected, modified, ...children } = props;
   const logCtx = useLoggingContext();
   const fileExtension = getFileExtension(item.file.inc_path as string);
@@ -76,7 +76,7 @@ export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
   const isEditorResolved = item.file.resolver === "editor";
 
   function getLabelSx(): object {
-    const sx: Record<string, unknown> = {};
+    const sx: Record<string, unknown> = { flexGrow: 1 };
     if (selected) {
       sx.textDecoration = "underline";
       sx.fontWeight = 600;
@@ -93,16 +93,16 @@ export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
   }
 
   // avoid selection if collapse icon was clicked
-  let toggled = false;
+  const toggledRef = useRef(false);
   const handleContentClick: UseTreeItemContentSlotOwnProps["onClick"] = (event) => {
-    event.defaultMuiPrevented = toggled;
-    toggled = false;
+    event.defaultMuiPrevented = toggledRef.current;
+    toggledRef.current = false;
   };
 
   const handleLabelClick: UseTreeItemContentSlotOwnProps["onClick"] = () => {};
 
   const handleIconContainerClick: UseTreeItemIconContainerSlotOwnProps["onClick"] = () => {
-    toggled = true;
+    toggledRef.current = true;
   };
 
   return (
@@ -117,7 +117,7 @@ export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
       }
       label={
         <Stack direction="column">
-          <Stack spacing={0.5} direction="row" alignItems="center" marginLeft={1}>
+          <Stack spacing={0.5} direction="row" sx={{ alignItems: "center", marginLeft: 1 }}>
             <Box sx={{ mr: 0.2, width: 15, color: blue[700], flex: "none" }}>
               <FileIcon extension={fileExtension} radius={10} {...fileIconStyles[fileExtension]} sx={{ mr: 1 }} />
             </Box>
@@ -136,10 +136,12 @@ export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
               disableInteractive
             >
               <Typography
-                flexGrow={1}
                 noWrap
                 variant="body2"
-                sx={getLabelSx()}
+                sx={{
+                  ...getLabelSx(),
+                  color: !item.file.exists ? "red" : item.file.conditional_excluded ? "orange" : "",
+                }}
                 onClick={() => {
                   emitEditorSelectRange({
                     editorId: editorId,
@@ -152,7 +154,6 @@ export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
                   navigator.clipboard.writeText(item.file.inc_path);
                   logCtx.success(`${item.file.inc_path} copied!`, "", "path copied");
                 }}
-                color={!item.file.exists ? "red" : item.file.conditional_excluded ? "orange" : ""}
               >
                 {modified && "* "}
                 {`${getFileName(item.file.inc_path)}`}
@@ -163,7 +164,7 @@ export default function FileTreeItem(props: FileTreeItemProps): JSX.Element {
               <Tooltip title={"Show include definition in parent file"} placement="right" disableInteractive>
                 <Typography
                   variant="caption"
-                  color="inherit"
+                  sx={{ color: "inherit" }}
                   onClick={() => {
                     emitEditorSelectRange({
                       editorId: editorId,

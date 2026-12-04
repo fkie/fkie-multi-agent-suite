@@ -104,11 +104,9 @@ const ReloadFileAlertComponent = forwardRef<HTMLDivElement, ReloadFileComponentP
         >
           <CardActions>
             <Stack
-              sx={{ width: "100%" }}
               direction="row"
               spacing="0.5em"
-              justifyContent="space-around"
-              alignItems="center"
+              sx={{ width: "100%", justifyContent: "space-around", alignItems: "center" }}
             >
               <Box sx={{ flexGrow: 1 }} />
               <IconButton

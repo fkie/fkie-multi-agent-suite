@@ -54,7 +54,7 @@ export default function ActionTreeItem({
   selected,
   depth,
   onSelect,
-}: ActionTreeItemProps): JSX.Element {
+}: ActionTreeItemProps): React.JSX.Element {
   const logCtx = useLoggingContext();
   const rosCtx = useRosContext();
 
@@ -204,8 +204,7 @@ export default function ActionTreeItem({
             {actionInfo.actionType && (
               <Typography
                 variant="caption"
-                color="inherit"
-                padding={0.2}
+                sx={{ padding: 0.2, color: "inherit" }}
                 onClick={(e) => handleDoubleClickCopy(e, actionInfo.actionType, "action type")}
               >
                 {actionInfo.actionType}
@@ -216,18 +215,15 @@ export default function ActionTreeItem({
 
         {/* Extended information shown after the second click */}
         {showExtendedInfo && (
-          <Stack paddingLeft={3} spacing={0.3}>
+          <Stack spacing={0.3} sx={{ paddingLeft: 3 }}>
             {actionInfo.nodeProviders.length > 0 && (
-              <Stack direction="row" spacing={1} alignItems="flex-start" flexWrap="wrap">
-                <Typography fontWeight="bold" fontSize="small">
-                  Provider:
-                </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", flexWrap: "wrap" }}>
+                <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>Provider:</Typography>
                 <Stack spacing={0.2}>
                   {actionInfo.nodeProviders.map((node) => (
                     <Typography
                       key={node.nodeId}
-                      fontSize="small"
-                      sx={{ cursor: "pointer" }}
+                      sx={{ cursor: "pointer", fontSize: "small" }}
                       onClick={(e) => handleDoubleClickCopy(e, node.nodeName, "provider node")}
                     >
                       {node.nodeName}
@@ -237,39 +233,30 @@ export default function ActionTreeItem({
               </Stack>
             )}
 
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Typography fontWeight="bold" fontSize="small">
-                Goal:
-              </Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>Goal:</Typography>
               <Typography
-                fontSize="small"
-                sx={{ cursor: "pointer" }}
+                sx={{ cursor: "pointer", fontSize: "small" }}
                 onClick={(e) => handleDoubleClickCopy(e, actionInfo.goalType, "goal type")}
               >
                 {actionInfo.goalType}
               </Typography>
             </Stack>
 
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Typography fontWeight="bold" fontSize="small">
-                Result:
-              </Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>Result:</Typography>
               <Typography
-                fontSize="small"
-                sx={{ cursor: "pointer" }}
+                sx={{ cursor: "pointer", fontSize: "small" }}
                 onClick={(e) => handleDoubleClickCopy(e, actionInfo.resultType, "result type")}
               >
                 {actionInfo.resultType}
               </Typography>
             </Stack>
 
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Typography fontWeight="bold" fontSize="small">
-                Feedback:
-              </Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography sx={{ fontWeight: "bold", fontSize: "small" }}>Feedback:</Typography>
               <Typography
-                fontSize="small"
-                sx={{ cursor: "pointer" }}
+                sx={{ cursor: "pointer", fontSize: "small" }}
                 onClick={(e) => handleDoubleClickCopy(e, actionInfo.feedbackType, "feedback type")}
               >
                 {actionInfo.feedbackType}

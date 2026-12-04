@@ -30,7 +30,7 @@ interface ParameterTreeItemProps {
   provider: Provider;
 }
 
-export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.Element {
+export default function ParameterTreeItem(props: ParameterTreeItemProps): React.JSX.Element {
   const { itemId, namespacePart, paramInfo, provider } = props;
   const navCtx = useNavigationContext();
 
@@ -236,7 +236,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
   ];
 
   const renderInput = useMemo(() => {
-    let inputElement: JSX.Element | null = null;
+    let inputElement: React.JSX.Element | null = null;
     if (["int", "float"].includes(parameterType)) {
       let range: RosParameterRange | null = null;
       if (paramInfo.floating_point_range && paramInfo.floating_point_range.length === 1) {
@@ -456,7 +456,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
                       >
                         <span>
                           <IconButton
-                            color="default"
+                            sx={{ color: "default" }}
                             onClick={(event) => {
                               setShowDescription((prev) => !prev);
                               event.stopPropagation();
@@ -476,7 +476,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
                   {showParameterType && provider.rosVersion === "1" && parameterType ? (
                     <OverflowMenu
                       icon={
-                        <Typography variant="caption" color="inherit" padding={0.5} minWidth="5em">
+                        <Typography variant="caption" sx={{ color: "inherit", padding: 0.5, minWidth: "5em" }}>
                           [{parameterType}]
                         </Typography>
                       }
@@ -485,7 +485,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
                     />
                   ) : (
                     showParameterType && (
-                      <Typography variant="caption" color="inherit" padding={0.5} minWidth="5em">
+                      <Typography variant="caption" sx={{ color: "inherit", padding: 0.5, minWidth: "5em" }}>
                         {parameterType}
                       </Typography>
                     )

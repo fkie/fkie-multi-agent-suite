@@ -32,7 +32,7 @@ export default function TopicGroupTreeItem({
   depth,
   onToggle,
   onSelect,
-}: TopicGroupTreeItemProps): JSX.Element {
+}: TopicGroupTreeItemProps): React.JSX.Element {
   const logCtx = useLoggingContext();
 
   const handleRowClick = (event: React.MouseEvent) => {
@@ -131,7 +131,7 @@ export default function TopicGroupTreeItem({
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
               {countChildren > 0 && (
-                <Typography variant="caption" color="inherit" padding={0.2}>
+                <Typography variant="caption" sx={{ color: "inherit", padding: 0.2 }}>
                   [{countChildren}]
                 </Typography>
               )}

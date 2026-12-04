@@ -47,7 +47,7 @@ const EXPAND_ON_SEARCH_MIN_CHARS = 2;
 const ACTION_SUFFIX_SEND_GOAL = "/_action/send_goal";
 const ACTION_SUFFIX_GET_RESULT = "/_action/get_result";
 
-export default function ActionsPanel({ contentId, initialSearchTerm = "" }: ActionsPanelProps): JSX.Element {
+export default function ActionsPanel({ contentId, initialSearchTerm = "" }: ActionsPanelProps): React.JSX.Element {
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
 
@@ -442,14 +442,10 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Send Goal
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Send Goal</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -473,14 +469,10 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Introspect action
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Introspect action</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -566,9 +558,9 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={{ backgroundColor }}>
-      <Stack spacing={1} height="100%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+    <Box sx={{ backgroundColor, height: "100%", overflow: "hidden" }}>
+      <Stack spacing={1} sx={{ height: "100%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}
           <SearchBar
             onSearch={onSearch}
@@ -579,21 +571,17 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && reloadButton}
         </Stack>
 
-        <Stack direction="row" height="100%" overflow="hidden">
+        <Stack direction="row" sx={{ height: "100%", overflow: "hidden" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, height: "100%" }}>{buttonBox}</Box>
           )}
 
-          <Box width="100%" height="100%" overflow="hidden" onClick={() => setSelected(null)}>
+          <Box sx={{ width: "100%", height: "100%", overflow: "hidden" }} onClick={() => setSelected(null)}>
             {treeView}
           </Box>
 
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ height: "100%", boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>{buttonBox}</Box>
           )}
         </Stack>
       </Stack>

@@ -1,7 +1,7 @@
 import CloseIcon from "@mui/icons-material/Close";
 import SearchIcon from "@mui/icons-material/Search";
 import { IconButton, Menu, MenuItem, TextField } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface SearchBarProps {
   onSearch: (term: string) => void;
@@ -13,7 +13,7 @@ interface SearchBarProps {
   autoFocus?: boolean;
 }
 
-export default function SearchBar(props: SearchBarProps): JSX.Element {
+export default function SearchBar(props: SearchBarProps): React.JSX.Element {
   const {
     onSearch,
     onCloseRequest = (): void => {},
@@ -24,7 +24,7 @@ export default function SearchBar(props: SearchBarProps): JSX.Element {
       <SearchIcon
         sx={{
           marginRight: 1,
-          color: "gray",
+          color: "grey",
           fontSize: "inherit",
         }}
       />
@@ -32,13 +32,28 @@ export default function SearchBar(props: SearchBarProps): JSX.Element {
     autoFocus = true,
   } = props;
   const [searched, setSearched] = useState(defaultValue);
+  const onSearchRef = useRef(onSearch);
+  const lastEmittedRef = useRef(defaultValue);
+
   const [contextMenu, setContextMenu] = useState<{ mouseX: number; mouseY: number } | null>(null);
 
   useEffect(() => {
-    onSearch(searched);
+    onSearchRef.current = onSearch;
+  });
+
+  // Debounced emit of the search term
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      lastEmittedRef.current = searched;
+      onSearchRef.current(searched);
+    }, 250);
+    return () => clearTimeout(timer);
   }, [searched]);
 
+  // Only react to EXTERNAL changes of defaultValue (not to our own echo)
   useEffect(() => {
+    if (defaultValue === lastEmittedRef.current) return;
+    lastEmittedRef.current = defaultValue;
     setSearched(defaultValue);
   }, [defaultValue]);
 

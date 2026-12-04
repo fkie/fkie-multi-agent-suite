@@ -2,10 +2,29 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, AlertTitle, Box, Chip, ListItem, ListItemButton, ListItemText, Stack, Typography } from "@mui/material";
 import { SimpleTreeView, TreeItem } from "@mui/x-tree-view";
-import { VariableSizeList } from "react-window";
+import { List, type RowComponentProps } from "react-window";
 
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { LaunchContent, LaunchNodeInfo } from "@/renderer/models";
+
+type NodeRowProps = {
+  nodes: LaunchNodeInfo[];
+};
+
+// Defined outside of the component to keep a stable identity between renders
+function NodeRow({ index, style, ariaAttributes, nodes }: RowComponentProps<NodeRowProps>): React.JSX.Element {
+  // Guard against an out-of-range index
+  const node = nodes[index];
+  if (!node) return <div style={style} {...ariaAttributes} />;
+
+  return (
+    <ListItem style={style} component="div" disablePadding dense disableGutters {...ariaAttributes}>
+      <ListItemButton dense disableGutters>
+        <ListItemText primary={node.node_name} />
+      </ListItemButton>
+    </ListItem>
+  );
+}
 
 type TComposableNodes = {
   manager: string;
@@ -16,7 +35,7 @@ interface LaunchFilePanelProps {
   launchContent: LaunchContent;
 }
 
-export default function LaunchFilePanel(props: LaunchFilePanelProps): JSX.Element {
+export default function LaunchFilePanel(props: LaunchFilePanelProps): React.JSX.Element {
   const { launchContent } = props;
 
   const [backgroundColor] = useSetting<string>("backgroundColor");
@@ -36,40 +55,6 @@ export default function LaunchFilePanel(props: LaunchFilePanelProps): JSX.Elemen
       return tree;
     }, []);
 
-  function renderNodeRow({ index, style }): JSX.Element {
-    return (
-      <ListItem style={style} key={index} component="div" disablePadding dense disableGutters>
-        <ListItemButton dense disableGutters>
-          <ListItemText primary={`${nodes[index].node_name}`} />
-        </ListItemButton>
-      </ListItem>
-    );
-  }
-
-  // const renderParameterRow = ({ columnIndex, rowIndex, style }) => {
-  //   let text = '';
-
-  //   if (columnIndex === 0) {
-  //     text = launchContent.parameters[rowIndex].name;
-  //   } else {
-  //     text = launchContent.parameters[rowIndex].value;
-  //   }
-
-  //   return (
-  //     <ListItem
-  //       style={style}
-  //       key={`${columnIndex}_${rowIndex}`}
-  //       component="div"
-  //       disablePadding
-  //       dense
-  //       disableGutters
-  //     >
-  //       <ListItemButton dense disableGutters>
-  //         <ListItemText primary={`${text}`} />
-  //       </ListItemButton>
-  //     </ListItem>
-  //   );
-  // };
   const chipSX = {
     // fontSize: SettingsCtx.fontSize,
     height: "auto",
@@ -82,37 +67,33 @@ export default function LaunchFilePanel(props: LaunchFilePanelProps): JSX.Elemen
   return (
     <Box
       // width="100%"
-      height="100%"
-      overflow="auto"
-      style={{ backgroundColor: backgroundColor }}
+      sx={{ height: "100%", overflow: "auto", backgroundColor: backgroundColor }}
     >
       <Stack spacing={1}>
         <Stack direction="row" spacing={1}>
           {launchContent.host && launchContent.host.length > 0 && (
             <Chip
               size="small"
-              color="default"
               label={
                 <>
                   <strong>Host</strong>
                   {`  ${launchContent.host}  `}
                 </>
               }
-              sx={chipSX}
+              sx={{ ...chipSX, color: "default" }}
             />
           )}
 
           {launchContent.host && launchContent.host.length > 0 && (
             <Chip
               size="small"
-              color="default"
+              sx={{ ...chipSX, color: "default" }}
               label={
                 <>
                   <strong>MasterURI</strong>
                   {`  ${launchContent.masteruri}  `}
                 </>
               }
-              sx={chipSX}
             />
           )}
         </Stack>
@@ -162,59 +143,19 @@ export default function LaunchFilePanel(props: LaunchFilePanelProps): JSX.Elemen
         {launchContent && nodes.length > 0 && (
           <>
             <Typography variant="body1">Nodes {`[${nodes.length}]`}</Typography>
-            <Box
-              sx={{
-                width: "100%",
-                height: 150,
-              }}
-            >
-              <VariableSizeList height={150} width="100%" itemSize={() => 30} itemCount={nodes.length}>
-                {renderNodeRow}
-              </VariableSizeList>
+            <Box sx={{ width: "100%", height: 150 }}>
+              <List
+                rowComponent={NodeRow}
+                rowCount={nodes.length}
+                rowHeight={30}
+                rowProps={{ nodes }}
+                style={{ height: 150, width: "100%" }}
+              />
             </Box>
           </>
         )}
 
         <Typography variant="body1">Parameters {`[${(launchContent.parameters || []).length}]`}</Typography>
-
-        {/* TODO: Do we want to show parameters? */}
-        {/* {launchContent &&
-          launchContent.parameters &&
-          launchContent.parameters.length > 0 && (
-            <>
-              <Box
-                sx={{
-                  width: '100%',
-                  height: 150,
-                }}
-              >
-                <VariableSizeGrid
-                  columnCount={2}
-                  columnWidth={(index) => {
-                    if (index === 0) {
-                      if (width) return width * 0.8;
-
-                      return 280;
-                    }
-
-                    if (index === 1) {
-                      if (width) return width * 0.2;
-
-                      return 20;
-                    }
-
-                    return 20;
-                  }}
-                  height={150}
-                  width={width ? width - 40 : 300}
-                  rowCount={launchContent.parameters.length}
-                  rowHeight={(index) => 30}
-                >
-                  {renderParameterRow}
-                </VariableSizeGrid>
-              </Box>
-            </>
-          )} */}
       </Stack>
 
       {!launchContent && (

@@ -36,7 +36,7 @@ interface ParameterRootTreeProps {
   onSelectParams: (provider: Provider, params: RosParameter[]) => void;
 }
 
-export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.Element {
+export default function ParameterRootTree(props: ParameterRootTreeProps): React.JSX.Element {
   const {
     provider,
     rosNode = undefined,
@@ -213,7 +213,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.El
     setExpandedFiltered([itemId, ...subtree.groupKeys]);
   }, [rosParametersFiltered]);
 
-  function paramTreeToStyledItems(rootPath: string, treeItem: TTreeItem): JSX.Element {
+  function paramTreeToStyledItems(rootPath: string, treeItem: TTreeItem): React.JSX.Element {
     if (treeItem.paramInfo) {
       return (
         <ParameterTreeItem
