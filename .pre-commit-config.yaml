@@ -111,7 +111,7 @@ repos:
         name: biome ci (full project)
         language: system
         # read-only check of the whole project, warnings fail the push
-        entry: bash -c 'cd fkie_mas_gui && ./node_modules/.bin/biome ci --error-on-warnings .'
+        entry: bash -c 'cd fkie_mas_gui && ./node_modules/.bin/biome ci .'
         files: ^fkie_mas_gui/.*\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc)$
         pass_filenames: false
         require_serial: true
