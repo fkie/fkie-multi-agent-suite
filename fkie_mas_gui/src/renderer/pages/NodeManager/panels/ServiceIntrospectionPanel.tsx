@@ -262,20 +262,12 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
               variant="outlined"
             />
             <Typography sx={{ flexGrow: 1, fontWeight: "bold" }}>{serviceName}</Typography>
-            <Typography color="grey" sx={{ fontSize: "0.8em" }}>
-              {provider?.name()}
-            </Typography>
+            <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>
 
-          <Typography color="grey" sx={{ fontSize: "0.8em" }}>
-            {serviceType || "detecting type..."}
-          </Typography>
+          <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{serviceType || "detecting type..."}</Typography>
 
-          {targetNodeName && (
-            <Typography color="grey" sx={{ fontSize: "0.8em" }}>
-              node: {targetNodeName}
-            </Typography>
-          )}
+          {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
         </Stack>
 
         <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>

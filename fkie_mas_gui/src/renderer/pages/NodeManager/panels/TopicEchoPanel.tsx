@@ -595,9 +595,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.El
         <Paper elevation={1}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Typography sx={{ fontWeight: "bold" }}>{topicName}</Typography>
-            <Typography color="grey" sx={{ fontSize: "0.8em" }}>
-              {currentProvider?.name()}
-            </Typography>
+            <Typography sx={{ fontSize: "0.8em" }}>{currentProvider?.name()}</Typography>
           </Stack>
           <Stack>{showOptions && generateOptions}</Stack>
         </Paper>

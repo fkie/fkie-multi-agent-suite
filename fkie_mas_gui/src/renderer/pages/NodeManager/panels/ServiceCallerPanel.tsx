@@ -61,6 +61,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
   const [inputElements, setInputElements] = useState<React.ReactNode | null>(null);
   const [historyEditMode, setHistoryEditMode] = useState<boolean>(false);
   const [targetNodeName, setTargetNodeName] = useState<string>("");
+  const [name, setName] = useState<string>("");
+  const [namespace, setNamespace] = useState<string>("");
 
   const [callServiceDescription, setCallServiceDescription] = useState("");
   const [callServiceIsSubmitting, setCallServiceIsSubmitting] = useState(false);
@@ -74,6 +76,12 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
   useEffect(() => {
     if (history.length === 0) setHistoryEditMode(false);
   }, [history]);
+
+  useEffect(() => {
+    const nameParts = serviceName.split("/");
+    setName(`${nameParts.pop()}`);
+    setNamespace(nameParts.slice(0, -1).join("/"));
+  }, [serviceName]);
 
   // get item history after the history was loaded
   const fromHistory = useCallback(
@@ -365,18 +373,22 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
           </Stack>
         )}
         <Stack direction="column" spacing={0.3} sx={{ alignItems: "left" }}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <Chip
-              label={serviceStatus}
-              size="small"
-              variant="outlined"
-              color={statusColor}
-              sx={{ alignSelf: "flex-start" }}
-            />
-            <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>{serviceName}</Typography>
-            <Typography color="grey" sx={{ fontSize: "0.8em" }}>
-              {provider?.name()}
+          <Stack direction="row" spacing={1} style={{ alignItems: "center", alignContent: "center" }}>
+            <Chip label={serviceStatus} size="small" variant="outlined" color={statusColor} />
+            <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>
+              <Stack spacing={0} sx={{ fontWeight: "bold", m: 0, paddingTop: "0.2em" }}>
+                {namespace !== "/" && (
+                  <Tooltip title="namespace" placement="bottom" disableInteractive>
+                    <Typography variant="subtitle2" style={{ overflowWrap: "anywhere" }}>
+                      {namespace}
+                    </Typography>
+                  </Tooltip>
+                )}
+                <Box>{namespace !== "/" ? name.replace(namespace, "").replace("/", "") : name}</Box>
+              </Stack>
             </Typography>
+
+            <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>
           <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{serviceType || "detecting type..."}</Typography>
           {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
@@ -446,7 +458,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
               )}`}</div>
             </Stack>
           ) : (
-            <Stack direction="row" spacing="0.5em">
+            <Stack direction="row" spacing="0.5em" style={{ marginTop: 3, marginBottom: 3 }}>
               <Button
                 type="submit"
                 variant="outlined"
