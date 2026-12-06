@@ -3,13 +3,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import semver from "semver";
 
 import GithubCredentialsDialog from "@/renderer/components/PasswordModal/GithubCredentialsDialog";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { CmdTypes, JSONObject, TAutoUpdateManager } from "@/types";
 import packageJson from "../../../package.json";
 import { useAppState } from "../hooks/useAppState";
 import { useSetting } from "../hooks/useSetting";
+import { useLoggingActions } from "./LoggingContext";
 
 export type TAvailableVersion = {
   version: string;
@@ -56,7 +56,7 @@ interface IAutoUpdateProviderProps {
 export const AutoUpdateProvider = ({
   children,
 }: IAutoUpdateProviderProps): ReturnType<React.FC<IAutoUpdateProviderProps>> => {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
 

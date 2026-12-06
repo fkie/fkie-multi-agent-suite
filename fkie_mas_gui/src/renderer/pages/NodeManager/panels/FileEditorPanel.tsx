@@ -15,11 +15,11 @@ import {
   emitCloseComponent,
   TEventEditorSelectRange,
 } from "@/renderer/components/layout/events";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useEditorKeyboard } from "@/renderer/hooks/editor/useEditorKeyboard";
 import { useEditorLayout } from "@/renderer/hooks/editor/useEditorLayout";
 import { usePendingParameterEdit } from "@/renderer/hooks/editor/usePendingParameterEdit";
 import { useIncludedFiles } from "@/renderer/hooks/useIncludedFiles";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useMonacoInitContext } from "@/renderer/hooks/useMonacoInitContext";
 import { getFileName } from "@/renderer/models";
 import { locateNodeParameter } from "@/renderer/monaco/ParameterEditing";
@@ -63,7 +63,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
     selectParameter,
   } = props;
 
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const monacoInitCtx = useMonacoInitContext();
   const monacoCtx = monacoInitCtx.monacoCtx;
   const theme = useTheme();

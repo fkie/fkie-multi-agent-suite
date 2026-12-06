@@ -16,8 +16,8 @@ import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
 import { levelColors } from "@/renderer/components/UI/Colors";
 import SearchBar from "@/renderer/components/UI/SearchBar";
+import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
 import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
 
 // const VtScroller = forwardRef<HTMLDivElement, TableContainerProps>(function VtScroller(props, ref) {
@@ -51,7 +51,8 @@ function exportLogs(logs: LogEvent[]): void {
 }
 
 export default function LoggingPanel(): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
+  const logStateCtx = useLoggingState();
   const { value: logLevel, set: setLogLevel } = useAppState<LoggingLevel>("logging", "level", LoggingLevel.INFO, {
     version: 1,
     migrateFrom: {
@@ -233,7 +234,9 @@ export default function LoggingPanel(): React.JSX.Element {
             edge="start"
             aria-label="Export to JSON"
             onClick={() =>
-              exportLogs(logCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm)))
+              exportLogs(
+                logStateCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))
+              )
             }
           >
             <FileDownloadOutlinedIcon sx={{ fontSize: "inherit" }} />
@@ -251,7 +254,7 @@ export default function LoggingPanel(): React.JSX.Element {
         style={{
           overflow: "auto",
         }}
-        data={logCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))}
+        data={logStateCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))}
         components={VirtuosoTableComponents}
         itemContent={(index: number, row: LogEvent) => rowContent(index, row)}
       />

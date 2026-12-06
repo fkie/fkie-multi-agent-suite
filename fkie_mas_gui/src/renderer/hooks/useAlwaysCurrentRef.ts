@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-export function useAlwaysCurrentRef<T>(obj: T): React.MutableRefObject<T> {
+export function useAlwaysCurrentRef<T>(obj: T): React.RefObject<T> {
   const ref = useRef<T>(obj);
 
   useEffect(() => {

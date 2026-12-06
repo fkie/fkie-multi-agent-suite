@@ -4,7 +4,7 @@ import FileUploadIcon from "@mui/icons-material/FileUpload";
 import { Box, Button, Link, MenuItem, Select, Stack, Typography } from "@mui/material";
 import React, { useRef } from "react";
 import { useAppThemeContext } from "@/renderer/context/AppThemeContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useThemeImporter } from "@/renderer/hooks/useThemeImporter";
 import { AppTheme } from "@/renderer/themes/cosmicTheme";
 import { downloadTextFile, themeExportFileName, themeToExportJson } from "@/renderer/themes/themeIO";
@@ -30,7 +30,7 @@ function ThemeSwatch({ theme }: { theme: AppTheme }): React.JSX.Element {
 }
 
 export default function ThemeSettings(): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const { themes, activeTheme, activeThemeId, setActiveThemeId, removeTheme } = useAppThemeContext();
   const { importFiles } = useThemeImporter();
   const fileInputRef = useRef<HTMLInputElement>(null);

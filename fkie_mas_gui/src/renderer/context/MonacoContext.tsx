@@ -5,7 +5,6 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { IncludeResolver } from "@/renderer/hooks/useIncludedFiles";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { FileItem, FileLanguageAssociations } from "../models";
 import { SaveResult, TModelResult } from "../monaco/types";
@@ -20,6 +19,7 @@ import { ModelRegistry } from "../monaco/workspace/ModelRegistry";
 import { MonacoDirtyManager } from "../monaco/workspace/MonacoDirtyManager";
 import { MonacoWorkspace } from "../monaco/workspace/MonacoWorkspace";
 import { errorToMessage } from "../utils";
+import { useLoggingActions } from "./LoggingContext";
 
 export interface IMonacoContext {
   monaco: MonacoReact.Monaco | null;
@@ -48,7 +48,7 @@ export const MonacoContext = createContext<IMonacoContext | null>(null);
 export function MonacoProvider({ children }: { children: React.ReactNode }) {
   const monacoInstance = MonacoReact.useMonaco();
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const rosCtxRef = useAlwaysCurrentRef(rosCtx);
 
   const files = useRef(new Map<string, FileItem>());

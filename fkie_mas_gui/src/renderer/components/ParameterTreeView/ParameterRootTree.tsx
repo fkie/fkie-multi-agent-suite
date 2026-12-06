@@ -7,8 +7,7 @@ import { SimpleTreeView } from "@mui/x-tree-view";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { DEFAULT_BUG_TEXT } from "@/renderer/context/LoggingContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosParameter } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
@@ -47,7 +46,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): React.
   } = props;
 
   const EXPAND_ON_SEARCH_MIN_CHARS = 2;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const [itemId] = useState<string>(rosNode ? rosNode.idGlobal : provider.id);
   const [rosParameters, setRosParameters] = useState<RosParameter[]>();

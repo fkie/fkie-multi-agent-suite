@@ -13,7 +13,7 @@ import React, { useRef } from "react";
 import { FileIcon } from "react-file-icon";
 
 import { emitEditorSelectRange } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { getFileExtension, getFileName } from "@/renderer/models";
 import { TLaunchArg } from "@/types";
 import fileIconStyles from "../../monaco/setup/FileIconStyles";
@@ -70,7 +70,7 @@ interface FileTreeItemProps {
 
 export default function FileTreeItem(props: FileTreeItemProps): React.JSX.Element {
   const { editorId, itemId, item, selected, modified, ...children } = props;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const fileExtension = getFileExtension(item.file.inc_path as string);
 
   const isEditorResolved = item.file.resolver === "editor";

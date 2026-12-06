@@ -14,7 +14,7 @@ import {
 } from "@mui/material";
 import { treeItemClasses } from "@mui/x-tree-view";
 import React, { useEffect, useMemo, useState } from "react";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -47,7 +47,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): React.
   }
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const [parameterType, setParameterType] = useState<string>(paramInfo.type);
   const [changed, setChanged] = useState<boolean>(false);
   const [value, setValue] = useState(fixStringArray(paramInfo.value));

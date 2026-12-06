@@ -13,8 +13,8 @@ import TopicTreeItem from "@/renderer/components/TopicTreeView/TopicTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
 import OverflowMenu from "@/renderer/components/UI/OverflowMenu";
 import SearchBar from "@/renderer/components/UI/SearchBar";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -68,7 +68,7 @@ type FlatRow = {
 
 export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element {
   const { contentId, initialSearchTerm = "" } = props;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
 

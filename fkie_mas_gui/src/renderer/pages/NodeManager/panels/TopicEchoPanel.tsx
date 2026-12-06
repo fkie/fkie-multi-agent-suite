@@ -27,9 +27,9 @@ import { useCustomEventListener } from "react-custom-events";
 import { v4 as uuid } from "uuid";
 import { Tag } from "@/renderer/components/UI";
 import SearchBar from "@/renderer/components/UI/SearchBar";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosQos, SubscriberFilter, TSubscriberEventExt } from "@/renderer/models";
@@ -61,7 +61,7 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.El
   const { showOptions, provider, defaultTopic = "", defaultNoData = false } = props;
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   // Stable refs: always point to the latest context, but never trigger effects
   const rosCtxRef = useAlwaysCurrentRef(rosCtx);
   const logCtxRef = useAlwaysCurrentRef(logCtx);

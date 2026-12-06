@@ -12,7 +12,7 @@ import {
   TSystemInfo,
 } from "@/types";
 import { TResultParam } from "@/types/TResultParam";
-import { DEFAULT_BUG_TEXT, ILoggingContext } from "../context/LoggingContext";
+import { DEFAULT_BUG_TEXT, ILoggingActions } from "../context/LoggingContext";
 import { getDefaultPortFromRos, ISettingsContext } from "../context/SettingsContext";
 import {
   ActionEvent,
@@ -290,8 +290,8 @@ export default class Provider implements IProvider {
    * @param logger - External logger
    */
   constructor(
-    private logCtxRef: React.MutableRefObject<ILoggingContext>,
-    private settingsCtxRef: React.MutableRefObject<ISettingsContext>,
+    private logCtxRef: React.RefObject<ILoggingActions>,
+    private settingsCtxRef: React.RefObject<ISettingsContext>,
     host: string,
     rosVersion: string,
     port: number = 0,
@@ -325,7 +325,7 @@ export default class Provider implements IProvider {
     this.id = generateProviderId(host, port, rosVersion, domainId);
   }
 
-  protected log(): ILoggingContext {
+  protected log(): ILoggingActions {
     return this.logCtxRef.current;
   }
 

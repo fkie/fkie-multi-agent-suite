@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -34,7 +34,7 @@ export default function TopicTreeItem({
   depth,
   onSelect,
 }: TopicTreeItemProps): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
 

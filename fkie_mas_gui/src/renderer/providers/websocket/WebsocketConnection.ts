@@ -1,6 +1,6 @@
 import JSON5 from "json5";
 import { JSONObject, TResult, TResultData } from "@/types";
-import { ILoggingContext } from "../../context/LoggingContext";
+import { ILoggingActions } from "../../context/LoggingContext";
 import { getDefaultPortFromRos } from "../../context/SettingsContext";
 import ProviderConnection from "../ProviderConnection";
 
@@ -52,7 +52,7 @@ export default class WebsocketConnection extends ProviderConnection {
   private connectingPromise: Promise<boolean> | null = null;
 
   constructor(
-    private logCtxRef: React.MutableRefObject<ILoggingContext>,
+    private logCtxRef: React.RefObject<ILoggingActions>,
     host: string,
     rosVersion: string,
     port: number = 0,
@@ -85,7 +85,7 @@ export default class WebsocketConnection extends ProviderConnection {
     this.onError = onError;
   }
 
-  private log(): ILoggingContext {
+  private log(): ILoggingActions {
     return this.logCtxRef.current;
   }
 

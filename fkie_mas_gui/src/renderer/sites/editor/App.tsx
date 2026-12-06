@@ -11,9 +11,8 @@ import {
 import * as monaco from "monaco-editor";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useMonacoInitContext } from "@/renderer/hooks/useMonacoInitContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
@@ -37,7 +36,7 @@ type TLaunchInfo = {
 };
 
 export default function EditorApp(): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const rosCtx = useRosContext();
   const settingsCtx = useSettingsContext();
   const logCtxRef = useAlwaysCurrentRef(logCtx);

@@ -25,9 +25,9 @@ import TreeDirectory from "@/renderer/components/PackageExplorer/TreeDirectory";
 import { TPackageItemsTree, TPackageTree, TPackageTreeItem } from "@/renderer/components/PackageExplorer/types";
 import { Tag } from "@/renderer/components/UI";
 import VirtualizedListboxComponent from "@/renderer/components/UI/VirtualizedListboxComponent";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { BUTTON_LOCATIONS, LAUNCH_FILE_EXTENSIONS } from "@/renderer/context/SettingsContext";
 import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -74,7 +74,7 @@ export class ProviderPackage {
 }
 
 export default function PackageExplorerPanel(): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
 

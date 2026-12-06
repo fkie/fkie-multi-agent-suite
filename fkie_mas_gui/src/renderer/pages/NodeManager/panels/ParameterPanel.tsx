@@ -6,9 +6,8 @@ import { useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { ParameterRootTree } from "@/renderer/components/ParameterTreeView";
 import SearchBar from "@/renderer/components/UI/SearchBar";
-import { DEFAULT_BUG_TEXT } from "@/renderer/context/LoggingContext";
+import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
 import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosNodeStatus, RosParameter } from "@/renderer/models";
@@ -40,7 +39,7 @@ function collectRootData(provider: Provider): TRootData[] {
 export default function ParameterPanel(props: ParameterPanelProps): React.JSX.Element {
   const { nodes, providers } = props;
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const [rootData, setRootData] = useState<TRootData[]>([]);
   const [forceReload, setForceReload] = useReducer((x) => x + 1, 0);

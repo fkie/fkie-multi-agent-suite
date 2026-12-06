@@ -1,13 +1,19 @@
-import React, { createContext, useCallback, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { emitStateError, emitStateInfo, emitStateSuccess, emitStateWarn } from "@/renderer/components/layout/events";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
 import { JSONObject, TResult } from "@/types";
 import { useSetting } from "../hooks/useSetting";
 
-export interface ILoggingContext {
+const MAX_LOGS = 500;
+const FLUSH_INTERVAL_MS = 100;
+
+export interface ILoggingState {
   logs: LogEvent[];
   countErrors: number;
+}
+
+export interface ILoggingActions {
   debug: (description: string, details?: string) => void;
   info: (description: string, details?: string, stateInfo?: string) => void;
   success: (description: string, details?: string, stateInfo?: string) => void;
@@ -17,12 +23,16 @@ export interface ILoggingContext {
   debugInterface: (uri: string, result: TResult | JSONObject | string, details?: string, providerName?: string) => void;
 }
 
+// Kept for backward compatibility
+export interface ILoggingContext extends ILoggingState, ILoggingActions {}
+
 export interface ILoggingProvider {
   children: React.ReactNode;
 }
-export const DEFAULT_LOGGING = {
-  logs: [],
-  countErrors: 0,
+
+export const DEFAULT_LOGGING_STATE: ILoggingState = { logs: [], countErrors: 0 };
+
+export const DEFAULT_LOGGING_ACTIONS: ILoggingActions = {
   debug: (): void => {},
   info: (): void => {},
   success: (): void => {},
@@ -32,11 +42,16 @@ export const DEFAULT_LOGGING = {
   debugInterface: (): void => {},
 };
 
-// TODO Add valid github issue repository
+export const DEFAULT_LOGGING: ILoggingContext = { ...DEFAULT_LOGGING_STATE, ...DEFAULT_LOGGING_ACTIONS };
 
 // This text should appear every time a "bug" is found (Things that the user can not control/configure)
 export const DEFAULT_BUG_TEXT = "A bug occurred, please consider report it as an issue on our github repository";
 
+// Stable functions only: consumers do NOT re-render on new logs
+export const LoggingActionsContext = createContext<ILoggingActions>(DEFAULT_LOGGING_ACTIONS);
+// Changing data: only consumers that display logs re-render
+export const LoggingStateContext = createContext<ILoggingState>(DEFAULT_LOGGING_STATE);
+// Combined context (re-renders on every log) -> migrate consumers to the two contexts above
 export const LoggingContext = createContext<ILoggingContext>(DEFAULT_LOGGING);
 
 export function LoggingProvider({ children }: ILoggingProvider) {
@@ -46,16 +61,60 @@ export function LoggingProvider({ children }: ILoggingProvider) {
   const [debugByUri] = useSetting<string[]>("debugByUri");
   const [printToConsole] = useSetting<boolean>("logPrintToConsole");
 
+  // Settings are mirrored in refs, so callbacks stay referentially stable
+  const printToConsoleRef = useRef<boolean>(Boolean(printToConsole));
+  const debugUriSetRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    printToConsoleRef.current = Boolean(printToConsole);
+  }, [printToConsole]);
+
+  useEffect(() => {
+    // Set lookup is O(1) and tolerates undefined settings
+    debugUriSetRef.current = new Set(Array.isArray(debugByUri) ? debugByUri : []);
+  }, [debugByUri]);
+
+  // Batching: collect events and write them to state in one update
+  const pendingRef = useRef<LogEvent[]>([]);
+  const pendingErrorsRef = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = useCallback(() => {
+    timerRef.current = null;
+    const batch = pendingRef.current;
+    if (batch.length === 0) return;
+    const newErrors = pendingErrorsRef.current;
+    pendingRef.current = [];
+    pendingErrorsRef.current = 0;
+
+    // Prepared outside of the updater: updaters must stay pure (StrictMode runs them twice)
+    const newestFirst = batch.slice().reverse();
+    setLogs((prev) => [...newestFirst, ...prev].slice(0, MAX_LOGS));
+    if (newErrors > 0) setCountErrors((prev) => prev + newErrors);
+  }, []);
+
+  useEffect(
+    () => () => {
+      // Cleanup pending timer on unmount
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    []
+  );
+
   const createLog = useCallback(
     (level: LoggingLevel, description: string, details: string) => {
-      setLogs((prev) => [new LogEvent(level, description, details), ...prev].slice(0, 500));
+      // Event is created outside of any state updater
+      pendingRef.current.push(new LogEvent(level, description, details));
+      if (pendingRef.current.length > MAX_LOGS) pendingRef.current.shift();
+      // Errors are counted independent of the console setting
+      if (level === LoggingLevel.ERROR) pendingErrorsRef.current += 1;
+      if (timerRef.current === null) timerRef.current = setTimeout(flush, FLUSH_INTERVAL_MS);
 
-      if (!printToConsole) return;
+      if (!printToConsoleRef.current) return;
 
       switch (level) {
         case LoggingLevel.ERROR:
           console.error(level, description, details);
-          setCountErrors((prev) => prev + 1);
           break;
         case LoggingLevel.WARN:
           console.warn(level, description, details);
@@ -67,7 +126,7 @@ export function LoggingProvider({ children }: ILoggingProvider) {
           console.info(level, description, details);
       }
     },
-    [printToConsole]
+    [flush]
   );
 
   const debug = useCallback(
@@ -107,41 +166,70 @@ export function LoggingProvider({ children }: ILoggingProvider) {
     [createLog]
   );
 
-  const clearLogs = useCallback(() => setLogs([]), []);
+  const clearLogs = useCallback(() => {
+    pendingRef.current = [];
+    pendingErrorsRef.current = 0;
+    setLogs([]);
+    setCountErrors(0);
+  }, []);
 
   const debugInterface = useCallback(
     (uri: string, msg: TResult | JSONObject | string, details?: string, providerName?: string) => {
-      if (!debugByUri.includes(uri)) return;
+      if (!debugUriSetRef.current.has(uri)) return;
 
       let parsed: unknown = msg;
-
-      try {
-        if (typeof msg === "string") parsed = JSON.parse(msg);
-      } catch {
-        parsed = msg;
+      if (typeof msg === "string") {
+        try {
+          parsed = JSON.parse(msg);
+        } catch {
+          parsed = msg;
+        }
       }
 
-      debug(`ws://${providerName}?${uri}${details ? ` : ${details}` : ""}`, JSON.stringify(parsed));
+      let payload: string;
+      try {
+        payload = JSON.stringify(parsed);
+      } catch {
+        // e.g. circular structures
+        payload = String(parsed);
+      }
+
+      debug(`ws://${providerName ?? "unknown"}?${uri}${details ? ` : ${details}` : ""}`, payload);
     },
-    [debugByUri, debug]
+    [debug]
   );
 
-  const value = useMemo(
-    () => ({
-      logs,
-      countErrors,
-      debug,
-      info,
-      success,
-      warn,
-      error,
-      clearLogs,
-      debugInterface,
-    }),
-    [logs, countErrors, debug, info, success, warn, error, clearLogs, debugInterface]
+  // All dependencies are stable -> this object is created only once
+  const actions = useMemo<ILoggingActions>(
+    () => ({ debug, info, success, warn, error, clearLogs, debugInterface }),
+    [debug, info, success, warn, error, clearLogs, debugInterface]
   );
 
-  return <LoggingContext.Provider value={value}>{children}</LoggingContext.Provider>;
+  const state = useMemo<ILoggingState>(() => ({ logs, countErrors }), [logs, countErrors]);
+
+  const combined = useMemo<ILoggingContext>(() => ({ ...state, ...actions }), [state, actions]);
+
+  return (
+    <LoggingActionsContext.Provider value={actions}>
+      <LoggingStateContext.Provider value={state}>
+        <LoggingContext.Provider value={combined}>{children}</LoggingContext.Provider>
+      </LoggingStateContext.Provider>
+    </LoggingActionsContext.Provider>
+  );
 }
 
 export default LoggingContext;
+
+// Stable: never triggers a re-render because of new logs
+export function useLoggingActions(): ILoggingActions {
+  const ctx = useContext(LoggingActionsContext);
+  if (!ctx) throw new Error("useLoggingActions must be used inside ILoggingProvider");
+  return ctx;
+}
+
+// Only for components that display logs / error count
+export function useLoggingState(): ILoggingState {
+  const ctx = useContext(LoggingStateContext);
+  if (!ctx) throw new Error("useLoggingState must be used inside ILoggingProvider");
+  return ctx;
+}

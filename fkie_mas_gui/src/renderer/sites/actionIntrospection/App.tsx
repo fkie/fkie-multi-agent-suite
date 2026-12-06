@@ -1,8 +1,7 @@
 import { Stack } from "@mui/material";
 import { useEffect, useState } from "react";
-
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import ActionIntrospectionPanel from "@/renderer/pages/NodeManager/panels/ActionIntrospectionPanel";
@@ -18,7 +17,7 @@ interface IAppInfo {
 }
 
 export default function ActionIntrospectionApp(): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const rosCtx = useRosContext();
   const settingsCtx = useSettingsContext();
   const logCtxRef = useAlwaysCurrentRef(logCtx);

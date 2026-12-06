@@ -20,9 +20,9 @@ import {
 } from "@mui/material";
 import { enqueueSnackbar } from "notistack";
 import { HTMLAttributes, useCallback, useEffect, useState } from "react";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { getFileName, LaunchArgument, LaunchLoadReply, LaunchLoadRequest, PathItem } from "@/renderer/models";
 import { getDir } from "@/renderer/models/FileItem";
@@ -56,7 +56,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
   } = props;
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const [open, setOpen] = useState(true);
   const [loading, setLoading] = useState(false);
   const loadingRef = useAlwaysCurrentRef(loading);

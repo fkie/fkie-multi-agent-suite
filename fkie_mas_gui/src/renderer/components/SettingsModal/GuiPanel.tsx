@@ -26,10 +26,9 @@ import MuiAccordionDetails from "@mui/material/AccordionDetails";
 import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/AccordionSummary";
 import { styled } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { BUTTON_LOCATIONS, ISettingsParam, SettingsRendererId } from "@/renderer/context/SettingsContext";
 import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import { JSONValue } from "@/types";
@@ -108,7 +107,7 @@ export interface IGroupEntry {
 }
 
 export default function GuiPanel(): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const appStateCtx = useAppStateContext();
   const settingsCtx = useSettingsContext();
   const [buttonLocation] = useSetting<string>("buttonLocation");

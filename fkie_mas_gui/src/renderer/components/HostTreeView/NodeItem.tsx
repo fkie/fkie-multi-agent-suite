@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { FileIcon } from "react-file-icon";
 import { emitFilterNodes, emitKillNodes, emitShowScreens } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import {
@@ -66,7 +66,7 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   } = props;
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const [labelText, setLabelText] = useState(nodeNameWithoutNamespace(node));
   const [lifecycle, setLifecycle] = useState<LifecycleState | undefined>();
   const [composableTag, setComposableTag] = useState<TTag | undefined>();

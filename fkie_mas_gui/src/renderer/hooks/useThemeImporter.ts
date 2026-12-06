@@ -1,9 +1,9 @@
 import { useCallback } from "react";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { ThemeValidationError } from "@/renderer/themes/cosmicTheme";
 import { parseThemeText, readThemeFiles, readThemeFolder, ThemeSource } from "@/renderer/themes/themeIO";
 import { useAppThemeContext } from "../context/AppThemeContext";
+import { useLoggingActions } from "../context/LoggingContext";
 
 export interface ThemeImportReport {
   added: string[];
@@ -43,7 +43,7 @@ export interface UseThemeImporterReturn {
 export function useThemeImporter(): UseThemeImporterReturn {
   const { addTheme } = useAppThemeContext();
   const [themeFolder] = useSetting<string>("themeFolder");
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const report = useCallback(
     (r: ThemeImportReport, manual: boolean): void => {

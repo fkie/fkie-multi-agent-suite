@@ -3,7 +3,6 @@ import React, { createContext, useCallback, useMemo, useRef, useState } from "re
 
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitEditorSelectRange, emitOpenComponent } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { getBaseName, LaunchNodeInfo } from "@/renderer/models";
 import { generateUniqueId, xor } from "@/renderer/utils/index";
@@ -22,6 +21,7 @@ import { TTerminalConfig } from "@/types/TerminalManager";
 import { useSetting } from "../hooks/useSetting";
 import { createEditorId } from "../monaco/utils";
 import { isElectron, openBrowserSite } from "../utils/popout";
+import { useLoggingActions } from "./LoggingContext";
 
 export type TNavSelection = {
   triggerId: string;
@@ -120,7 +120,7 @@ interface INavigationProvider {
 }
 
 export function NavigationProvider({ children }: INavigationProvider): React.JSX.Element {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const rosCtx = useRosContext();
   const [editorOpenExternal] = useSetting<boolean>("editorOpenExternal");
   const [editorOpenLocation] = useSetting<string>("editorOpenLocation");

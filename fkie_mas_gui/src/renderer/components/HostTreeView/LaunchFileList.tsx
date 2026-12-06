@@ -13,7 +13,7 @@ import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { useCallback } from "react";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { getFileName, LaunchContent } from "@/renderer/models";
 
@@ -47,7 +47,7 @@ export default function LaunchFileList(props: LaunchFileListProps): React.JSX.El
   } = props;
 
   const navCtx = useNavigationContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const useDarkMode = useTheme().palette.mode === "dark";
 
   /**

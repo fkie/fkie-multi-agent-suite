@@ -10,7 +10,6 @@ import {
   RestartNodesAlertComponent,
 } from "@/renderer/components/UI";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import {
   getFileName,
@@ -53,6 +52,7 @@ import { TResult, TRosInfo, TSystemInfo } from "@/types";
 import { emitCloseComponent, emitOpenComponent } from "../components/layout/events";
 import { useSetting } from "../hooks/useSetting";
 import { TProviderLaunchParams } from "../models/ProviderLaunchConfiguration";
+import { useLoggingActions } from "./LoggingContext";
 import { getDefaultPortFromRos, LAUNCH_FILE_EXTENSIONS } from "./SettingsContext";
 
 // ─────────────────────────────────────────────
@@ -127,7 +127,7 @@ export const RosContext = createContext<IRosContext | null>(null);
 
 export function RosProviderReact(props: IRosProviderComponent): ReturnType<React.FC<IRosProviderComponent>> {
   const { children } = props;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const settingsCtx = useSettingsContext();
   const { enqueueSnackbar } = useSnackbar();
 

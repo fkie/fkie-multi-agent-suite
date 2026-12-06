@@ -88,8 +88,8 @@ import { getInfoStateColor } from "@/renderer/components/UI/Colors";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import { useDirtyEditorGuard } from "@/renderer/context/DirtyEditorGuard";
 import { ElectronContext } from "@/renderer/context/ElectronContext";
+import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
 import { useAppStateNamespace } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useMonacoContext } from "@/renderer/hooks/useMonacoContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { usePersistentLayout } from "@/renderer/hooks/usePersistentLayout";
@@ -133,7 +133,8 @@ export default function NodeManager(): React.JSX.Element {
   const auCtx = useAutoUpdateContext();
   const electronCtx = useContext(ElectronContext);
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
+  const logStateCtx = useLoggingState();
   const monacoCtx = useMonacoContext();
   const navCtx = useNavigationContext();
 
@@ -776,7 +777,7 @@ export default function NodeManager(): React.JSX.Element {
         renderNameValues.leading = (
           <Tooltip title="Logging (mas gui)" placement="top" disableInteractive>
             <Badge
-              badgeContent={`${logCtx.countErrors}`}
+              badgeContent={`${logStateCtx.countErrors}`}
               invisible
               sx={{
                 color: "info",

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -89,7 +89,7 @@ export default function HostTreeView(props: HostTreeViewProps): React.JSX.Elemen
   // const apiRef = useTreeViewApiRef();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const [spamNodes] = useSetting<string>("spamNodes");
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
   const useDarkMode = useTheme().palette.mode === "dark";

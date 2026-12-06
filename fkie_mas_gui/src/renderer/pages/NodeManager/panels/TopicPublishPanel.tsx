@@ -29,7 +29,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
 import SearchBar from "@/renderer/components/UI/SearchBar";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -47,7 +47,7 @@ interface TopicPublishPanelProps {
 
 export default function TopicPublishPanel(props: TopicPublishPanelProps): React.JSX.Element {
   const { topicName = undefined, topicType = undefined, providerId = undefined } = props;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const rosCtx = useRosContext();
   const [currentMessageType, setCurrentMessageType] = useState<string>(topicType || "unknown");
   const {

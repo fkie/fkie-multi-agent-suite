@@ -34,8 +34,8 @@ import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
 import SearchBar from "@/renderer/components/UI/SearchBar";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -72,7 +72,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
   const { showOptions, actionName, actionType: defaultActionType = "", providerId } = props;
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const [actionType, setActionType] = useState(defaultActionType);
   const [actionStatus, setActionStatus] = useState<ActionStatus>("idle");
