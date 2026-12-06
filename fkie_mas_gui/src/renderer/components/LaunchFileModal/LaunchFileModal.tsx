@@ -632,6 +632,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
       </DialogContent>
       <DialogActions>
         <Button
+          color="secondary"
           onClick={() => {
             setOpen(false);
             loadingRef.current = false;
@@ -640,7 +641,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
         >
           Cancel
         </Button>
-        <Button autoFocus color="success" onClick={launchSelectedFile} disabled={loading}>
+        <Button autoFocus color="primary" onClick={launchSelectedFile} disabled={loading}>
           Load
         </Button>
       </DialogActions>

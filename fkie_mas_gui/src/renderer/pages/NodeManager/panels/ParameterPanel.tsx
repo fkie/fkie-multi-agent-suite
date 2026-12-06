@@ -47,7 +47,6 @@ export default function ParameterPanel(props: ParameterPanelProps): React.JSX.El
   const [searched, setSearched] = useState<string>("");
   const [selectedParameter, setSelectedParameter] = useState<{ provider: Provider; params: RosParameter[] }>();
   const [showWarning, setShowWarning] = useState<boolean>(false);
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [showParameterType, setShowParameterType] = useSetting<boolean>("showParameterType");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
@@ -209,7 +208,7 @@ export default function ParameterPanel(props: ParameterPanelProps): React.JSX.El
   }, [selectedParameter, showParameterType, setShowParameterType]);
 
   return (
-    <Box sx={{ backgroundColor: backgroundColor, height: "100%" }}>
+    <Box sx={{ height: "100%" }}>
       <Stack spacing={1} sx={{ height: "100%" }}>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && createButtons}
@@ -238,7 +237,7 @@ export default function ParameterPanel(props: ParameterPanelProps): React.JSX.El
             {"Use the filter and then click on refresh. And then delete filter!"}
           </Alert>
         )}
-        <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "auto" }}>{createParameterItems}</Box>
+        <Box sx={{ height: "100%", overflow: "auto" }}>{createParameterItems}</Box>
       </Stack>
     </Box>
   );

@@ -1,11 +1,10 @@
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Box, Card, CardActions, Collapse, IconButton, Paper, Stack, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { SnackbarContent, SnackbarKey, SnackbarMessage, useSnackbar, VariantType } from "notistack";
 import React, { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 import JsonView from "react18-json-view";
-
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { levelColorsWbg } from "./Colors";
 
 interface LoggingDetailsComponentProps {
@@ -17,7 +16,7 @@ interface LoggingDetailsComponentProps {
 }
 
 const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsComponentProps>((props, ref) => {
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const { id, message, details, variant, onDetailsClick } = props;
 
   const { closeSnackbar } = useSnackbar();

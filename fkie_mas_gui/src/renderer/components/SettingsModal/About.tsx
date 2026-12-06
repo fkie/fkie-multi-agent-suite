@@ -144,7 +144,7 @@ export default function About(): React.JSX.Element {
           </Typography>
           <Typography variant="body1">{packageJson.version}</Typography>
           {auCtx.autoUpdateManager && !auCtx.checkingForUpdate && (
-            <Button color="primary" onClick={() => auCtx.checkForUpdate()} variant="text">
+            <Button color="primary" variant="outlined" onClick={() => auCtx.checkForUpdate()}>
               check for updates
             </Button>
           )}
@@ -249,7 +249,7 @@ export default function About(): React.JSX.Element {
                 ) : (
                   <Button
                     color="warning"
-                    variant="contained"
+                    variant="outlined"
                     size="small"
                     onClick={() => auCtx.installDebian(true, true)}
                   >

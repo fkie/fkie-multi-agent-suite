@@ -18,17 +18,16 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
-
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { Provider } from "@/renderer/providers";
 import { EventProviderActionIntrospection } from "@/renderer/providers/events";
-
 import { EVENT_PROVIDER_ACTION_INTROSPECTION_PREFIX, EVENT_PROVIDER_ROS_TOPICS } from "@/renderer/providers/eventTypes";
 
 interface IntrospectionDisplay {
@@ -82,9 +81,8 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
   const [paramAvailable, setParamAvailable] = useState<boolean>(false);
   const [isConfiguring, setIsConfiguring] = useState(false);
 
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     const p = rosCtx.getProviderById(providerId);
@@ -134,11 +132,10 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
         borderTopStyle: "solid",
         borderTopColor: rosCtx.providerColor(providerId),
         borderTopWidth: "0.3em",
-        backgroundColor,
       };
     }
-    return { flexGrow: 1, backgroundColor };
-  }, [providerId, colorizeHosts, backgroundColor, rosCtx]);
+    return { flexGrow: 1 };
+  }, [providerId, colorizeHosts, rosCtx]);
 
   const getIntrospectionTopics = useCallback((): string[] => {
     return [
@@ -325,8 +322,8 @@ export default function ActionIntrospectionPanel(props: ActionIntrospectionPanel
             >
               <span>
                 <Button
-                  variant="contained"
-                  color="success"
+                  variant="outlined"
+                  color="primary"
                   size="small"
                   startIcon={<PlayArrowIcon />}
                   onClick={startMonitoring}

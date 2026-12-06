@@ -23,7 +23,6 @@ import { styled } from "@mui/material/styles";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import ConfirmModal from "@/renderer/components/SelectionModal/ConfirmModal";
 import { DraggablePaper } from "@/renderer/components/UI";
@@ -43,9 +42,8 @@ import ProviderPanelRow from "./ProviderPanelRow";
 import ProviderPanelRowCfg from "./ProviderPanelRowCfg";
 
 const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
-  ({ theme }) => ({
+  () => ({
     border: "none",
-    backgroundColor: theme.palette.mode === "dark" ? "rgba(0, 0, 0, .00)" : "rgba(255, 255, 255, .00)",
     ".MuiAccordionSummary-content": { margin: 0 },
     "&:before": {
       display: "none",
@@ -54,12 +52,12 @@ const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutt
   })
 );
 
-const AccordionSummary = styled(MuiAccordionSummary)(({ theme }) => ({
+const AccordionSummary = styled(MuiAccordionSummary)(() => ({
   paddingTop: 0,
   margin: 0,
   minHeight: 26,
   borderTop: "1px solid rgba(0, 0, 0, .125)",
-  background: theme.palette.background.default,
+  backgroundColor: "rgba(0, 0, 0, .15)",
 }));
 
 const AccordionDetails = styled(MuiAccordionDetails)(() => ({
@@ -76,7 +74,6 @@ export default function ProviderPanel(): React.JSX.Element {
   const [noRosVersion, setNoRosVersion] = useState(false);
   const [providerRowsFiltered, setProviderRowsFiltered] = useState<Provider[]>([]);
   const [filterText, setFilterText] = useState("");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
   const { value: startConfigurations } = useAppState<TProviderLaunchParams[]>("hosts", "configurations", [], {
@@ -401,7 +398,7 @@ export default function ProviderPanel(): React.JSX.Element {
   }, [showStartConfigurations, rosCtx]);
 
   return (
-    <Stack spacing={1} sx={{ backgroundColor: backgroundColor, height: "100%" }}>
+    <Stack spacing={1} sx={{ height: "100%" }}>
       <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         {buttonLocation === BUTTON_LOCATIONS.LEFT && createReloadButton}
         <SearchBar
@@ -528,13 +525,13 @@ export default function ProviderPanel(): React.JSX.Element {
         </DialogContent>
 
         <DialogActions>
-          <Button color="primary" onClick={() => setOpenHintDialog(false)}>
+          <Button color="secondary" onClick={() => setOpenHintDialog(false)}>
             Cancel
           </Button>
 
           <Button
             autoFocus
-            color="success"
+            color="primary"
             onClick={() => {
               const launchCfg = new ProviderLaunchConfiguration();
               editLaunchConfiguration(launchCfg, "New start configuration");

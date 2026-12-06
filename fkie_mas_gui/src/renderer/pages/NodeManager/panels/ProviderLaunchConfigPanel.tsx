@@ -29,11 +29,9 @@ import MuiAccordionSummary from "@mui/material/AccordionSummary";
 import { grey } from "@mui/material/colors";
 import { styled } from "@mui/material/styles";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-
 import { CopyButton } from "@/renderer/components/UI";
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { ProviderLaunchConfiguration } from "@/renderer/models";
 import {
   CYCLONE_ALLOW_MULTICAST,
@@ -75,9 +73,8 @@ function host2label(host: string | THostIp): string {
 }
 
 const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
-  ({ theme }) => ({
+  () => ({
     border: "none",
-    backgroundColor: theme.palette.mode === "dark" ? "rgba(0, 0, 0, .00)" : "rgba(255, 255, 255, .00)",
     ".MuiAccordionSummary-content": { margin: 0 },
     "&:before": {
       display: "none",
@@ -89,7 +86,6 @@ const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutt
 const Accordion = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
   ({ theme }) => ({
     border: "none",
-    backgroundColor: theme.palette.mode === "dark" ? "rgba(0, 0, 0, .00)" : "rgba(255, 255, 255, .00)",
     ".MuiAccordionSummary-content": { margin: 0 },
     "&:before": {
       display: "none",
@@ -129,8 +125,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   const { set: setStartConfigurations } = useAppState<TProviderLaunchParams[]>("hosts", "configurations", [], {
     version: 1,
   });
-
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   const [openTerminalTooltip, setOpenTerminalTooltip] = useState(false);
   const [startCmdDaemon, setStartCmdDaemon] = useState<string>("");
@@ -520,12 +514,12 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           </Typography>
         )}
         {rosCtx.rosInfo?.distro && (
-          <Typography color="success" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+          <Typography color="primary" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
             {`ROS distro (local): ${rosCtx.rosInfo?.distro}`}
           </Typography>
         )}
         {selectedWs !== "" && (
-          <Typography color="primary" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+          <Typography color="secondary" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
             {`Adds 'source ${selectedWs}' to the start environment.`}
           </Typography>
         )}
@@ -712,7 +706,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }, [envOverride]);
 
   return (
-    <Stack spacing={1} sx={{ backgroundColor: backgroundColor, pr: 1, pl: 1, height: "100%", overflow: "auto" }}>
+    <Stack spacing={1} sx={{ pr: 1, pl: 1, height: "100%", overflow: "auto" }}>
       <Stack direction="row" spacing="1em" sx={{ pt: 1 }}>
         <Tooltip
           title={
@@ -730,9 +724,9 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           <span>
             <Button
               type="submit"
-              variant="contained"
+              variant="outlined"
               // display="flex"
-              color="success"
+              color="primary"
               sx={{ height: "3em", textAlign: "center" }}
               onClick={() => {
                 saveLaunchConfiguration(launchCfg);
@@ -748,7 +742,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         <Typography sx={{ flexGrow: 1 }} />
         <Button
           type="submit"
-          variant="contained"
+          variant="outlined"
           // display="flex"
           onClick={() => {
             deleteLaunchConfiguration(launchCfg.params.id);

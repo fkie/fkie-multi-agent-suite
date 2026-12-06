@@ -214,7 +214,7 @@ const createWindow = async (): Promise<void> => {
         overrideBrowserWindowOptions: {
           frame: false,
           fullscreenable: true,
-          backgroundColor: "black",
+          // backgroundColor: "black",
           webPreferences: {
             preload: join(__dirname, "../preload/index.js"),
           },

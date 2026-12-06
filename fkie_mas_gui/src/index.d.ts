@@ -2,7 +2,7 @@ import {
   TAutoUpdateManager,
   TCommandExecutor,
   TCommandLine,
-  TDialogManager,
+  TDialogManagerApi,
   TEditorManager,
   TPublishManager,
   TRosInfo,
@@ -16,7 +16,7 @@ import {
 declare global {
   interface Window {
     APP_VERSION?: string;
-    dialogManager?: TDialogManager;
+    dialogManager?: TDialogManagerApi;
     editorManager?: TEditorManager;
     publishManager?: TPublishManager;
     serviceManager?: TServiceManager;

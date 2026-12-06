@@ -11,7 +11,14 @@ import {
 import { CmdType, CmdTypes, cmdTypeFromString } from "./CmdType";
 import { CommandExecutorEvents, TCommandExecutor } from "./CommandExecutor";
 import { CommandLineEvents, TCommandLine } from "./CommandLine";
-import { DialogManagerEvents, TDialogManager } from "./DialogManager";
+import {
+  DialogManagerEvents,
+  TDialogManager,
+  TDialogManagerApi,
+  TDirectoryEntry,
+  TDirectoryListing,
+  TTextFileResult,
+} from "./DialogManager";
 import {
   EditorCloseCallback,
   EditorManagerEvents,
@@ -64,6 +71,9 @@ export type {
   TCommandExecutor,
   TCommandLine,
   TDialogManager,
+  TDialogManagerApi,
+  TDirectoryEntry,
+  TDirectoryListing,
   TEditorConfig,
   TEditorManager,
   TEnvEntry,
@@ -87,6 +97,7 @@ export type {
   TSystemInfo,
   TTag,
   TTerminalManager,
+  TTextFileResult,
 };
 export {
   AutoUpdateManagerEvents,

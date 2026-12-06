@@ -144,8 +144,8 @@ const ReloadFileAlertComponent = forwardRef<HTMLDivElement, ReloadFileComponentP
               </Stack>
               <Button
                 size="small"
-                color="success"
-                variant="contained"
+                color="primary"
+                variant="outlined"
                 onClick={() => {
                   handleReload();
                 }}

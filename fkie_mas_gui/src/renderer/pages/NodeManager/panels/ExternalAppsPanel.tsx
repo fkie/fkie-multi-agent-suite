@@ -84,6 +84,7 @@ export default function ExternalAppsPanel(props: ExternalAppsProps): React.JSX.E
 
   const [localProvider, setLocalProvider] = useState<Provider | undefined>();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.providers is trigger
   useEffect(() => {
     const localProviders = rosCtx.getLocalProvider();
     for (const prov of localProviders) {
@@ -114,37 +115,26 @@ export default function ExternalAppsPanel(props: ExternalAppsProps): React.JSX.E
         window.commandExecutor?.exec(null, command.commandROS1);
       }
     },
-    [localProvider, window.commandExecutor]
+    [localProvider]
   );
 
-  // const runAppWid = useCallback(
-  //   async (command: string, domain_id: string) => {
-  //     let rmwImplementation = "";
-  //     if (rosCtx.rosInfo?.rmwImplementation) {
-  //       // set RMW_IMPLEMENTATION only if the variable is valid for the gui
-  //       rmwImplementation = ` RMW_IMPLEMENTATION=${rosCtx.rosInfo.rmwImplementation}`;
-  //     }
-  //     window.commandExecutor?.exec(null, `ROS_DOMAIN_ID=${domain_id}${rmwImplementation} ${command}`);
-  //   },
-  //   [rosCtx]
-  // );
+  if (!localProvider)
+    return (
+      <Alert severity="warning">
+        <AlertTitle>No local running daemons for this domain found</AlertTitle>
+        Please start a local MAS daemon for this domain or join one to start ROS apps.
+      </Alert>
+    );
 
   return (
     <Stack sx={{ padding: 0 }}>
-      {!localProvider && (
-        <Alert severity="warning">
-          <AlertTitle>No local running daemons for this domain found</AlertTitle>
-          Please start a local MAS daemon for this domain or join one to start ROS apps.
-        </Alert>
-      )}
       <Stack divider={<Divider flexItem />}>
+        <Alert severity="info">Start the ROS GUI nodes through the local MAS daemon.</Alert>
         {applicationRows.map((row) => {
           let command: RowType | null = null;
 
-          if (rosCtx.rosInfo) {
-            if (rosCtx.rosInfo.version === "1" && row.commandROS1) command = row;
-            if (rosCtx.rosInfo.version === "2" && row.package) command = row;
-          }
+          if (localProvider.rosState.ros_version === "1" && row.commandROS1) command = row;
+          if (localProvider.rosState.ros_version === "2" && row.package) command = row;
           if (!command) return null;
 
           // keep a non-null reference for the click handler

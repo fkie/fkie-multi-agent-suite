@@ -105,8 +105,8 @@ export default function SelectDomainIdModal(props: SelectDomainIdModalProps): Re
         </Button>
         <Button
           disabled={!domainId && domainId.length > 0}
-          color="success"
-          variant="contained"
+          color="primary"
+          variant="outlined"
           onClick={() => {
             handleClose("confirmed");
           }}

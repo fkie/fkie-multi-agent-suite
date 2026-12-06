@@ -17,9 +17,9 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { generateUniqueId } from "@/renderer/utils";
 import DraggablePaper from "../UI/DraggablePaper";
 
@@ -108,7 +108,7 @@ export default function ExternalAppsModal(): React.JSX.Element {
 
   const [open, setOpen] = useState(false);
   const [localProviderDomains, setLocalProviderDomains] = useState<number[]>([]);
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: providers and mapProviderRosNodes are intentional triggers
   useEffect(() => {

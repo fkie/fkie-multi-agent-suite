@@ -133,11 +133,11 @@ export default function ListSelectionModal(props: ListSelectionModalProps): Reac
       )}
 
       <DialogActions>
-        <Button color="primary" onClick={() => handleClose("cancel")}>
+        <Button color="secondary" onClick={() => handleClose("cancel")}>
           Cancel
         </Button>
 
-        <Button autoFocus color="success" onClick={() => onConfirm()}>
+        <Button autoFocus color="primary" onClick={() => onConfirm()}>
           Confirm
         </Button>
       </DialogActions>

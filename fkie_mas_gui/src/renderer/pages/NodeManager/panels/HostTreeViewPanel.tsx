@@ -19,7 +19,6 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
 import HostTreeView, { sameList } from "@/renderer/components/HostTreeView/HostTreeView";
 import HostTreeViewActions from "@/renderer/components/HostTreeView/HostTreeViewActions";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
@@ -118,7 +117,6 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
 
   // state variables
   const [showButtonsForKeyModifiers] = useSetting<boolean>("showButtonsForKeyModifiers");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
   const [nodeLoggerOpenLocation] = useSetting<string>("nodeLoggerOpenLocation");
   const [nodeParamOpenLocation] = useSetting<string>("nodeParamOpenLocation");
@@ -1679,7 +1677,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
   };
 
   return (
-    <Box sx={{ backgroundColor: backgroundColor, width: "100%", height: "100%", overflow: "auto" }}>
+    <Box sx={{ width: "100%", height: "100%", overflow: "auto" }}>
       <Stack spacing={0.5} direction="column" sx={{ width: "100%", height: "100%" }}>
         {queue.currentIndex < 0 && (
           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>

@@ -28,11 +28,11 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
-
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
@@ -95,9 +95,8 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [targetNodeName, setTargetNodeName] = useState<string>("");
 
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   // Goal history via useMsgHistory
   const goalTypeKey = actionType ? `${actionType}_Goal` : `action_goal:${actionName}`;
@@ -351,11 +350,10 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
         borderTopStyle: "solid",
         borderTopColor: rosCtx.providerColor(provider.id),
         borderTopWidth: "0.3em",
-        backgroundColor,
       };
     }
-    return { flexGrow: 1, backgroundColor };
-  }, [provider, backgroundColor, colorizeHosts]);
+    return { flexGrow: 1 };
+  }, [provider, colorizeHosts, rosCtx.providerColor]);
 
   // History button
   function createHistoryButton(entry: TMsgHistoryEntry): React.JSX.Element {
@@ -542,7 +540,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
             <ButtonGroup sx={{ maxHeight: "24px" }}>
               <Tooltip title="edit history">
                 <Button
-                  color="success"
+                  color="primary"
                   onClick={(event) => {
                     setGoalStruct(structuredClone(goalStructOrg));
                     setHistoryEditMode((prev) => !prev);
@@ -609,8 +607,8 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
             <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center" }}>
               <Button
                 type="submit"
-                variant="contained"
-                color="success"
+                variant="outlined"
+                color="primary"
                 onClick={handleSendGoal}
                 disabled={!goalStruct?.type || isActive}
                 startIcon={<SendIcon />}

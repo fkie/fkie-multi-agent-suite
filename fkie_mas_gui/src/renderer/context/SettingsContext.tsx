@@ -55,6 +55,9 @@ export const LOG_LEVEL_LIST = ["DEBUG", "INFO", "SUCCESS", "WARN", "ERROR"];
 export const BUTTON_LOCATIONS = { LEFT: "LEFT", RIGHT: "RIGHT" };
 export const LAUNCH_FILE_EXTENSIONS = [".launch", "launch.xml", "launch.py", "launch.yaml", "launch.yml"];
 
+/** IDs of custom renderers that are registered in GuiPanel */
+export type SettingsRendererId = "theme" | "themeFolder";
+
 export interface ISettingsParam {
   label?: string;
   default: JSONValue;
@@ -67,23 +70,32 @@ export interface ISettingsParam {
   group?: string;
   min?: number;
   max?: number;
+  /** If set, GuiPanel renders this param with a custom component instead of the generic input */
+  renderer?: SettingsRendererId;
+  /** Additional search terms for the filter (useful for custom renderers) */
+  keywords?: string[];
   cb?: (get: (attr: string) => JSONValue | undefined, set: (attr: string, val: JSONValue) => void) => void;
   validate?: (value: JSONValue) => JSONValue;
   isValid?: (value: JSONValue) => boolean;
 }
 
 export const SETTINGS_DEF: Record<string, ISettingsParam> = {
-  useDarkMode: {
-    label: "Dark mode",
-    default: false,
-    type: "boolean",
+  activeTheme: {
+    label: "Active theme",
+    type: "string",
+    default: "", // "" = automatic (prefers-color-scheme)
     description: "",
-    cb: (get, set) => {
-      const v = get("useDarkMode");
-      set("color", v ? "#B8E7FB" : "#1a73e8");
-      set("backgroundColor", v ? "#424242" : "#fafafa");
-    },
     group: "Appearance",
+    renderer: "theme", // rendered by ThemeSettings
+  },
+  themeFolder: {
+    label: "Theme folder",
+    type: "string",
+    freeSolo: true,
+    default: "~/.local/share/themes/mas",
+    description: "Folder that is scanned for COSMIC theme files (.ron).",
+    group: "Appearance",
+    renderer: "themeFolder", // rendered by ThemeSettingsFolder
   },
   colorizeHosts: {
     label: "Colorize hosts",
@@ -187,8 +199,6 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
     ],
     group: "Logging",
   },
-  color: { label: "Color", type: "none", default: "#1a73e8" },
-  backgroundColor: { label: "Color", type: "none", default: "#fafafa" },
   timeDiffThreshold: { label: "Time Diff Threshold [ms]", type: "numberX", default: 500, min: 0 },
   namespaceSystemNodes: { label: "Namespace for system nodes", type: "none", default: "/{SYSTEM}" },
   tooltipEnterDelay: { label: "Tooltip enter delay (ms)", type: "number", default: 500, group: "Appearance" },

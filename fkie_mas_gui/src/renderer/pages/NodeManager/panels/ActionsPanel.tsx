@@ -6,7 +6,6 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-
 import ActionGroupTreeItem from "@/renderer/components/ActionTreeView/ActionGroupTreeItem";
 import ActionTreeItem, { ActionInfo, ActionNodeInfo } from "@/renderer/components/ActionTreeView/ActionTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
@@ -59,7 +58,6 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
   const [selectedAction, setSelectedAction] = useState<ActionInfo | undefined>();
 
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
   const genKey = useCallback((items: string[]): string => items.join("#"), []);
@@ -558,7 +556,7 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
   );
 
   return (
-    <Box sx={{ backgroundColor, height: "100%", overflow: "hidden" }}>
+    <Box sx={{ height: "100%", overflow: "hidden" }}>
       <Stack spacing={1} sx={{ height: "100%" }}>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}

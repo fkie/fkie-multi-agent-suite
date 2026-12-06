@@ -111,10 +111,10 @@ export default function PasswordDialog(props: PasswordDialogProps): React.JSX.El
         />
       </DialogContent>
       <DialogActions>
-        <Button onClick={() => handleCancel()} color="primary">
+        <Button onClick={() => handleCancel()} color="secondary">
           Cancel
         </Button>
-        <Button onClick={() => handleSubmit()} color="success">
+        <Button onClick={() => handleSubmit()} color="primary">
           Ok
         </Button>
       </DialogActions>

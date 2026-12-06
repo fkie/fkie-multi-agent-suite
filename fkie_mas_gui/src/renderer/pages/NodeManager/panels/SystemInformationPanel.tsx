@@ -1,5 +1,6 @@
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Box, Button, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
@@ -88,9 +89,8 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
   const [providerDetails, setProviderDetails] = useState<JSONObject | TSystemInfo | null>(null);
   const [providerWarnings, setProviderWarnings] = useState<SystemWarning[]>([]);
   const [filter, setFilter] = useState("");
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     if (provider?.isLocalHost) {
@@ -273,7 +273,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
               </Stack>
             </Tooltip>
           )}
-          <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "auto" }}>
+          <Box sx={{ height: "100%", overflow: "auto" }}>
             <Stack direction="column" spacing="0.5em" sx={{ alignItems: "left" }}>
               {providerWarnings.length > 0 && (
                 <Stack sx={{ width: "100%" }}>
@@ -395,7 +395,6 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
     systemInfoContent,
     useDarkMode,
     providerWarnings,
-    backgroundColor,
     getHostStyle,
     providerId,
     setShowProviderDetails,

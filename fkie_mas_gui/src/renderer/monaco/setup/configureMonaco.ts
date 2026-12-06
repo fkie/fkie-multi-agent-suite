@@ -1,4 +1,3 @@
-import * as MonacoReact from "@monaco-editor/react";
 import { editor, IDisposable, IMarkdownString, languages, Position } from "monaco-editor";
 
 import { IMonacoContext } from "@/renderer/context/MonacoContext";
@@ -30,43 +29,6 @@ const runtimeState: RuntimeState = {
 
 function formatXml(xml: string, tab = 2): string {
   return new XmlBeautify().beautify(xml, tab);
-}
-
-function initThemes(m: MonacoReact.Monaco): void {
-  m.editor.defineTheme("vs-ros-light", {
-    base: "vs",
-    inherit: true,
-    colors: {},
-    rules: [
-      { token: "delimiter.start", foreground: "#008000", fontStyle: "bold" },
-      { token: "delimiter.end", foreground: "#008000", fontStyle: "bold" },
-      { token: "tag", foreground: "#008000", fontStyle: "bold" },
-      { token: "tag.unknown", foreground: "#BB4D1A", fontStyle: "bold" },
-      { token: "attribute.name", foreground: "#7D9029" },
-      { token: "attribute.value", foreground: "#BA2121" },
-      { token: "subst.key", foreground: "#009000", fontStyle: "bold" },
-      { token: "subst.arg", foreground: "#BA2121", fontStyle: "bold" },
-      { token: "comment", foreground: "#666666", fontStyle: "italic" },
-      { token: "error-token", foreground: "#ff0000ff", fontStyle: "bold underline" },
-    ],
-  });
-
-  m.editor.defineTheme("vs-ros-dark", {
-    base: "vs-dark",
-    inherit: true,
-    colors: {},
-    rules: [
-      { token: "delimiter.start", foreground: "#008000", fontStyle: "bold" },
-      { token: "delimiter.end", foreground: "#008000", fontStyle: "bold" },
-      { token: "tag", foreground: "#008000", fontStyle: "bold" },
-      { token: "tag.unknown", foreground: "#BB4D1A", fontStyle: "bold" },
-      { token: "attribute.name", foreground: "#7D9029" },
-      { token: "subst.key", foreground: "#009000", fontStyle: "bold" },
-      { token: "subst.arg", foreground: "#996633", fontStyle: "bold" },
-      { token: "comment", foreground: "#999999", fontStyle: "italic" },
-      { token: "error-token", foreground: "#ff0000ff", fontStyle: "bold underline" },
-    ],
-  });
 }
 
 function initLanguages(
@@ -465,14 +427,13 @@ export function registerLaunchDefinitionProvider(
 }
 
 export function initMonacoRuntime(
-  monacoCtxRef: React.MutableRefObject<IMonacoContext | null>,
-  rosCtxRef: React.MutableRefObject<IRosContext>
+  monacoCtxRef: React.RefObject<IMonacoContext | null>,
+  rosCtxRef: React.RefObject<IRosContext>
 ): boolean {
   if (runtimeState.initialized) return true;
   if (!monacoCtxRef.current) return false;
   if (!monacoCtxRef.current.monaco) return false;
 
-  initThemes(monacoCtxRef.current.monaco);
   runtimeState.disposables.push(...initLanguages(monacoCtxRef, rosCtxRef));
   runtimeState.disposables.push(...registerLaunchLinkProvider(monacoCtxRef));
   runtimeState.disposables.push(...registerLaunchHoverProvider(monacoCtxRef));

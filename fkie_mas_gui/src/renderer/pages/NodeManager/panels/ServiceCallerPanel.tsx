@@ -22,9 +22,9 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import JsonView from "react18-json-view";
-
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
@@ -68,8 +68,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
   const [resultMessage, setResultMessage] = useState<TRosMessageStruct>();
   const [timeoutObj, setTimeoutObj] = useState<NodeJS.Timeout | null>(null);
 
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
 
   useEffect(() => {
@@ -282,19 +281,18 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
 
   const getHostStyle = useCallback(
     function getHostStyle(): object {
-      const provId = provider?.id;
-      if (provId && colorizeHosts) {
+      const providerId = provider?.id;
+      if (providerId && colorizeHosts) {
         return {
           flexGrow: 1,
           borderTopStyle: "solid",
-          borderTopColor: rosCtx.providerColor(provId),
+          borderTopColor: rosCtx.providerColor(providerId),
           borderTopWidth: "0.3em",
-          backgroundColor: backgroundColor,
         };
       }
-      return { flexGrow: 1, backgroundColor: backgroundColor };
+      return { flexGrow: 1 };
     },
-    [provider, colorizeHosts, backgroundColor, rosCtx.providerColor]
+    [provider, colorizeHosts, rosCtx.providerColor]
   );
 
   const createJsonView = useMemo(() => {
@@ -388,7 +386,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
             <ButtonGroup sx={{ maxHeight: "24px" }}>
               <Tooltip title="edit history">
                 <Button
-                  color="success"
+                  color="primary"
                   onClick={(event) => {
                     setServiceStruct(serviceStructOrg);
                     setHistoryEditMode((prev) => !prev);
@@ -451,8 +449,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
             <Stack direction="row" spacing="0.5em">
               <Button
                 type="submit"
-                variant="contained"
-                color="success"
+                variant="outlined"
+                color="primary"
                 onClick={handleCallService}
                 disabled={serviceStruct?.type === undefined}
               >

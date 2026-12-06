@@ -25,7 +25,6 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { v4 as uuid } from "uuid";
-
 import { Tag } from "@/renderer/components/UI";
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
@@ -118,7 +117,6 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.El
   const [currentQos, setCurrentQos] = useState<RosQos | undefined>(undefined);
   const openQos = Boolean(qosAnchorEl);
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   // let receivedIndex = 0;
 
@@ -574,12 +572,11 @@ export default function TopicEchoPanel(props: TopicEchoPanelProps): React.JSX.El
           borderTopStyle: "solid",
           borderTopColor: rosCtx.providerColor(providerId),
           borderTopWidth: "0.3em",
-          backgroundColor: backgroundColor,
         };
       }
-      return { flexGrow: 1, backgroundColor: backgroundColor };
+      return { flexGrow: 1 };
     },
-    [currentProvider, backgroundColor, colorizeHosts, rosCtx]
+    [currentProvider, colorizeHosts, rosCtx]
   );
 
   function onKeyDown(event: React.KeyboardEvent): void {

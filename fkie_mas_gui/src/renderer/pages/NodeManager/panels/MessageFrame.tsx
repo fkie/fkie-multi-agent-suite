@@ -1,10 +1,10 @@
 import { Divider, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useEffect, useRef, useState } from "react";
 import { emitCustomEvent, useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { CopyButton } from "@/renderer/components/UI";
 import { useAppState } from "@/renderer/hooks/useAppState";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosQos, TSubscriberEventExt } from "@/renderer/models";
 import { qosFromJson } from "@/renderer/models/RosQos";
 import { findIn } from "@/renderer/utils";
@@ -28,7 +28,7 @@ export default function MessageFrame(props: MessageFrameProps): React.JSX.Elemen
     initRootCollapsed = false,
     initCollapsed = ["stamp", "covariance"],
   } = props;
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
 
   const isCtrlPressed = useRef(false);
   const [rootIsCollapsed, setRootIsCollapsed] = useState(initRootCollapsed);

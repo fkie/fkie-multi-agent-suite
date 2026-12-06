@@ -92,7 +92,6 @@ export default function PackageExplorerPanel(): React.JSX.Element {
   const [packageItemsTree, setPackageItemsTree] = useState<TPackageItemsTree>({});
   const [packageItemList, setPackageItemList] = useState<PathItem[]>([]);
   const [firstLaunchDirItem, setFirstLaunchDirItem] = useState<string>("");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
   const [buttonLocation] = useSetting<string>("buttonLocation");
   const [launchHistoryLength] = useSetting<number>("launchHistoryLength");
@@ -671,7 +670,7 @@ export default function PackageExplorerPanel(): React.JSX.Element {
 
   return (
     <Stack
-      sx={{ backgroundColor: backgroundColor, width: "100%", height: "100%" }}
+      sx={{ width: "100%", height: "100%" }}
       // paddingLeft="10px"
     >
       <Stack direction="row" sx={{ alignItems: "center", height: "3.5em" }}>

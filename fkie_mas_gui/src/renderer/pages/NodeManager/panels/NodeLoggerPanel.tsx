@@ -18,7 +18,6 @@ import {
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -41,7 +40,6 @@ export default function NodeLoggerPanel(props: NodeLoggerPanelProps): React.JSX.
   const [error, setError] = useState<string>("");
   const [loggers, setLoggers] = useState<LoggerConfig[]>([]);
   const [loggersFiltered, setLoggersFiltered] = useState<LoggerConfig[]>([]);
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
 
   const setLoggersOnProvider = useCallback(
@@ -197,7 +195,7 @@ export default function NodeLoggerPanel(props: NodeLoggerPanelProps): React.JSX.
   const radioSize = { width: "2em", height: "2em" };
 
   return (
-    <Stack spacing={1} sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "auto" }}>
+    <Stack spacing={1} sx={{ height: "100%", overflow: "auto" }}>
       <Stack direction="row" spacing="1em" sx={{ justifyItems: "center" }}>
         <Typography sx={getHostStyle(currentNode?.providerId)}>{currentNode?.name}</Typography>
         {isRequesting && <CircularProgress size="1em" />}

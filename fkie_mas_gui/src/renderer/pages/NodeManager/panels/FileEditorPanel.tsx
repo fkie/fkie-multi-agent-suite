@@ -1,5 +1,5 @@
 import * as Monaco from "@monaco-editor/react";
-import { Stack } from "@mui/material";
+import { Stack, useTheme } from "@mui/material";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { editor } from "monaco-editor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,7 +21,6 @@ import { usePendingParameterEdit } from "@/renderer/hooks/editor/usePendingParam
 import { useIncludedFiles } from "@/renderer/hooks/useIncludedFiles";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useMonacoInitContext } from "@/renderer/hooks/useMonacoInitContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { getFileName } from "@/renderer/models";
 import { locateNodeParameter } from "@/renderer/monaco/ParameterEditing";
 import { cleanUpXmlComment } from "@/renderer/monaco/setup";
@@ -30,6 +29,7 @@ import { createEditorId, createUriPath, fileFromUriPath } from "@/renderer/monac
 import { Provider } from "@/renderer/providers";
 import { EventProviderLaunchLoaded, EventProviderPathEvent } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_LAUNCH_LOADED, EVENT_PROVIDER_PATH_EVENT } from "@/renderer/providers/eventTypes";
+import { MONACO_THEME_NAME } from "@/renderer/themes/monacoTheme";
 import { TFileRange, TLaunchArg, TParameterRequest } from "@/types";
 
 type TAlertNotification = {
@@ -66,6 +66,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
   const logCtx = useLoggingContext();
   const monacoInitCtx = useMonacoInitContext();
   const monacoCtx = monacoInitCtx.monacoCtx;
+  const theme = useTheme();
 
   /** the monaco instance - a value ref, never a callback */
   const editorIdRef = useRef(editorId);
@@ -85,8 +86,6 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
   const [selectionRange, setSelectionRange] = useState<TFileRange | undefined>();
   const [currentLaunchArgs, setCurrentLaunchArgs] = useState<TLaunchArg[]>(launchArgs);
   const [notificationDescription, setNotificationDescription] = useState<TAlertNotification | undefined>();
-  const [isDarkMode] = useSetting<boolean>("useDarkMode");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [historyModel, setHistoryModel] = useState<THistoryModel | undefined>();
   const [eventButton, setEventButton] = useState<React.MouseEvent<HTMLDivElement, MouseEvent> | undefined>(undefined);
   const [keyboardEvent, setKeyboardEvent] = useState<React.KeyboardEvent | undefined>();
@@ -417,12 +416,6 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
     loadFiles,
   ]);
 
-  useEffect(() => {
-    if (monacoInitCtx.initialized && monacoCtx.monaco) {
-      monacoCtx.monaco.editor.setTheme(isDarkMode ? "vs-ros-dark" : "vs-ros-light");
-    }
-  }, [monacoInitCtx.initialized, isDarkMode, monacoCtx.monaco]);
-
   // report dirty state of the active model to the external editor window
   useEffect(() => {
     if (!activeModel) return;
@@ -570,7 +563,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
         <Pane
           minSize={sideBarMinSize}
           maxSize={sideBarCollapsed ? sideBarMinSize : undefined}
-          style={{ backgroundColor: backgroundColor }}
+          style={{ backgroundColor: theme.palette.background.paper }}
         >
           <EditorSidebar
             editorId={editorId}
@@ -619,7 +612,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
               key="editor"
               height={editorHeight}
               width={editorWidth}
-              theme={isDarkMode ? "vs-ros-dark" : "vs-ros-light"}
+              theme={MONACO_THEME_NAME}
               onMount={handleEditorDidMount}
               onChange={handleEditorChange}
               options={{

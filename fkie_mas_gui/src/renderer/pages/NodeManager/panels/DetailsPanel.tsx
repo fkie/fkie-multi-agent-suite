@@ -2,10 +2,10 @@ import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, AlertTitle, Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
-
 import ServiceDetailsItem from "@/renderer/components/NodeDetails/ServiceDetailsItem";
 import { default as TopicDetailsItem } from "@/renderer/components/NodeDetails/TopicDetailsItem";
 import { getDiagnosticStyle } from "@/renderer/components/UI/Colors";
@@ -118,8 +118,7 @@ export default function DetailsPanel(): React.JSX.Element {
       },
     }
   );
-  const [backgroundColor] = useSetting<string>("backgroundColor");
-  const [isDarkMode] = useSetting<boolean>("useDarkMode");
+  const isDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
 
   useEffect(() => {
@@ -396,8 +395,8 @@ export default function DetailsPanel(): React.JSX.Element {
                 <Stack direction="column" spacing={0.5} sx={{ padding: 0 }}>
                   <Button
                     type="submit"
-                    // variant="contained"
-                    color="warning"
+                    variant="outlined"
+                    color="primary"
                     sx={{ justifyContent: "flex-start", textTransform: "none" }}
                     size="small"
                     onClick={async () => {
@@ -919,7 +918,7 @@ export default function DetailsPanel(): React.JSX.Element {
   ]);
 
   return (
-    <Box sx={{ backgroundColor: backgroundColor, width: "100%", height: "100%" }}>
+    <Box sx={{ width: "100%", height: "100%" }}>
       {navCtx.selection.selectedProviders.length > 0 ? (
         <Stack
           // spacing={1}

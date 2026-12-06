@@ -6,7 +6,6 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-
 import ServiceTreeItem from "@/renderer/components/ServiceTreeView/ServiceTreeItem";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
@@ -77,7 +76,6 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
   const [serviceForSelected, setServiceForSelected] = useState<ServiceExtendedInfo | undefined>();
 
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
   const genKey = useCallback((items: string[]): string => items.join("#"), []);
@@ -627,7 +625,7 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
   );
 
   return (
-    <Box sx={{ backgroundColor: backgroundColor, height: "100%", overflow: "hidden" }}>
+    <Box sx={{ height: "100%", overflow: "hidden" }}>
       <Stack spacing={1} sx={{ height: "100%" }}>
         <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}

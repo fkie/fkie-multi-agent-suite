@@ -27,7 +27,6 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
-
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
@@ -83,7 +82,6 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): React.
   const publishRateSelections = ["1", "once", "latched"];
 
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     if (history.length === 0) setHistoryEditMode(false);
@@ -439,12 +437,11 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): React.
           borderTopStyle: "solid",
           borderTopColor: rosCtx.providerColor(currentProviderId),
           borderTopWidth: "0.3em",
-          backgroundColor: backgroundColor,
         };
       }
-      return { flexGrow: 1, backgroundColor: backgroundColor };
+      return { flexGrow: 1 };
     },
-    [currentProviderId, colorizeHosts, rosCtx, backgroundColor]
+    [currentProviderId, colorizeHosts, rosCtx]
   );
 
   return (
@@ -586,7 +583,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): React.
               <ButtonGroup sx={{ maxHeight: "24px" }}>
                 <Tooltip title="edit history" enterDelay={500}>
                   <Button
-                    color="success"
+                    color="primary"
                     onClick={(event) => {
                       setMessageStruct(messageStructOrg);
                       setPublishRate("1");
@@ -648,8 +645,8 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): React.
           ) : (
             <Button
               type="submit"
-              variant="contained"
-              color="success"
+              variant="outlined"
+              color="primary"
               onClick={() => handleStartPublisher()}
               disabled={messageStruct?.type === undefined}
             >

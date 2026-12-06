@@ -16,6 +16,7 @@ import StopIcon from "@mui/icons-material/Stop";
 import WarningIcon from "@mui/icons-material/Warning";
 import { Badge, Box, IconButton, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { blue, green, grey, orange, red, yellow } from "@mui/material/colors";
+import { useTheme } from "@mui/material/styles";
 import { treeItemClasses } from "@mui/x-tree-view";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
@@ -70,7 +71,7 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   const [lifecycle, setLifecycle] = useState<LifecycleState | undefined>();
   const [composableTag, setComposableTag] = useState<TTag | undefined>();
   const [sameIdTag, setSameIdTag] = useState<TTag | undefined>();
-  const [isDarkMode] = useSetting<boolean>("useDarkMode");
+  const isDarkMode = useTheme().palette.mode === "dark";
   const [showLaunchFile] = useSetting<boolean>("showLaunchFileIndicatorForNodes");
   const [contextMenu, setContextMenu] = useState<{ mouseX: number; mouseY: number } | null>(null);
   const [diagnosticColor, setDiagnosticColor] = useState<string>(getDiagnosticColor(DiagnosticLevel.OK, isDarkMode));

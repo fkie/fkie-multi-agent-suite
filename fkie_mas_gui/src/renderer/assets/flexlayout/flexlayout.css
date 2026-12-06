@@ -1,69 +1,21 @@
+/*
+ * flexlayout-react base styles (theme independent).
+ * All colors come from CSS variables that are generated at runtime
+ * from the active AppTheme (see themes/flexlayoutVars.ts).
+ */
+
+/* Non-theme constants and fallbacks */
 .flexlayout__layout {
-  --color-text: white;
-  --color-background: black;
-  --color-base: #121212;
-  --color-1: #1c1c1c;
-  --color-2: #383838;
-  --color-3: #404040;
-  --color-4: #525252;
-  --color-5: #737373;
-  --color-6: #a3a3a3;
-  --color-drag1: #93c5fd;
-  --color-drag2: #6ee7b7;
-  --color-drag1-background: rgba(147, 197, 253, 0.15);
-  --color-drag2-background: rgba(110, 231, 183, 0.1);
   --font-size: medium;
   --font-family: system-ui, -apple-system, Arial, sans-serif;
   --font-weight: 500;
   --splitter-size: 8px;
   --splitter-active-size: 8px;
   --splitter-handle-visibility: hidden;
-  --color-overflow: gray;
-  --color-icon: gray;
-  --color-tabset-background: var(--color-1);
-  --color-tabset-background-selected: var(--color-1);
-  --color-tabset-background-maximized: var(--color-1);
-  --color-tabset-divider-line: var(--color-2);
-  --color-border-tab-content: var(--color-1);
-  --color-border-background: var(--color-1);
-  --color-border-divider-line: var(--color-2);
-  --color-tab-content: var(--color-background);
-  --color-tab-selected: #e5e7eb;
-  --color-tab-selected-background: var(--color-background);
-  --color-tab-unselected: var(--color-5);
-  --color-tab-unselected-background: transparent;
-  --color-tab-textbox: var(--color-text);
-  --color-tab-textbox-background: var(--color-background);
-  --color-border-tab-selected: #e5e7eb;
-  --color-border-tab-selected-background: var(--color-background);
-  --color-border-tab-unselected: var(--color-5);
-  --color-border-tab-unselected-background: var(--color-1);
-  --color-splitter: var(--color-1);
-  --color-splitter-hover: var(--color-3);
-  --color-splitter-drag: var(--color-4);
-  --color-splitter-handle: var(--color-3);
-  --color-drag-rect-border: var(--color-3);
-  --color-drag-rect-background: var(--color-background);
-  --color-drag-rect: var(--color-text);
-  --color-popup-border: var(--color-2);
-  --color-popup-unselected: var(--color-text);
-  --color-popup-unselected-background: var(--color-background);
-  --color-popup-selected: #f9fafb;
-  --color-popup-selected-background: var(--color-1);
-  --color-edge-marker: var(--color-3);
-  --color-edge-icon: gray;
-  --color-mini-scroll-indicator: rgba(255, 255, 255, 0.1);
-  --color-mini-scroll-indicator-hovered: rgba(255, 255, 255, 0.3);
   --size-mini-scroll-indicator: 4px;
-  --color-toolbar-button-hover: var(--color-2);
-  --tab-button-radius: 10px;
-  --border-button-radius: 5px;
-  --color-float-window-header-background: var(--color-tabset-background);
 }
 
-/*
-    base classes
-*/
+/* ======================== Layout =========================== */
 .flexlayout__layout {
   left: 0;
   top: 0;
@@ -108,13 +60,7 @@
   flex-grow: 1;
   position: relative;
 }
-.flexlayout__layout_border_container {
-  display: flex;
-  flex-basis: 0px;
-  min-width: 0;
-  min-height: 0;
-  flex-grow: 1;
-}
+.flexlayout__layout_border_container,
 .flexlayout__layout_border_container_inner {
   display: flex;
   flex-basis: 0px;
@@ -122,6 +68,8 @@
   min-height: 0;
   flex-grow: 1;
 }
+
+/* ======================== Splitter =========================== */
 .flexlayout__splitter {
   display: flex;
   align-items: center;
@@ -130,6 +78,7 @@
   touch-action: none;
   z-index: 10;
   position: relative;
+  transition: background-color 0.2s;
 }
 .flexlayout__splitter_horz {
   width: var(--splitter-size);
@@ -166,7 +115,7 @@
     background-color: var(--color-splitter-hover);
     transition: background-color ease-in 0.1s;
     transition-delay: 0.05s;
-    border-radius: 5px;
+    border-radius: 0;
   }
 }
 .flexlayout__splitter_drag {
@@ -183,6 +132,9 @@
   border-radius: 3px;
   visibility: var(--splitter-handle-visibility);
 }
+.flexlayout__splitter_border .flexlayout__splitter_handle {
+  visibility: visible;
+}
 .flexlayout__splitter_handle_horz {
   width: 3px;
   height: 30px;
@@ -195,6 +147,8 @@
   touch-action: none;
   background-color: transparent;
 }
+
+/* ======================== Drag markers =========================== */
 .flexlayout__outline_rect {
   position: absolute;
   pointer-events: none;
@@ -236,6 +190,8 @@
   font-size: var(--font-size);
   font-family: var(--font-family);
 }
+
+/* ======================== Row / Tabset =========================== */
 .flexlayout__row {
   display: flex;
   flex-basis: 0px;
@@ -255,6 +211,14 @@
   overflow: hidden;
   flex-grow: 1;
 }
+.flexlayout__tabset-selected {
+  background-color: var(--color-tabset-background-selected);
+  --tab-divider-bg: var(--color-tabset-background-selected);
+}
+.flexlayout__tabset-maximized {
+  background-color: var(--color-tabset-background-maximized);
+  --tab-divider-bg: var(--color-tabset-background-maximized);
+}
 .flexlayout__tabset_container {
   display: flex;
   flex-basis: 0px;
@@ -263,9 +227,6 @@
   flex-direction: column;
   overflow: hidden;
   flex-grow: 1;
-}
-.flexlayout__tabset_tab_divider {
-  width: 4px;
 }
 .flexlayout__tabset_content {
   display: flex;
@@ -291,11 +252,9 @@
 }
 .flexlayout__tabset_tabbar_outer_top {
   padding: 0px 2px 0px 2px;
-  border-bottom: 1px solid var(--color-tabset-divider-line);
 }
 .flexlayout__tabset_tabbar_outer_bottom {
   padding: 0px 2px 0px 2px;
-  border-top: 1px solid var(--color-tabset-divider-line);
 }
 .flexlayout__tabset_tabbar_inner {
   position: relative;
@@ -322,12 +281,46 @@
 .flexlayout__tabset_tabbar_inner_tab_container_bottom {
   border-bottom: 2px solid transparent;
 }
-.flexlayout__tabset-selected {
-  background-color: var(--color-tabset-background-selected);
+.flexlayout__tabset_tab_spacer {
+  width: 12px;
 }
-.flexlayout__tabset-maximized {
-  background-color: var(--color-tabset-background-maximized);
+.flexlayout__tabset_tab_divider,
+.flexlayout__border_tab_divider {
+  width: 2px;
+  border-radius: 2px;
+  height: 0.8em;
+  margin: 0px 5px 0px 5px;
+  background-color: var(--color-tab-divider);
 }
+.flexlayout__tabset_tab_divider_selected_before,
+.flexlayout__tabset_tab_divider_selected_after {
+  width: 12px;
+  height: 100%;
+  margin: unset;
+  border-radius: unset;
+  background-color: var(--color-tab-selected-background);
+}
+.flexlayout__tabset_tab_divider_inner {
+  height: 100%;
+}
+.flexlayout__tabset_tabbar_outer_top .flexlayout__tabset_tab_divider_selected_before .flexlayout__tabset_tab_divider_inner {
+  border-bottom-right-radius: var(--tab-button-radius);
+  background-color: var(--tab-divider-bg, var(--color-tabset-background));
+}
+.flexlayout__tabset_tabbar_outer_top .flexlayout__tabset_tab_divider_selected_after .flexlayout__tabset_tab_divider_inner {
+  border-bottom-left-radius: var(--tab-button-radius);
+  background-color: var(--tab-divider-bg, var(--color-tabset-background));
+}
+.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tabset_tab_divider_selected_before .flexlayout__tabset_tab_divider_inner {
+  border-top-right-radius: var(--tab-button-radius);
+  background-color: var(--tab-divider-bg, var(--color-tabset-background));
+}
+.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tabset_tab_divider_selected_after .flexlayout__tabset_tab_divider_inner {
+  border-top-left-radius: var(--tab-button-radius);
+  background-color: var(--tab-divider-bg, var(--color-tabset-background));
+}
+
+/* ======================== Tab content =========================== */
 .flexlayout__tab_button_stamp {
   display: inline-flex;
   align-items: center;
@@ -341,6 +334,8 @@
   background-color: var(--color-tab-content);
   color: var(--color-text);
   position: relative;
+  border: 5px solid var(--color-background);
+  border-radius: 5px;
 }
 .flexlayout__tab_moveable {
   position: relative;
@@ -357,7 +352,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.2392156863);
+  background-color: rgba(0, 0, 0, 0.24);
 }
 .flexlayout__tab_layout_container {
   position: relative;
@@ -369,14 +364,17 @@
   flex-grow: 1;
   box-sizing: border-box;
 }
+
+/* ======================== Tab buttons =========================== */
 .flexlayout__tab_button {
   display: flex;
   gap: 0.3em;
   align-items: center;
   box-sizing: border-box;
-  padding: 3px 0.5em;
+  padding: var(--tab-button-padding, 1px 6px);
   font-weight: var(--font-weight);
   cursor: pointer;
+  border-bottom: 2px solid transparent;
 }
 .flexlayout__tab_button_stretch {
   background-color: transparent;
@@ -399,6 +397,9 @@
   background-color: var(--color-tab-selected-background);
   color: var(--color-tab-selected);
 }
+.flexlayout__tab_button--selected:hover {
+  background-color: var(--color-background);
+}
 @media (hover: hover) {
   .flexlayout__tab_button:hover {
     color: var(--color-tab-selected);
@@ -408,6 +409,14 @@
   background-color: var(--color-tab-unselected-background);
   color: var(--color-tab-unselected);
 }
+.flexlayout__tabset_tabbar_outer_top .flexlayout__tab_button--selected {
+  border-top-left-radius: var(--tab-button-radius);
+  border-top-right-radius: var(--tab-button-radius);
+}
+.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tab_button--selected {
+  border-bottom-left-radius: var(--tab-button-radius);
+  border-bottom-right-radius: var(--tab-button-radius);
+}
 .flexlayout__tab_button_leading {
   display: flex;
 }
@@ -416,7 +425,6 @@
   text-wrap: nowrap;
 }
 .flexlayout__tab_button_textbox {
-  border: none;
   font-family: var(--font-family);
   font-size: var(--font-size);
   font-weight: var(--font-weight);
@@ -455,6 +463,8 @@
   width: 2em;
   overflow: hidden;
 }
+
+/* ======================== Tab toolbar =========================== */
 .flexlayout__tab_toolbar {
   display: flex;
   align-items: center;
@@ -490,6 +500,8 @@
   padding-left: 5px;
   align-items: center;
 }
+
+/* ======================== Border =========================== */
 .flexlayout__border {
   box-sizing: border-box;
   overflow: hidden;
@@ -563,8 +575,9 @@
   gap: 0.3em;
   align-items: center;
   cursor: pointer;
-  padding: 3px 0.5em;
-  margin: 2px 0px;
+  margin: 3px;
+  padding: 3px 8px;
+  border-radius: var(--border-button-radius);
   box-sizing: border-box;
   white-space: nowrap;
   font-weight: var(--font-weight);
@@ -572,6 +585,7 @@
 .flexlayout__border_button--selected {
   background-color: var(--color-border-tab-selected-background);
   color: var(--color-border-tab-selected);
+  box-shadow: var(--shadow-border-button-selected);
 }
 @media (hover: hover) {
   .flexlayout__border_button:hover {
@@ -606,12 +620,14 @@
   gap: 0.3em;
   align-items: center;
 }
-.flexlayout__border_toolbar_left, .flexlayout__border_toolbar_right {
+.flexlayout__border_toolbar_left,
+.flexlayout__border_toolbar_right {
   flex-direction: column;
   padding-top: 0.5em;
   padding-bottom: 0.3em;
 }
-.flexlayout__border_toolbar_top, .flexlayout__border_toolbar_bottom {
+.flexlayout__border_toolbar_top,
+.flexlayout__border_toolbar_bottom {
   padding-left: 0.5em;
   padding-right: 0.3em;
 }
@@ -637,29 +653,37 @@
   background-color: transparent;
   width: 1.5em;
 }
+.flexlayout__border_sizer {
+  position: absolute;
+  padding-top: 6px;
+  padding-bottom: 8px;
+  font-size: var(--font-size);
+  font-family: var(--font-family);
+  font-weight: var(--font-weight);
+}
+
+/* ======================== Popup menu =========================== */
 .flexlayout__popup_menu {
   font-size: var(--font-size);
   font-family: var(--font-family);
   font-weight: var(--font-weight);
 }
 .flexlayout__popup_menu_item {
-  padding: 2px 0.5em;
+  padding: 6px 8px;
   white-space: nowrap;
   cursor: pointer;
-  border-radius: 2px;
+  border-radius: 4px;
 }
 .flexlayout__popup_menu_item--selected {
   font-weight: 500;
   background-color: var(--color-tab-selected-background);
   color: var(--color-tab-selected);
 }
-@media (hover: hover) {
-  .flexlayout__popup_menu_item:hover {
-    background-color: var(--color-6);
-  }
+.flexlayout__popup_menu_item:hover {
+  background-color: var(--color-1);
 }
 .flexlayout__popup_menu_container {
-  box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-popup);
   border: 1px solid var(--color-popup-border);
   color: var(--color-popup-unselected);
   background: var(--color-popup-unselected-background);
@@ -669,8 +693,10 @@
   max-height: 50%;
   min-width: 100px;
   overflow: auto;
-  padding: 2px;
+  padding: 4px;
 }
+
+/* ======================== Floating window =========================== */
 .flexlayout__float_window {
   box-sizing: border-box;
   background-color: var(--color-tabset-background);
@@ -703,9 +729,6 @@
   min-width: 0;
   margin: 5px;
 }
-.flexlayout__floating_window _body {
-  height: 100%;
-}
 .flexlayout__floating_window_content {
   left: 0;
   top: 0;
@@ -713,6 +736,8 @@
   bottom: 0;
   position: absolute;
 }
+
+/* ======================== Error boundary =========================== */
 .flexlayout__error_boundary_container {
   left: 0;
   top: 0;
@@ -726,14 +751,8 @@
   display: flex;
   align-items: center;
 }
-.flexlayout__border_sizer {
-  position: absolute;
-  padding-top: 6px;
-  padding-bottom: 5px;
-  font-size: var(--font-size);
-  font-family: var(--font-family);
-  font-weight: var(--font-weight);
-}
+
+/* ======================== Mini scrollbar =========================== */
 .flexlayout__mini_scrollbar {
   position: absolute;
   background-color: var(--color-mini-scroll-indicator);
@@ -760,106 +779,3 @@
     visibility: visible;
   }
 }
-
-/* ======================== End of Base Classes =========================== */
-.flexlayout__tab {
-  border: 5px solid var(--color-background);
-  border-radius: 5px;
-}
-.flexlayout__splitter_border .flexlayout__splitter_handle {
-  visibility: visible;
-}
-.flexlayout__tabset_tabbar_outer_top {
-  border-bottom: unset;
-}
-.flexlayout__tabset_tabbar_outer_bottom {
-  border-top: unset;
-}
-.flexlayout__tab_button {
-  border-bottom: 2px solid transparent;
-  padding: 1px 6px;
-}
-.flexlayout__tab_button--selected:hover {
-  background-color: var(--color-background);
-}
-.flexlayout__tabset_tabbar_outer_top .flexlayout__tab_button--selected {
-  border-top-left-radius: var(--tab-button-radius);
-  border-top-right-radius: var(--tab-button-radius);
-}
-.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tab_button--selected {
-  border-bottom-left-radius: var(--tab-button-radius);
-  border-bottom-right-radius: var(--tab-button-radius);
-}
-.flexlayout__tabset_tab_spacer {
-  width: 12px;
-}
-.flexlayout__tabset_tab_divider, .flexlayout__border_tab_divider {
-  width: 2px;
-  border-radius: 2px;
-  height: 0.8em;
-  margin: 0px 5px 0px 5px;
-  background-color: #333;
-}
-.flexlayout__tabset_tab_divider_selected_before, .flexlayout__tabset_tab_divider_selected_after {
-  width: 12px;
-  height: 100%;
-  margin: unset;
-  border-radius: unset;
-  background-color: var(--color-tab-selected-background);
-}
-.flexlayout__tabset_tab_divider_inner {
-  height: 100%;
-}
-.flexlayout__tabset-selected {
-  --tab-divider-bg: var(--color-tabset-background-selected);
-}
-.flexlayout__tabset-maximized {
-  --tab-divider-bg: var(--color-tabset-background-maximized);
-}
-.flexlayout__tabset_tabbar_outer_top .flexlayout__tabset_tab_divider_selected_before .flexlayout__tabset_tab_divider_inner {
-  border-bottom-right-radius: var(--tab-button-radius);
-  background-color: var(--tab-divider-bg, var(--color-tabset-background));
-}
-.flexlayout__tabset_tabbar_outer_top .flexlayout__tabset_tab_divider_selected_after .flexlayout__tabset_tab_divider_inner {
-  border-bottom-left-radius: var(--tab-button-radius);
-  background-color: var(--tab-divider-bg, var(--color-tabset-background));
-}
-.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tabset_tab_divider_selected_before .flexlayout__tabset_tab_divider_inner {
-  border-top-right-radius: var(--tab-button-radius);
-  background-color: var(--tab-divider-bg, var(--color-tabset-background));
-}
-.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tabset_tab_divider_selected_after .flexlayout__tabset_tab_divider_inner {
-  border-top-left-radius: var(--tab-button-radius);
-  background-color: var(--tab-divider-bg, var(--color-tabset-background));
-}
-.flexlayout__splitter {
-  transition: background-color 0.2s;
-}
-.flexlayout__splitter:hover {
-  border-radius: 0;
-}
-.flexlayout__border_button {
-  border-radius: var(--border-button-radius);
-  margin: 3px;
-  padding: 3px 8px;
-}
-.flexlayout__border_button--selected {
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-.flexlayout__border_sizer {
-  padding-bottom: 8px;
-}
-.flexlayout__popup_menu_container {
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
-  border: 1px solid var(--color-2);
-  padding: 4px;
-}
-.flexlayout__popup_menu_item {
-  border-radius: 4px;
-  padding: 6px 8px;
-}
-.flexlayout__popup_menu_item:hover {
-  background-color: var(--color-1);
-}
-
-/*# sourceMappingURL=alpha_dark.css.map */

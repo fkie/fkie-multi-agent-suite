@@ -14,12 +14,10 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
-
 import { levelColors } from "@/renderer/components/UI/Colors";
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
 
 // const VtScroller = forwardRef<HTMLDivElement, TableContainerProps>(function VtScroller(props, ref) {
@@ -54,7 +52,6 @@ function exportLogs(logs: LogEvent[]): void {
 
 export default function LoggingPanel(): React.JSX.Element {
   const logCtx = useLoggingContext();
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const { value: logLevel, set: setLogLevel } = useAppState<LoggingLevel>("logging", "level", LoggingLevel.INFO, {
     version: 1,
     migrateFrom: {
@@ -187,7 +184,7 @@ export default function LoggingPanel(): React.JSX.Element {
   }
 
   return (
-    <Stack direction="column" spacing={1} sx={{ backgroundColor: backgroundColor, height: "100%" }}>
+    <Stack direction="column" spacing={1} sx={{ height: "100%" }}>
       <Stack direction="row" spacing={0.5}>
         <SearchBar
           onSearch={(value) => {
@@ -253,7 +250,6 @@ export default function LoggingPanel(): React.JSX.Element {
         // useWindowScroll
         style={{
           overflow: "auto",
-          backgroundColor: backgroundColor,
         }}
         data={logCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))}
         components={VirtuosoTableComponents}

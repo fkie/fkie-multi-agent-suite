@@ -1,13 +1,12 @@
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tooltip } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useRef, useState } from "react";
-
-import { useSetting } from "@/renderer/hooks/useSetting";
 import DraggablePaper from "../UI/DraggablePaper";
 import About from "./About";
 
 export default function AboutModal(): React.JSX.Element {
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [open, setOpen] = useState(false);
   function handleOpen(): void {
     setOpen(true);

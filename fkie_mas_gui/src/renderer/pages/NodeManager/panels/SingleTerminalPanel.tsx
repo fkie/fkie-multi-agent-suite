@@ -33,7 +33,6 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
   const [sessionId, setSessionId] = useState(provider.id);
   const [errorHighlighting, setErrorHighlighting] = useState(false);
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [error, setError] = useState<string | undefined>();
 
   const initializeTerminal = useCallback(
@@ -130,7 +129,6 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
         minHeight: 0,
         // border must not add to height: 100%
         boxSizing: "border-box",
-        backgroundColor: backgroundColor,
       };
       if (providerId && colorizeHosts) {
         return {
@@ -142,7 +140,7 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
       }
       return base;
     },
-    [providerId, backgroundColor, colorizeHosts, rosCtx.providerColor]
+    [providerId, colorizeHosts, rosCtx.providerColor]
   );
 
   const createTerminalView = useMemo(() => {

@@ -26,6 +26,7 @@ import {
   TAutoUpdateManager,
   TCommandExecutor,
   TCommandLine,
+  TDialogManagerApi,
   TEditorConfig,
   TEditorManager,
   TerminalCloseCallback,
@@ -245,13 +246,19 @@ if (process.contextIsolated) {
     } as TTerminalManager);
 
     contextBridge.exposeInMainWorld("dialogManager", {
-      openFile: (path: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.openFile, path);
+      openFile: (defaultPath: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.openFile, defaultPath);
       },
-      openDirectory: (path: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.openDirectory, path);
+      openDirectory: (defaultPath: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.openDirectory, defaultPath);
       },
-    });
+      readTextFile: (filePath: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.readTextFile, filePath);
+      },
+      listDirectory: (dirPath: string, extension: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.listDirectory, dirPath, extension);
+      },
+    } satisfies TDialogManagerApi);
   } catch (error) {
     console.error(error);
   }

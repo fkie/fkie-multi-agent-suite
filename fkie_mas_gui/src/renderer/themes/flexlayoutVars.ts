@@ -1,0 +1,85 @@
+import { toRgba } from "./colorUtils";
+import { AppTheme } from "./cosmicTheme";
+
+/** --color-1 ... --color-6 are taken from these neutral_N entries. */
+const FLEX_NEUTRAL_INDEX = [2, 4, 5, 6, 7, 9] as const;
+
+export function buildFlexlayoutVars(theme: AppTheme, fontSize: number): Record<string, string> {
+  const c = theme.colors;
+  const dark = theme.mode === "dark";
+  const vars: Record<string, string> = {
+    "--color-text": c.text,
+    "--color-background": c.background,
+    "--color-base": c.neutral[1],
+    "--color-drag1": c.accent,
+    "--color-drag2": c.success,
+    "--color-drag1-background": toRgba(c.accent, 0.15),
+    "--color-drag2-background": toRgba(c.success, 0.1),
+
+    "--font-size": `${fontSize}px`, // the unit is required
+
+    "--color-overflow": "var(--color-5)",
+    "--color-icon": "var(--color-5)",
+
+    "--color-tabset-background": "var(--color-1)",
+    "--color-tabset-background-selected": "var(--color-1)",
+    "--color-tabset-background-maximized": "var(--color-1)",
+    "--color-tabset-divider-line": "var(--color-2)",
+
+    "--color-border-tab-content": "var(--color-1)",
+    "--color-border-background": "var(--color-1)",
+    "--color-border-divider-line": "var(--color-2)",
+
+    "--color-tab-content": "var(--color-background)",
+    "--color-tab-selected": c.accent,
+    "--color-tab-selected-background": "var(--color-background)",
+    "--color-tab-unselected": "var(--color-5)",
+    "--color-tab-unselected-background": "transparent",
+    "--color-tab-textbox": "var(--color-text)",
+    "--color-tab-textbox-background": "var(--color-background)",
+
+    "--color-border-tab-selected": c.accent,
+    "--color-border-tab-selected-background": "var(--color-background)",
+    "--color-border-tab-unselected": "var(--color-5)",
+    "--color-border-tab-unselected-background": "var(--color-1)",
+
+    "--color-splitter": "var(--color-1)",
+    "--color-splitter-hover": dark ? "var(--color-3)" : "var(--color-4)",
+    "--color-splitter-drag": "var(--color-4)",
+    "--color-splitter-handle": "var(--color-3)",
+
+    "--color-drag-rect-border": "var(--color-3)",
+    "--color-drag-rect-background": "var(--color-background)",
+    "--color-drag-rect": "var(--color-text)",
+
+    "--color-popup-border": "var(--color-2)",
+    "--color-popup-unselected": "var(--color-text)",
+    "--color-popup-unselected-background": "var(--color-background)",
+    "--color-popup-selected": c.accent,
+    "--color-popup-selected-background": "var(--color-1)",
+
+    "--color-edge-marker": "var(--color-3)",
+    "--color-edge-icon": dark ? "var(--color-5)" : "var(--color-6)",
+
+    "--color-mini-scroll-indicator": dark ? "rgba(255, 255, 255, 0.1)" : "rgba(0, 0, 0, 0.1)",
+    "--color-mini-scroll-indicator-hovered": dark ? "rgba(255, 255, 255, 0.3)" : "rgba(0, 0, 0, 0.3)",
+
+    "--color-toolbar-button-hover": "var(--color-2)",
+    "--tab-button-radius": `${theme.radii.m}px`,
+    "--border-button-radius": `${theme.radii.s}px`,
+    "--color-float-window-header-background": "var(--color-tabset-background)",
+    // Replaces the hard-coded differences between the old dark and light CSS files
+    "--color-tab-divider": dark ? "var(--color-2)" : "var(--color-3)",
+    "--shadow-popup": dark
+      ? "0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.2)"
+      : "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+    "--shadow-border-button-selected": dark ? "0 1px 2px rgba(0, 0, 0, 0.2)" : "0 1px 2px rgba(0, 0, 0, 0.05)",
+    // Keeps the previous behaviour (dark: compact, light: wide). Unify if not wanted.
+    "--tab-button-padding": dark ? "1px 6px" : "1px 12px",
+  };
+
+  FLEX_NEUTRAL_INDEX.forEach((index, i) => {
+    vars[`--color-${i + 1}`] = c.neutral[index];
+  });
+  return vars;
+}

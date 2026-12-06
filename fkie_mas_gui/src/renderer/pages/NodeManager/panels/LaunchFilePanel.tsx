@@ -3,8 +3,6 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, AlertTitle, Box, Chip, ListItem, ListItemButton, ListItemText, Stack, Typography } from "@mui/material";
 import { SimpleTreeView, TreeItem } from "@mui/x-tree-view";
 import { List, type RowComponentProps } from "react-window";
-
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LaunchContent, LaunchNodeInfo } from "@/renderer/models";
 
 type NodeRowProps = {
@@ -38,7 +36,6 @@ interface LaunchFilePanelProps {
 export default function LaunchFilePanel(props: LaunchFilePanelProps): React.JSX.Element {
   const { launchContent } = props;
 
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const nodes: LaunchNodeInfo[] = launchContent.nodes?.filter((e) => !e.composable_container) || [];
   const composableNodes: TComposableNodes[] = (launchContent.nodes || [])
     .filter((e: LaunchNodeInfo) => e.composable_container && e.composable_container !== e.node_name)
@@ -67,7 +64,7 @@ export default function LaunchFilePanel(props: LaunchFilePanelProps): React.JSX.
   return (
     <Box
       // width="100%"
-      sx={{ height: "100%", overflow: "auto", backgroundColor: backgroundColor }}
+      sx={{ height: "100%", overflow: "auto" }}
     >
       <Stack spacing={1}>
         <Stack direction="row" spacing={1}>

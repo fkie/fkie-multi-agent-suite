@@ -142,8 +142,8 @@ const RestartNodesAlertComponent = forwardRef<HTMLDivElement, RestartNodesCompon
 
               <Button
                 size="small"
-                color="success"
-                variant="contained"
+                color="primary"
+                variant="outlined"
                 onClick={() => {
                   handleDismiss();
                   onReload?.(provider.id, checked);

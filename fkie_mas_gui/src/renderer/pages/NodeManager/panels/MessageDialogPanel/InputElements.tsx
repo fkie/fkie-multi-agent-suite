@@ -16,7 +16,6 @@ import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/Accord
 import { blue } from "@mui/material/colors";
 import { styled } from "@mui/material/styles";
 import React, { useCallback, useEffect, useState } from "react";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { TRosMessageStruct } from "@/renderer/models";
 import BoolInput from "./BoolInput";
 import StringInput from "./StringInput";
@@ -92,7 +91,6 @@ export default function InputElements(props: InputElementsProps): React.JSX.Elem
     expanded || (messageStruct.type !== "std_msgs/Header" && messageStruct.type !== "builtin_interfaces/Time")
   );
   const [useNow, setUseNow] = useState<boolean>(messageStruct.useNow || false);
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     if (messageStruct?.value !== undefined) {
@@ -215,7 +213,7 @@ export default function InputElements(props: InputElementsProps): React.JSX.Elem
           }}
           sx={{ display: `${isVisible}` }}
         >
-          <Stack direction="row" sx={{ backgroundColor: backgroundColor, alignItems: "center" }}>
+          <Stack direction="row" sx={{ alignItems: "center" }}>
             <AccordionSummary
               // aria-controls="ttyd_panel-content"
               id={`accordion-summary-${idSuffix}`}

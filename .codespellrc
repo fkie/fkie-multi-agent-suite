@@ -1,0 +1,3 @@
+[codespell]
+# Words are compared case-insensitively
+ignore-words-list = provid,indentaction

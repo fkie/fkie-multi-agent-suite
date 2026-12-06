@@ -22,6 +22,7 @@ import TuneIcon from "@mui/icons-material/Tune";
 import WysiwygIcon from "@mui/icons-material/Wysiwyg";
 
 import { Badge, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import {
   Action,
   Actions,
@@ -38,7 +39,6 @@ import {
 } from "flexlayout-react";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
 // import ExternalAppsModal from "@/renderer/components/ExternalAppsModal/ExternalAppsModal";
 import { LAYOUT_TAB_LIST, LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { DomainFlexLayout } from "@/renderer/components/layout/DomainFlexLayout";
@@ -140,7 +140,7 @@ export default function NodeManager(): React.JSX.Element {
   const { setLayoutModel } = navCtx; // useState setter -> stable reference
 
   const [tabFullName] = useSetting<boolean>("tabFullName");
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [openAsPopout] = useSetting<boolean>("openAsPopout");
   const [resetLayout, setResetLayout] = useSetting<boolean>("resetLayout");
   const [dedicatedTabsFor, setDedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");

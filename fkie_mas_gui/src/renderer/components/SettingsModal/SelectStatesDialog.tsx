@@ -188,7 +188,7 @@ export function SelectStatesDialog({
         <Button onClick={onClose}>Cancel</Button>
         <Button
           onClick={onConfirm}
-          variant="contained"
+          variant="outlined"
           color={confirmColor}
           startIcon={resolvedConfirmIcon}
           disabled={disableConfirm}

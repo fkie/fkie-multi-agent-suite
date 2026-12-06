@@ -10,12 +10,11 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
+import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { useCallback } from "react";
-
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { getFileName, LaunchContent } from "@/renderer/models";
 
 function compareLaunchFiles(a: LaunchContent, b: LaunchContent): number {
@@ -49,7 +48,7 @@ export default function LaunchFileList(props: LaunchFileListProps): React.JSX.El
 
   const navCtx = useNavigationContext();
   const logCtx = useLoggingContext();
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
 
   /**
    * Create and open a new panel with a [FileEditorPanel] for a given file path and host

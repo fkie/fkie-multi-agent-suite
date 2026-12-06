@@ -27,7 +27,7 @@ import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/Accord
 import { styled } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 
-import { BUTTON_LOCATIONS, ISettingsParam } from "@/renderer/context/SettingsContext";
+import { BUTTON_LOCATIONS, ISettingsParam, SettingsRendererId } from "@/renderer/context/SettingsContext";
 import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
 import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
@@ -35,6 +35,8 @@ import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import { JSONValue } from "@/types";
 import SearchBar from "../UI/SearchBar";
 import { SelectStatesDialog } from "./SelectStatesDialog";
+import ThemeSettings from "./ThemeSettings";
+import ThemeSettingsFolder from "./ThemeSettingsFolder";
 
 const icon = <CheckBoxOutlineBlankIcon fontSize="small" />;
 const checkedIcon = <CheckBoxIcon fontSize="small" />;
@@ -54,7 +56,7 @@ const Accordion = styled((props: AccordionProps) => <MuiAccordion disableGutters
 const AccordionSummary = styled((props: AccordionSummaryProps) => (
   <MuiAccordionSummary expandIcon={<ArrowForwardIosSharpIcon sx={{ fontSize: "0.9rem" }} />} {...props} />
 ))(({ theme }) => ({
-  backgroundColor: "rgba(0, 0, 0, .03)",
+  backgroundColor: "rgba(0, 0, 0, .15)",
   flexDirection: "row-reverse",
   "& .MuiAccordionSummary-expandIconWrapper.Mui-expanded": {
     transform: "rotate(90deg)",
@@ -71,10 +73,22 @@ const AccordionSummary = styled((props: AccordionSummaryProps) => (
 }));
 
 const AccordionDetails = styled(MuiAccordionDetails)(({ theme }) => ({
-  backgroundColor: theme.palette.background.default,
   padding: theme.spacing(2),
   borderTop: "1px solid rgba(0, 0, 0, .125)",
 }));
+
+/** Registry of custom renderers referenced by ISettingsParam.renderer */
+const CUSTOM_RENDERERS: Record<SettingsRendererId, () => React.JSX.Element> = {
+  theme: () => <ThemeSettings />,
+  themeFolder: () => <ThemeSettingsFolder />,
+};
+
+/** Matches the (lower-cased) filter against name, label and keywords of a param */
+function matchesFilter(name: string, param: ISettingsParam, filter: string): boolean {
+  if (filter.length <= 1) return true;
+  const haystack = [name, param.label ?? "", ...(param.keywords ?? [])];
+  return haystack.some((s) => s.toLocaleLowerCase().includes(filter));
+}
 
 interface ExportPayload {
   _meta: {
@@ -122,7 +136,10 @@ export default function GuiPanel(): React.JSX.Element {
 
   // State for reset selection
   const [resetSettings, setResetSettings] = useState(true);
-  const [resetSelectedNamespaces, setResetSelectedNamespaces] = useState<Set<string>>(() => new Set(namespaces));
+  // Do not preselect "themes": imported user themes should survive a reset
+  const [resetSelectedNamespaces, setResetSelectedNamespaces] = useState<Set<string>>(
+    () => new Set(namespaces.filter((ns) => ns !== "themes"))
+  );
 
   function handleChange(panel: string): void {
     if (expanded.includes(panel)) {
@@ -132,11 +149,11 @@ export default function GuiPanel(): React.JSX.Element {
     }
   }
 
-  function createGroups(): void {
+  const createGroups = useCallback((): void => {
     const groupedDict: { [group: string]: { name: string; param: ISettingsParam }[] } = {};
     for (const item of settingsCtx.getParamList()) {
       values[item.name] = settingsCtx.get(item.name);
-      if (filter.length <= 1 || item.name.toLocaleLowerCase().includes(filter)) {
+      if (matchesFilter(item.name, item.param, filter)) {
         const group = item.param.group ? item.param.group : "Application";
         if (group !== "hidden") {
           if (!groupedDict[group]) {
@@ -151,11 +168,12 @@ export default function GuiPanel(): React.JSX.Element {
       newGrouped.push({ group: key, params: groupedDict[key], forceExpanded: filter.length > 1 });
     }
     setGrouped(newGrouped);
-  }
+  }, [values, settingsCtx.getParamList, settingsCtx.get, filter]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: settingsCtx, filter are trigger
   useEffect(() => {
     createGroups();
-  }, [settingsCtx, filter]);
+  }, [settingsCtx, filter, createGroups]);
 
   /* ================ Export ================ */
 
@@ -288,7 +306,7 @@ export default function GuiPanel(): React.JSX.Element {
       // Import settings
       if (importSettings && importPreview.settings) {
         const settingsPayload = JSON.stringify({
-          _meta: { type: "settings", version: importPreview._meta.version },
+          _meta: { type: "settings", version: importPreview._meta.version ?? 2 },
           data: importPreview.settings,
         });
         const { imported, skipped } = await settingsCtx.importSettings(settingsPayload);
@@ -476,7 +494,7 @@ export default function GuiPanel(): React.JSX.Element {
             return (
               <Accordion
                 key={`${group}-accordion`}
-                expanded={expanded.includes(group) || (forceExpanded && filter.length > 1)}
+                expanded={expanded.includes(group) || forceExpanded}
                 onChange={() => handleChange(group)}
               >
                 <AccordionSummary aria-controls={`${group}-content`} id={`${group}-header`}>
@@ -484,7 +502,13 @@ export default function GuiPanel(): React.JSX.Element {
                 </AccordionSummary>
                 <AccordionDetails>
                   <Stack spacing={"0.7em"} sx={{ margin: 0 }}>
+                    {/* removed: {group === "Appearance" && <ThemeSettings />} */}
                     {params.map(({ name, param }) => {
+                      // Custom renderer (e.g. ThemeSettings) instead of the generic input
+                      if (param.renderer) {
+                        const Renderer = CUSTOM_RENDERERS[param.renderer];
+                        return Renderer ? <Renderer key={`opt-${name}-custom`} /> : null;
+                      }
                       if (Array.isArray(param.options)) {
                         return (
                           <Stack
@@ -760,7 +784,7 @@ export default function GuiPanel(): React.JSX.Element {
                             <Button
                               key={`button-${param.label}`}
                               // helperText={param.description}
-                              variant="contained"
+                              variant="outlined"
                               size="small"
                               onClick={() => settingsCtx.set(name, true)}
                             >
