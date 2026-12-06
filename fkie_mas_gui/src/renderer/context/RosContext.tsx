@@ -634,7 +634,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
 
   const startConfig = useCallback(
     async (config: ProviderLaunchConfiguration, connectConfig: ConnectConfig | null = null): Promise<boolean> => {
-      console.log(`start provider with config: ${JSON.stringify(config)}`);
+      logCtx.debug("Start provider with config", JSON.stringify(config));
       let allStarted = true;
       try {
         const isLocal = isLocalHost(config.params.host);
@@ -650,10 +650,10 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
           );
 
         // ── Resolve or create provider ─────────────────────────
-        let provider: Provider | null = getProviderByHosts([config.params.host], port, null) as Provider | null;
-        if (!provider) {
-          console.log(`startConfig: ${config.params.domainId}`);
-          provider = new Provider(
+        const existing = getProviderByHosts([config.params.host], port, null);
+        const provider: Provider =
+          existing ??
+          new Provider(
             logCtxRef,
             settingsCtxRef,
             config.params.host,
@@ -662,9 +662,12 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
             config.params.domainId,
             config.params.useSSL
           );
-          provider.isLocalHost = isLocal;
-          provider.startConfiguration = config;
+        // make sure the start configuration is stored on existing providers as well
+        provider.startConfiguration = config;
 
+        if (!existing) {
+          logCtx.debug(`startConfig: new provider for domain ${config.params.domainId}`);
+          provider.isLocalHost = isLocal;
           if (isLocal) {
             const info = systemInfoRef.current;
             if (info?.osInfo?.hostname) provider.addHosts([info.osInfo.hostname]);
@@ -676,9 +679,6 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
           providerColors.current.set(provider.id, colorFromHostname(provider.id));
           // enqueue provider; will later be added to providers state
           enqueueProvider(provider);
-        } else {
-          // make sure the start configuration is stored on existing providers as well
-          provider.startConfiguration = config;
         }
 
         if (!config.params.force.stop) {
@@ -744,7 +744,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
           await Promise.all(
             nodesToStop.map(async (node) => {
               logCtx.info(`Stopping running ${node.name} on host '${config.params.host}'`, "");
-              await provider?.stopNode(node.id);
+              await provider.stopNode(node.id);
             })
           );
           config.params.force.stop = false;
