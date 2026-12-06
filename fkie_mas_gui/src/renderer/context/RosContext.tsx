@@ -151,6 +151,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
   const systemInfoRef = useAlwaysCurrentRef<TSystemInfo | null>(systemInfo);
   const showReloadRef = useAlwaysCurrentRef(showSnackbarReloadLaunchNotification);
   const showBinaryRef = useAlwaysCurrentRef(showSnackbarBinaryChangedNotification);
+  const dedicatedTabsForRef = useAlwaysCurrentRef(dedicatedTabsFor);
   const addQueueRef = useRef<Provider[]>([]);
 
   // ─────────────────────────────────────────────
@@ -238,14 +239,14 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
   /** Return all providers that are on localhost. */
   const getLocalProvider = useCallback((): Provider[] => {
     return providersRef.current.filter((p) => p.isLocalHost);
-  }, [providersRef.current]);
+  }, [providersRef]);
 
   /** Return the display name of a provider. */
   const getProviderName = useCallback(
     (providerId: string): string => {
       return providersRef.current.find((p) => p.id === providerId)?.name() ?? "";
     },
-    [providersRef.current]
+    [providersRef]
   );
 
   /** Add a provider if not already registered. */
@@ -261,57 +262,50 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
 
   /** Remove all disconnected providers that were not created by the user. */
   const clearProviders = useCallback((): void => {
-    const connectedUserIds = providersRef.current
+    const current = providersRef.current;
+    const connectedUserIds = current
       .filter((p) => p.isCreatedByUser() && p.connectionState === ConnectionState.STATES.CONNECTED)
       .map((p) => p.id);
-    setProviders((prev) => {
-      let filtered = false;
-      const newList = prev.filter((p) => {
-        if (
+
+    // side effects (cleanDiscoverer, close) run once, outside of the updater
+    const toRemove = current.filter(
+      (p) =>
+        !(
           p.isCreatedByUser() ||
           p.cleanDiscoverer(connectedUserIds).length > 0 ||
           p.connectionState === ConnectionState.STATES.CONNECTED
-        ) {
-          return true;
-        }
-        filtered = true;
-        p.close();
-        return false;
-      });
-      return filtered ? newList : prev;
-    });
-  }, [providersRef.current]);
+        )
+    );
+    if (toRemove.length === 0) return;
+
+    for (const p of toRemove) p.close();
+    const ids = new Set(toRemove.map((p) => p.id));
+    setProviders((prev) => prev.filter((p) => !ids.has(p.id)));
+  }, [providersRef]);
 
   /** Close the connection to all registered providers. */
   const closeProviders = useCallback((): void => {
     for (const p of providersRef.current) {
       p.close();
     }
-  }, [providersRef.current]);
+  }, [providersRef]);
 
   /** Remove a provider by id and close its connection. */
   const removeProvider = useCallback(
     (providerId: string): void => {
       logCtx.debug(`Remove provider ${providerId}`, "");
+      for (const p of providersRef.current) {
+        if (p.id === providerId) p.close();
+      }
       setMapProviderRosNodes((prev) => {
-        // Copy previous provider → nodes map
+        if (!prev.has(providerId)) return prev; // no re-render if nothing changes
         const newMap = new Map<string, RosNode[]>(prev);
-        // Remove entries for this provider
         newMap.delete(providerId);
         return newMap;
       });
-
-      setProviders((prev) =>
-        prev.filter((p) => {
-          if (p.id === providerId) {
-            p.close();
-            return false;
-          }
-          return true;
-        })
-      );
+      setProviders((prev) => prev.filter((p) => p.id !== providerId));
     },
-    [logCtx]
+    [logCtx, providersRef]
   );
 
   // ─────────────────────────────────────────────
@@ -549,30 +543,33 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
   /** Refresh all user-created providers; reconnect any that have become unreachable. */
   const refreshProviderList = useCallback(
     (startConfigurations: TProviderLaunchParams[]): void => {
-      setProviders((prev) => {
-        return prev.filter((p) => {
-          if (!p.isCreatedByUser()) {
-            p.close();
-            return false;
-          }
-          try {
-            p.updateProviderList();
-            p.getDaemonVersion().catch((err) => {
-              logCtx.debug(`refreshProvider ${p.name()} failed`, JSON.stringify(err));
-              connectToProvider(p);
-            });
-            p.updateSystemWarnings();
-          } catch (error: unknown) {
-            logCtx.debug("refreshProviderList failed", JSON.stringify(error));
-          }
-          return true;
-        });
-      });
+      const keep: Provider[] = [];
+      const drop: Provider[] = [];
+      for (const p of providersRef.current) (p.isCreatedByUser() ? keep : drop).push(p);
+
+      for (const p of drop) p.close();
+      for (const p of keep) {
+        try {
+          p.updateProviderList();
+          p.getDaemonVersion().catch((err) => {
+            logCtx.debug(`refreshProvider ${p.name()} failed`, JSON.stringify(err));
+            connectToProvider(p);
+          });
+          p.updateSystemWarnings();
+        } catch (error: unknown) {
+          logCtx.debug("refreshProviderList failed", JSON.stringify(error));
+        }
+      }
+      if (drop.length > 0) {
+        const ids = new Set(drop.map((p) => p.id));
+        setProviders((prev) => prev.filter((p) => !ids.has(p.id)));
+      }
+
       for (const config of startConfigurations) {
         connect(config, true, "");
       }
     },
-    [connectToProvider, logCtx, connect]
+    [connectToProvider, connect, logCtx, providersRef]
   );
 
   // ─────────────────────────────────────────────
@@ -1094,18 +1091,15 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       `trigger provider removed: ${data.provider.rosState.name}`,
       `RosState details: ${JSON.stringify(data.provider.rosState)}`
     );
-    setProviders((prev) =>
-      prev.filter((p) => {
-        if (
-          p.isCreatedByUser() ||
-          (data.provider.connection.port !== p.connection.port && data.provider.connection.host !== p.connection.host)
-        ) {
-          return true;
-        }
-        p.close();
-        return false;
-      })
+    const toRemove = providersRef.current.filter(
+      (p) =>
+        !p.isCreatedByUser() &&
+        (data.provider.connection.port === p.connection.port || data.provider.connection.host === p.connection.host)
     );
+    if (toRemove.length === 0) return;
+    for (const p of toRemove) p.close();
+    const ids = new Set(toRemove.map((p) => p.id));
+    setProviders((prev) => prev.filter((p) => !ids.has(p.id)));
   });
 
   useCustomEventListener(EVENT_PROVIDER_PATH_EVENT, (data: EventProviderPathEvent) => {
@@ -1169,37 +1163,27 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
   useCustomEventListener(
     EVENT_PROVIDER_STATE,
     (data: EventProviderState) => {
-      const { provider, newState /*, oldState, details */ } = data;
+      const { provider, newState } = data;
       switch (newState) {
-        case ConnectionState.STATES.CONNECTED:
+        case ConnectionState.STATES.CONNECTED: {
           provider.triggeredByAutoConnect = false;
           if (provider.connection.domainId !== -1) {
-            console.log(`CONNECTED: ${provider.id}`);
-            console.log(`ADD TAB: ${LAYOUT_TABS.DOMAIN}, id: ${LAYOUT_TABS.DOMAIN}-${provider.connection.domainId}`);
-            if (dedicatedTabsFor === "HOSTS") {
-              emitOpenComponent({
-                id: `${LAYOUT_TABS.DOMAIN}-${provider.id}`,
-                title: `${provider.name()}`,
-                component: LAYOUT_TABS.DOMAIN,
-                closable: false,
-                toNodeId: LAYOUT_TAB_SETS.CENTER, // panel or tab id where to place the new tab
-                config: { contentId: { providerId: provider.id } },
-              });
-            } else {
-              emitOpenComponent({
-                id: `${LAYOUT_TABS.DOMAIN}-${provider.connection.domainId}`,
-                title: `Domain ${provider.connection.domainId}`,
-                component: LAYOUT_TABS.DOMAIN,
-                closable: false,
-                toNodeId: LAYOUT_TAB_SETS.CENTER, // panel or tab id where to place the new tab
-                config: { contentId: { domainId: provider.connection.domainId } },
-              });
-            }
+            const byHost = dedicatedTabsForRef.current === "HOSTS";
+            const tabKey = byHost ? provider.id : provider.connection.domainId;
+            logCtx.debug(`Provider connected: ${provider.id}`, `Add tab: ${LAYOUT_TABS.DOMAIN}-${tabKey}`);
+            emitOpenComponent({
+              id: `${LAYOUT_TABS.DOMAIN}-${tabKey}`,
+              title: byHost ? `${provider.name()}` : `Domain ${provider.connection.domainId}`,
+              component: LAYOUT_TABS.DOMAIN,
+              closable: false,
+              toNodeId: LAYOUT_TAB_SETS.CENTER, // panel or tab id where to place the new tab
+              config: { contentId: byHost ? { providerId: provider.id } : { domainId: provider.connection.domainId } },
+            });
           }
           clearProviders();
           break;
+        }
         case ConnectionState.STATES.CLOSED:
-          // mapProviderRosNodesRef.current.set(provider.id, []);
           clearProviders();
           break;
         case ConnectionState.STATES.AUTHZ:
@@ -1207,16 +1191,14 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
         case ConnectionState.STATES.UNSUPPORTED:
         case ConnectionState.STATES.UNREACHABLE:
         case ConnectionState.STATES.ERRORED:
-          if (provider.triggeredByAutoConnect) {
-            removeProvider(provider.id);
-          }
+          if (provider.triggeredByAutoConnect) removeProvider(provider.id);
           clearProviders();
           break;
         default:
           break;
       }
     },
-    [setProviders]
+    [clearProviders, removeProvider, logCtx, dedicatedTabsForRef]
   );
 
   useCustomEventListener(EVENT_PROVIDER_WARNINGS, (data: EventProviderWarnings) => {
