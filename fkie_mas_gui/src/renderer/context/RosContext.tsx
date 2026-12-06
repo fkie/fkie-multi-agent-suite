@@ -135,7 +135,6 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
   const [initialized, setInitialized] = useState(false);
   const [rosInfo, setRosInfo] = useState<TRosInfo | null>(null);
   const [systemInfo, setSystemInfo] = useState<TSystemInfo | null>(null);
-  const [providersAddQueue, setProvidersAddQueue] = useState<Provider[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [showSnackbarReloadLaunchNotification, setShowSnackbarReloadLaunchNotification] = useState<boolean>(true);
   const [showSnackbarBinaryChangedNotification, setShowSnackbarBinaryChangedNotification] = useState<boolean>(true);
@@ -143,15 +142,16 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
 
   const providerColors = useRef<Map<string, string>>(new Map());
   const [dedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
+  const [queueTick, setQueueTick] = useState(0);
 
   // ── Stable refs (avoids stale-closure bugs in callbacks / event handlers) ──
   const logCtxRef = useAlwaysCurrentRef(logCtx);
   const settingsCtxRef = useAlwaysCurrentRef(settingsCtx);
   const providersRef = useAlwaysCurrentRef<Provider[]>(providers);
-  const providersAddQueueRef = useAlwaysCurrentRef<Provider[]>(providersAddQueue);
   const systemInfoRef = useAlwaysCurrentRef<TSystemInfo | null>(systemInfo);
   const showReloadRef = useAlwaysCurrentRef(showSnackbarReloadLaunchNotification);
   const showBinaryRef = useAlwaysCurrentRef(showSnackbarBinaryChangedNotification);
+  const addQueueRef = useRef<Provider[]>([]);
 
   // ─────────────────────────────────────────────
   // Provider Node state helpers
@@ -200,15 +200,22 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
     [systemInfoRef]
   );
 
+  /** Add a provider to the queue. With `unique` an entry with the same id is skipped. */
+  const enqueueProvider = useCallback((provider: Provider, unique = false): boolean => {
+    if (unique && addQueueRef.current.some((p) => p.id === provider.id)) return false;
+    addQueueRef.current.push(provider);
+    setQueueTick((t) => t + 1);
+    return true;
+  }, []);
+
   /** Return a provider by id. By default also returns unavailable providers. */
   const getProviderById = useCallback(
     (providerId: string | undefined, includeNotAvailable = true): Provider | undefined => {
       if (!providerId) return undefined;
-      const found = providersRef.current.find((p) => (p.isAvailable() || includeNotAvailable) && p.id === providerId);
-      if (found) return found;
-      return providersAddQueueRef.current.find((p) => (p.isAvailable() || includeNotAvailable) && p.id === providerId);
+      const match = (p: Provider) => (p.isAvailable() || includeNotAvailable) && p.id === providerId;
+      return providersRef.current.find(match) ?? addQueueRef.current.find(match);
     },
-    [providersRef, providersAddQueueRef]
+    [providersRef]
   );
 
   /**
@@ -222,12 +229,10 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
         return hosts.some((h) => p.hostnames?.includes(h));
       });
       if (found) return found;
-      if (defaultValue !== null) {
-        setProvidersAddQueue((prev) => [...prev, defaultValue]);
-      }
+      if (defaultValue !== null) enqueueProvider(defaultValue);
       return defaultValue;
     },
-    [providersRef.current]
+    [providersRef, enqueueProvider]
   );
 
   /** Return all providers that are on localhost. */
@@ -401,56 +406,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
           return { success: false, error: `Could not load file: ${reply.status.msg}`, reply };
       }
     },
-    [logCtx]
-  );
-
-  /** Reload a launch file: unload then re-load with the last known arguments. */
-  const reloadLaunchFile = useCallback(
-    async (providerId: string, modifiedFile: string): Promise<void> => {
-      if (!LAUNCH_FILE_EXTENSIONS.some((ext) => modifiedFile.includes(ext))) return;
-
-      const provider = getProviderById(providerId);
-      if (!provider) return;
-
-      const filteredLaunchFile = provider.launchFiles?.find((lf) => lf.path === modifiedFile);
-      const args: LaunchArgument[] = filteredLaunchFile?.args ?? [];
-
-      const result = await launchFile(provider, modifiedFile, args, true);
-
-      if (result.success) {
-        logCtx.success(
-          `Launch file [${getFileName(modifiedFile)}] reloaded`,
-          `File: ${modifiedFile}`,
-          `${getFileName(modifiedFile)} reloaded`
-        );
-        if (result.reply?.changed_nodes && result.reply.changed_nodes.length > 0) {
-          emitCustomEvent(
-            EVENT_PROVIDER_NODE_BINARY_MODIFIED,
-            new EventProviderNodeBinaryModified(provider, result.reply.changed_nodes)
-          );
-          enqueueSnackbar("Configuration changed!", {
-            persist: true,
-            anchorOrigin: { vertical: "top", horizontal: "right" },
-            preventDuplicate: true,
-            content: (key, message) =>
-              createRestartNodesAlertComponent(
-                key,
-                `${message}`,
-                provider,
-                result.reply?.changed_nodes ?? [],
-                modifiedFile
-              ),
-          });
-        }
-      } else {
-        logCtx.error(
-          `Launch file error: ${result.error}`,
-          `Provider: ${provider.name()} File: ${modifiedFile}`,
-          "not reloaded"
-        );
-      }
-    },
-    [getProviderById, launchFile, logCtx, enqueueSnackbar]
+    [logCtx, enqueueSnackbar]
   );
 
   // ─────────────────────────────────────────────
@@ -562,6 +518,34 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
     [getProviderByHosts, isLocalHost, logCtx]
   );
 
+  const connect = useCallback(
+    (configParams: TProviderLaunchParams, triggeredByAutoConnect: boolean, additionalInfo: string) => {
+      const provider = new Provider(
+        logCtxRef,
+        settingsCtxRef,
+        configParams.host,
+        configParams.rosVersion,
+        configParams.port,
+        configParams.domainId,
+        configParams.useSSL
+      );
+      // skip duplicates before any side effect happens
+      if (addQueueRef.current.some((p) => p.id === provider.id)) return;
+
+      provider.additionInfo = additionalInfo;
+      provider.isLocalHost = isLocalHost(provider.connection.host);
+      provider.startConfiguration = new ProviderLaunchConfiguration(configParams);
+      provider.triggeredByAutoConnect = triggeredByAutoConnect;
+      providerColors.current.set(provider.id, colorFromHostname(provider.id));
+      enqueueProvider(provider, true);
+
+      provider.init().catch((err: unknown) => {
+        logCtxRef.current.debug(`Init of provider [${provider.name()}] failed`, JSON.stringify(err));
+      });
+    },
+    [logCtxRef, settingsCtxRef, isLocalHost, enqueueProvider]
+  );
+
   /** Refresh all user-created providers; reconnect any that have become unreachable. */
   const refreshProviderList = useCallback(
     (startConfigurations: TProviderLaunchParams[]): void => {
@@ -588,7 +572,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
         connect(config, true, "");
       }
     },
-    [connectToProvider, logCtx]
+    [connectToProvider, logCtx, connect]
   );
 
   // ─────────────────────────────────────────────
@@ -694,7 +678,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
           }
           providerColors.current.set(provider.id, colorFromHostname(provider.id));
           // enqueue provider; will later be added to providers state
-          setProvidersAddQueue((prev) => [...prev, provider as Provider]);
+          enqueueProvider(provider);
         } else {
           // make sure the start configuration is stored on existing providers as well
           provider.startConfiguration = config;
@@ -825,7 +809,17 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       }
       return allStarted;
     },
-    [connectToProvider, getProviderByHosts, isLocalHost, logCtx, logCtxRef, settingsCtxRef, startService, systemInfoRef]
+    [
+      connectToProvider,
+      getProviderByHosts,
+      isLocalHost,
+      logCtx,
+      logCtxRef,
+      settingsCtxRef,
+      startService,
+      systemInfoRef,
+      enqueueProvider,
+    ]
   );
 
   // ─────────────────────────────────────────────
@@ -975,29 +969,53 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
     [logCtx]
   );
 
-  const connect = useCallback(
-    (configParams: TProviderLaunchParams, triggeredByAutoConnect: boolean, additionalInfo: string) => {
-      const provider = new Provider(
-        logCtxRef,
-        settingsCtxRef,
-        configParams.host,
-        configParams.rosVersion,
-        configParams.port,
-        configParams.domainId,
-        configParams.useSSL
-      );
-      provider.additionInfo = additionalInfo;
-      providerColors.current.set(provider.id, colorFromHostname(provider.id));
-      setProvidersAddQueue((prev) => {
-        if (prev.find((p) => p.id === provider.id)) return prev;
-        provider.isLocalHost = isLocalHost(provider.connection.host);
-        provider.startConfiguration = new ProviderLaunchConfiguration(configParams);
-        provider.init();
-        provider.triggeredByAutoConnect = triggeredByAutoConnect;
-        return [...prev, provider];
-      });
+  /** Reload a launch file: unload then re-load with the last known arguments. */
+  const reloadLaunchFile = useCallback(
+    async (providerId: string, modifiedFile: string): Promise<void> => {
+      if (!LAUNCH_FILE_EXTENSIONS.some((ext) => modifiedFile.includes(ext))) return;
+
+      const provider = getProviderById(providerId);
+      if (!provider) return;
+
+      const filteredLaunchFile = provider.launchFiles?.find((lf) => lf.path === modifiedFile);
+      const args: LaunchArgument[] = filteredLaunchFile?.args ?? [];
+
+      const result = await launchFile(provider, modifiedFile, args, true);
+
+      if (result.success) {
+        logCtx.success(
+          `Launch file [${getFileName(modifiedFile)}] reloaded`,
+          `File: ${modifiedFile}`,
+          `${getFileName(modifiedFile)} reloaded`
+        );
+        if (result.reply?.changed_nodes && result.reply.changed_nodes.length > 0) {
+          emitCustomEvent(
+            EVENT_PROVIDER_NODE_BINARY_MODIFIED,
+            new EventProviderNodeBinaryModified(provider, result.reply.changed_nodes)
+          );
+          enqueueSnackbar("Configuration changed!", {
+            persist: true,
+            anchorOrigin: { vertical: "top", horizontal: "right" },
+            preventDuplicate: true,
+            content: (key, message) =>
+              createRestartNodesAlertComponent(
+                key,
+                `${message}`,
+                provider,
+                result.reply?.changed_nodes ?? [],
+                modifiedFile
+              ),
+          });
+        }
+      } else {
+        logCtx.error(
+          `Launch file error: ${result.error}`,
+          `Provider: ${provider.name()} File: ${modifiedFile}`,
+          "not reloaded"
+        );
+      }
     },
-    [logCtxRef, settingsCtxRef, isLocalHost]
+    [getProviderById, launchFile, logCtx, enqueueSnackbar, createRestartNodesAlertComponent]
   );
 
   const switchDedicatedTabs = useCallback(
@@ -1056,7 +1074,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
 
   useEffect(() => {
     switchDedicatedTabs(dedicatedTabsFor);
-  }, [dedicatedTabsFor]);
+  }, [dedicatedTabsFor, switchDedicatedTabs]);
 
   // ─────────────────────────────────────────────
   // Event listeners
@@ -1068,7 +1086,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       `RosState details: ${JSON.stringify(data.provider.rosState)}`
     );
     providerColors.current.set(data.provider.id, colorFromHostname(data.provider.id));
-    setProvidersAddQueue((prev) => [...prev, data.provider]);
+    enqueueProvider(data.provider);
   });
 
   useCustomEventListener(EVENT_PROVIDER_REMOVED, (data: EventProviderRemoved) => {
@@ -1215,46 +1233,44 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
 
   /** Auto-connect newly added providers that have no configuration yet. */
   useEffect(() => {
+    console.log("CONNECT Effect");
     for (const p of providers) {
       // Auto-connect only providers that were not started via startConfig
       if (p.connectionState === ConnectionState.STATES.UNKNOWN && !p.startConfiguration) {
         connectToProvider(p);
       }
     }
-  }, [providers]);
+  }, [providers, connectToProvider]);
 
   /** Process the provider add queue one entry at a time. */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: queueTick is only the trigger
   useEffect(() => {
-    if (providersAddQueue.length === 0) return;
+    const prov = addQueueRef.current.pop();
+    if (!prov) return;
 
-    // Immutably dequeue the last entry.
-    setProvidersAddQueue((prev) => {
-      if (prev.length === 0) return prev;
-      const next = [...prev];
-      const prov = next.pop();
-      if (!prov) return prev;
+    const hostnames = prov.hostnames?.length ? prov.hostnames : prov.host() ? [prov.host()] : [];
+    const existing = getProviderByHosts(hostnames, prov.connection.port, null);
 
-      const hostnames = prov.hostnames?.length ? prov.hostnames : prov.host() ? [prov.host()] : [];
-      const existing = getProviderByHosts(hostnames, prov.connection.port, null);
-
-      if (existing === null) {
-        setProviders((old) => {
-          const updated = [...old, prov];
-          updated.sort((a, b) => -b.name().localeCompare(a.name()));
-          return updated;
-        });
-      } else {
-        if (existing.isDiscovered() && prov.isDiscovered()) {
-          existing.addDiscoverer(prov.discoveredBy?.at(0));
-        }
-        if (existing.connectionState === ConnectionState.STATES.UNKNOWN) {
-          connectToProvider(existing);
-        }
+    if (existing === null) {
+      // pure updater: no side effects
+      setProviders((old) => {
+        if (old.some((p) => p.id === prov.id)) return old;
+        const updated = [...old, prov];
+        updated.sort((a, b) => -b.name().localeCompare(a.name()));
+        return updated;
+      });
+    } else {
+      if (existing.isDiscovered() && prov.isDiscovered()) {
+        existing.addDiscoverer(prov.discoveredBy?.at(0));
       }
+      if (existing.connectionState === ConnectionState.STATES.UNKNOWN) {
+        connectToProvider(existing);
+      }
+    }
 
-      return next;
-    });
-  }, [providersAddQueue, connectToProvider, getProviderByHosts]);
+    // process the next entry in a following render
+    if (addQueueRef.current.length > 0) setQueueTick((t) => t + 1);
+  }, [queueTick, connectToProvider, getProviderByHosts]);
 
   // ─────────────────────────────────────────────
   // Memoised context value
@@ -1321,6 +1337,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       isLocalHost,
       addProvider,
       providerColor,
+      connect,
     ]
   );
 
