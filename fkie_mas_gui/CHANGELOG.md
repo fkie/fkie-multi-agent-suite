@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.13.1 - 07.12.2026
+
+- fix(theme): import of cosmic themes with same name but different filename
+
 ## 5.13.0 - 07.12.2026
 
 - feat(theme): added support for cosmic .ron themes
