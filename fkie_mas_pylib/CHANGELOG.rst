@@ -2,6 +2,10 @@
 Changelog for package fkie_mas_pylib
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.10.0 (07.12.2026)
+-------------------
+* fix(lyrical): renamed warn to warning
+
 5.9.1 (17.11.2026)
 ------------------
 * fix: removed cmake_policy from CMakeLists.txt

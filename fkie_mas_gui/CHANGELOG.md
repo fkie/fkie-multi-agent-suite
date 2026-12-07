@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.13.0 - 07.12.2026
+
+- feat(theme): added support for cosmic .ron themes
+- feat(startup): add user defined source file to the start environment
+- chore(pre-commit): updated pre-commit and fixed warnings/errors
+- chore(deps): upgrade dependencies and adapt to their new APIs
+- [fkie_mas_pylib] fix(lyrical): renamed warn to warning
+- fix(logging): improved performance of the logger
+- fix: display topic data from topics with the same name across different domains
+
 ## 5.12.1 - 17.11.2026
 
 - [fkie_mas_daemon, fkie_mas_discovery, fkie_mas_meta, fkie_mas_msgs, fkie_mas_pylib, fkie_mas_sync] fix: removed cmake_policy from CMakeLists.txt
