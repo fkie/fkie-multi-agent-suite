@@ -1,3 +1,4 @@
+import { basename } from "../utils";
 import { isRonStruct, isRonVariant, parseRon, RonParseError, RonStruct, RonValue } from "./parseRon";
 
 /* ======================== Types =========================== */
@@ -164,7 +165,7 @@ function readLength(container: RonStruct | undefined, key: string, scope: string
 
 /* ======================== COSMIC -> AppTheme =========================== */
 
-export function cosmicToAppTheme(root: RonValue): AppTheme {
+export function cosmicToAppTheme(fileName: string, root: RonValue): AppTheme {
   if (!isRonStruct(root)) return reject("root", "expected a struct");
 
   const paletteValue = root.palette;
@@ -174,7 +175,9 @@ export function cosmicToAppTheme(root: RonValue): AppTheme {
   const pal = paletteValue.$value;
   if (!isRonStruct(pal)) return reject("palette", "expected palette fields");
 
-  const name = (typeof pal.name === "string" ? pal.name.trim() : "").slice(0, MAX_NAME_LENGTH);
+  const name = (
+    typeof pal.name === "string" && !pal.name.startsWith("cosmic-") ? pal.name.trim() : basename(fileName)
+  ).slice(0, MAX_NAME_LENGTH);
   if (!name) return reject("palette.name", "expected a non-empty string");
 
   const neutral: string[] = [];
@@ -241,7 +244,7 @@ export function cosmicToAppTheme(root: RonValue): AppTheme {
  * Parse the text of a COSMIC theme file (.ron) into an AppTheme.
  * @throws ThemeValidationError if the file is invalid (theme must be rejected).
  */
-export function parseCosmicTheme(text: string): AppTheme {
+export function parseCosmicTheme(fileName: string, text: string): AppTheme {
   if (text.length > MAX_THEME_FILE_SIZE) {
     throw new ThemeValidationError(`file: too large (max ${MAX_THEME_FILE_SIZE} characters)`);
   }
@@ -252,7 +255,7 @@ export function parseCosmicTheme(text: string): AppTheme {
     if (error instanceof RonParseError) throw new ThemeValidationError(`Invalid RON: ${error.message}`);
     throw error;
   }
-  return cosmicToAppTheme(root);
+  return cosmicToAppTheme(fileName, root);
 }
 
 /* ======================== Validation of stored / imported JSON =========================== */

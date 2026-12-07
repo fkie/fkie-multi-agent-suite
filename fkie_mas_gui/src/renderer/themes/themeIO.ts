@@ -20,7 +20,7 @@ const MAX_IMPORT_FILES = 50;
  * Accepts COSMIC RON text or the JSON produced by themeToExportJson().
  * @throws ThemeValidationError
  */
-export function parseThemeText(text: string): AppTheme {
+export function parseThemeText(fileName: string, text: string): AppTheme {
   if (text.length > MAX_THEME_FILE_SIZE) {
     throw new ThemeValidationError(`file: too large (max ${MAX_THEME_FILE_SIZE} characters)`);
   }
@@ -34,7 +34,7 @@ export function parseThemeText(text: string): AppTheme {
     const wrapped = typeof json === "object" && json !== null && "_meta" in json && "theme" in json;
     return validateAppTheme(wrapped ? (json as { theme: unknown }).theme : json);
   }
-  return parseCosmicTheme(text);
+  return parseCosmicTheme(fileName, text);
 }
 
 /* ======================== Export =========================== */

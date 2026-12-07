@@ -23,8 +23,8 @@ function applySources(
       continue;
     }
     try {
-      const theme = parseThemeText(source.text);
-      report[addTheme(theme)].push(theme.name);
+      const theme = parseThemeText(source.name, source.text);
+      report[addTheme(theme)].push(`${theme.name}-${theme.mode}`);
     } catch (error) {
       const reason = error instanceof ThemeValidationError ? error.message : `Unexpected error: ${String(error)}`;
       report.rejected.push({ source: source.name, reason });

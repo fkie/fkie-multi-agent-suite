@@ -1,6 +1,6 @@
 import darkScrollbar from "@mui/material/darkScrollbar";
 import { createTheme, Theme, ThemeOptions } from "@mui/material/styles";
-import { toRgba } from "./colorUtils";
+import { blend, toRgba } from "./colorUtils";
 import { AppTheme } from "./cosmicTheme";
 import { buildFlexlayoutVars } from "./flexlayoutVars";
 import { buildJsonViewStyles } from "./jsonViewStyles";
@@ -33,7 +33,7 @@ export function buildMuiTheme(theme: AppTheme, { fontSize, tooltipDelay }: MuiTh
       warning: { main: c.warning },
       success: { main: c.success },
       info: { main: c.hues.blue },
-      background: { default: c.background, paper: c.surface },
+      background: { default: c.background, paper: blend(c.background, c.text, 0.1) },
       text: {
         primary: c.text,
         secondary: toRgba(c.text, 0.7),
@@ -63,11 +63,6 @@ export function buildMuiTheme(theme: AppTheme, { fontSize, tooltipDelay }: MuiTh
             "& .flexlayout__layout": buildFlexlayoutVars(theme, fontSize),
             ...buildJsonViewStyles(theme),
           },
-        },
-      },
-      MuiContainer: {
-        styleOverrides: {
-          root: { paddingLeft: "4px", paddingRight: "4px", paddingTop: "1px", paddingBottom: "1px" },
         },
       },
       MuiButton: { defaultProps: { size: "small" } },

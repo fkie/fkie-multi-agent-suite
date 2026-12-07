@@ -1,4 +1,4 @@
-import { toRgba } from "./colorUtils";
+import { blend, toRgba } from "./colorUtils";
 import { AppTheme } from "./cosmicTheme";
 
 /** --color-1 ... --color-6 are taken from these neutral_N entries. */
@@ -10,7 +10,7 @@ export function buildFlexlayoutVars(theme: AppTheme, fontSize: number): Record<s
   const vars: Record<string, string> = {
     "--color-text": c.text,
     "--color-background": c.background,
-    "--color-base": c.neutral[1],
+    "--color-base": c.surface,
     "--color-drag1": c.accent,
     "--color-drag2": c.success,
     "--color-drag1-background": toRgba(c.accent, 0.15),
@@ -79,7 +79,7 @@ export function buildFlexlayoutVars(theme: AppTheme, fontSize: number): Record<s
   };
 
   FLEX_NEUTRAL_INDEX.forEach((index, i) => {
-    vars[`--color-${i + 1}`] = c.neutral[index];
+    vars[`--color-${i + 1}`] = blend(c.background, c.text, index / 10);
   });
   return vars;
 }

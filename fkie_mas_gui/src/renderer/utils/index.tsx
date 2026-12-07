@@ -133,9 +133,30 @@ export function nodeNameWithoutNamespace(node: RosNode): string {
   return name[0] === "/" ? name.slice(1) : name;
 }
 
-export function basename(name: string): string {
-  const result: string = name?.split(/[/.]+/).slice(-1)[0];
-  return result;
+/**
+ * Returns the last segment of a path (supports "/" and "\").
+ * If a suffix is given, it is stripped from the name.
+ * Otherwise the last extension (".xxx") is stripped.
+ */
+export function basename(path: string, suffix?: string): string {
+  if (typeof path !== "string") {
+    console.warn(`basename: invalid input (${String(path)})`);
+    return "";
+  }
+
+  // Remove trailing separators, then take everything after the last separator
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const idx = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  const name = trimmed.slice(idx + 1);
+
+  // Explicit suffix: strip it only if it is not the whole name
+  if (suffix !== undefined) {
+    return suffix && name !== suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
+  }
+
+  // No suffix: strip the last extension; a dot at position 0 (dotfile) is not an extension
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
 }
 
 export function idFromDDSLocations(locations: string[]): string {
