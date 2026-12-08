@@ -1,6 +1,5 @@
 {
   "name": "fkie-mas-gui",
-  "desktopName": "FKIE Multi-Agent Suite",
   "version": "5.13.1",
   "description": "GUI to manage running ROS components",
   "license": "MIT",
