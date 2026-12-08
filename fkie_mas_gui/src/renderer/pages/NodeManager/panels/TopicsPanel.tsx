@@ -8,6 +8,8 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
+import { EVENT_FILTER_TOPICS, TFilterText } from "@/renderer/components/layout/events";
+import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";
 import TopicTreeItem from "@/renderer/components/TopicTreeView/TopicTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
@@ -21,8 +23,6 @@ import { useSetting } from "@/renderer/hooks/useSetting";
 import { TopicExtendedInfo } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_TOPICS } from "@/renderer/providers/eventTypes";
 import { findIn } from "@/renderer/utils/index";
-import { EVENT_FILTER_TOPICS, TFilterText } from "../../../components/layout/events";
-import { TContentId } from "../../../components/layout/LayoutTabConfig";
 
 type TTreeItem = {
   groupKey: string;
@@ -96,6 +96,12 @@ export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element 
     return providers;
   }, [rosCtx.providers]);
 
+  /** Provider that belongs to this panel's layout tab (host or domain). */
+  const fallbackProviderId = useMemo((): string => {
+    if (contentId?.providerId !== undefined) return contentId.providerId;
+    return rosCtx.providers.find((p) => p.connection.domainId === contentId?.domainId)?.id ?? "";
+  }, [contentId, rosCtx.providers]);
+
   /**
    * Build the TopicExtendedInfo list for this panel.
    * Filtering is done based on contentId:
@@ -110,22 +116,9 @@ export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element 
     // topicKey -> TopicExtendedInfo
     const topicMap = new Map<string, TopicExtendedInfo>();
 
-    const selectedDomainId = contentId?.domainId;
-    const selectedProviderId = contentId?.providerId;
-
     for (const provider of rosCtx.providers) {
       // Filter by providerId if set
-      if (selectedProviderId !== undefined) {
-        if (provider.id !== selectedProviderId) {
-          continue;
-        }
-      } else if (selectedDomainId !== undefined) {
-        // Otherwise filter by domainId if set
-        const providerDomainId = provider.connection?.domainId;
-        if (providerDomainId !== selectedDomainId) {
-          continue;
-        }
-      }
+      if (!providerMatchesContentId(provider, contentId)) continue;
 
       for (const topic of provider.rosTopics) {
         // keep original logic: add all rosNodes of provider
@@ -341,14 +334,17 @@ export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element 
     return treeResult.topics;
   }, [filteredTopics, avoidGroupWithOneItem, searchTerm.length, buildTree]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.provider is a trigger
   useEffect(() => {
     setAvailableProviders(getAvailableProviders());
   }, [rosCtx.providers, getAvailableProviders]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is a trigger
   useEffect(() => {
     updateTopicList();
   }, [rosCtx.mapProviderRosNodes, updateTopicList]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should run on mount
   useEffect(() => {
     updateTopicList();
   }, []); // initial
@@ -393,7 +389,7 @@ export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element 
     (topic: TopicExtendedInfo | undefined, external: boolean, openInTerminal = false) => {
       if (!topic) return;
 
-      let provId = "";
+      let provId = fallbackProviderId;
       if (topic.subscribers.length > 0) {
         provId = topic.subscribers[0].providerId;
       } else if (topic.publishers.length > 0) {
@@ -408,7 +404,7 @@ export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element 
         forceOpenTerminal: openInTerminal,
       });
     },
-    [navCtx]
+    [navCtx, fallbackProviderId]
   );
 
   const onSearch = useCallback((term: string) => {

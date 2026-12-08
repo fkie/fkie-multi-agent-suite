@@ -316,11 +316,28 @@ export default function NodeManager(): React.JSX.Element {
     deleteTabRef.current = deleteTab;
   }, [deleteTab]);
 
+  /** Select the owning domain/host tab so its sub-layout is mounted, then re-emit the event once. */
+  const revealDomainTab = useCallback((data: TEventOpenComponent, reemit: (d: TEventOpenComponent) => void): void => {
+    const domainTabId = `${LAYOUT_TABS.DOMAIN}-${contentToId(data.config?.contentId)}`;
+    const domainTab = modelRef.current.getNodeById(domainTabId) as TabNode | undefined;
+    if (!domainTab) {
+      console.warn(`Domain tab ${domainTabId} not found for ${data.id}`);
+      return;
+    }
+    const parent = domainTab.getParent() as TabSetNode | undefined;
+    if (parent?.getSelectedNode()?.getId() === domainTabId) return; // already mounted -> sub-layout handles it
+    modelRef.current.doAction(Actions.selectTab(domainTabId));
+    setTimeout(() => reemit(data), 100); // wait until the sub-layout is mounted
+  }, []);
+
   useCustomEventListener(
     EVENT_OPEN_COMPONENT,
     (data: TEventOpenComponent) => {
       // tabs with insideDomainLayout are handled by DomainFlexLayout
-      if (data.config?.insideDomainLayout) return;
+      if (data.config?.insideDomainLayout) {
+        revealDomainTab(data, emitOpenComponent);
+        return;
+      }
       const node = modelRef.current.getNodeById(data.id);
       if (node) {
         if (node.getParent()?.getType() === "border") {
@@ -391,6 +408,7 @@ export default function NodeManager(): React.JSX.Element {
     EVENT_TOGGLE_COMPONENT,
     (data: TEventOpenComponent) => {
       if (data.config?.insideDomainLayout) {
+        revealDomainTab(data, emitToggleComponent);
         return;
       }
       console.log(`toggle component: ${data.component} with id: ${data.id}`);
@@ -445,43 +463,36 @@ export default function NodeManager(): React.JSX.Element {
   // Add tabs to layout after EVENT_OPEN_COMPONENT was received
   useEffect(() => {
     if (addToLayout.length === 0) return;
-    const newAddToLayout = [...addToLayout];
-    const tab = newAddToLayout.pop();
-    if (tab?.id) {
-      const node = modelRef.current.getNodeById(tab.id);
-      if (node) {
-        return;
-      }
-      const target = resolveDockTarget(modelRef.current, tab.toNodeId);
-      if (!target) return;
+    const tab = addToLayout[addToLayout.length - 1];
+    // always remove the entry first, otherwise an early return blocks the queue forever
+    setAddToLayout((prev) => prev.filter((t) => t !== tab));
+    if (!tab?.id) return;
+    if (modelRef.current.getNodeById(tab.id)) return;
 
-      // store current selected tab in CENTER
-      const isDomainCenterTab = tab.component === LAYOUT_TABS.DOMAIN && target.id === LAYOUT_TAB_SETS.CENTER;
-      let previouslySelectedTabId: string | undefined;
-      if (isDomainCenterTab) {
-        const ts = modelRef.current.getNodeById(LAYOUT_TAB_SETS.CENTER) as TabSetNode | undefined;
-        if (ts) {
-          // const children = ts.getChildren();
-          previouslySelectedTabId = ts.getSelectedNode()?.getId();
-          if (previouslySelectedTabId === LAYOUT_TABS.NO_RUNNING_DAEMONS) previouslySelectedTabId = undefined;
-        }
-      }
-
-      modelRef.current.doAction(Actions.addTab(tab, target.id, DockLocation.CENTER, -1));
-
-      if (target.isBorder) {
-        ensureBorderTabVisible(modelRef.current, target.location);
-      }
-      // select previously selected
-      if (isDomainCenterTab && previouslySelectedTabId) {
-        modelRef.current.doAction(Actions.selectTab(previouslySelectedTabId));
-      }
-      if (tab.toNodeId === LAYOUT_TAB_SETS.CENTER) {
-        // hide info tab if domain tab was added
-        deleteTab(LAYOUT_TABS.NO_RUNNING_DAEMONS);
-      }
+    const target = resolveDockTarget(modelRef.current, tab.toNodeId);
+    if (!target) {
+      console.warn(`No dock target found for tab ${tab.id}`);
+      return;
     }
-    setAddToLayout((prev) => prev.filter((t) => t.id !== tab?.id));
+
+    // store current selected tab in CENTER
+    const isDomainCenterTab = tab.component === LAYOUT_TABS.DOMAIN && target.id === LAYOUT_TAB_SETS.CENTER;
+    let previouslySelectedTabId: string | undefined;
+    if (isDomainCenterTab) {
+      const ts = modelRef.current.getNodeById(LAYOUT_TAB_SETS.CENTER) as TabSetNode | undefined;
+      previouslySelectedTabId = ts?.getSelectedNode()?.getId();
+      if (previouslySelectedTabId === LAYOUT_TABS.NO_RUNNING_DAEMONS) previouslySelectedTabId = undefined;
+    }
+
+    modelRef.current.doAction(Actions.addTab(tab, target.id, DockLocation.CENTER, -1));
+    if (target.isBorder) ensureBorderTabVisible(modelRef.current, target.location);
+    if (isDomainCenterTab && previouslySelectedTabId) {
+      modelRef.current.doAction(Actions.selectTab(previouslySelectedTabId));
+    }
+    if (tab.toNodeId === LAYOUT_TAB_SETS.CENTER) {
+      // hide info tab if domain tab was added
+      deleteTab(LAYOUT_TABS.NO_RUNNING_DAEMONS);
+    }
   }, [addToLayout, deleteTab]);
 
   function factory(node: TabNode, contentId?: TContentId): React.JSX.Element {

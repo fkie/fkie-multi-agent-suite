@@ -176,6 +176,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
     return node?.name || "";
   }, [provider, actionName]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: provider is a trigger
   useEffect(() => {
     setTargetNodeName(resolveTargetNodeName());
   }, [resolveTargetNodeName, provider]);
@@ -183,19 +184,16 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
   useEffect(() => {
     if (!goalStruct) return;
     onUpdateInputElements(searchTerm);
-  }, [goalStruct]);
+  }, [goalStruct, searchTerm, onUpdateInputElements]);
 
   useEffect(() => {
     onUpdateInputElements(searchTerm);
-  }, [searchTerm]);
+  }, [searchTerm, onUpdateInputElements]);
 
   // Load from history
-  const fromHistory = useCallback(
-    (entry: TMsgHistoryEntry) => {
-      setGoalStruct(structuredClone(entry.data));
-    },
-    [setGoalStruct]
-  );
+  const fromHistory = useCallback((entry: TMsgHistoryEntry) => {
+    setGoalStruct(structuredClone(entry.data));
+  }, []);
 
   // Save to history
   const updateGoalHistory = useCallback(() => {
@@ -220,7 +218,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
     const json = goalStruct ? rosMessageStructToString(goalStruct, false, false) : "{}";
     navigator.clipboard.writeText(`${actionName} ${actionType} "${json}"`);
     logCtx.success("Action goal copied to clipboard!", "", "action goal copied");
-  }, [goalStruct, actionName, actionType]);
+  }, [goalStruct, actionName, actionType, logCtx.success]);
 
   // Listen for feedback events
   useCustomEventListener(
@@ -312,7 +310,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
       logCtx.warn(`Failed to cancel action: ${result.message}`, "");
     }
     setIsSubmitting(false);
-  }, [provider, actionName]);
+  }, [provider, actionName, logCtx.warn]);
 
   // Clear feedback
   const clearFeedback = useCallback(() => {
@@ -505,11 +503,11 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
         )}
       </Stack>
     );
-  }, [feedbackHistory, showFeedbackDetails, maxFeedbackCount, useDarkMode]);
+  }, [feedbackHistory, showFeedbackDetails, maxFeedbackCount, useDarkMode, clearFeedback, setMaxFeedbackCount]);
 
   return (
     <Box style={{ height: "100%", overflow: "auto", alignItems: "center" }} sx={getHostStyle()}>
-      <Stack sx={{ spacing: 1, margin: 1 }}>
+      <Stack spacing={1} sx={{ margin: 1 }}>
         {/* Search bar for goal fields */}
         {showOptions && goalStruct && (goalStruct.def || []).length > 0 && (
           <SearchBar

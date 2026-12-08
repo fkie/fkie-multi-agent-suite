@@ -375,18 +375,20 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
         <Stack direction="column" spacing={0.3} sx={{ alignItems: "left" }}>
           <Stack direction="row" spacing={1} style={{ alignItems: "center", alignContent: "center" }}>
             <Chip label={serviceStatus} size="small" variant="outlined" color={statusColor} />
-            <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>
-              <Stack spacing={0} sx={{ fontWeight: "bold", m: 0, paddingTop: "0.2em" }}>
-                {namespace !== "/" && (
-                  <Tooltip title="namespace" placement="bottom" disableInteractive>
-                    <Typography variant="subtitle2" style={{ overflowWrap: "anywhere" }}>
-                      {namespace}
-                    </Typography>
-                  </Tooltip>
-                )}
-                <Box>{namespace !== "/" ? name.replace(namespace, "").replace("/", "") : name}</Box>
-              </Stack>
-            </Typography>
+            <Stack spacing={0} sx={{ fontWeight: "bold", m: 0, paddingTop: "0.2em" }}>
+              {namespace !== "/" && (
+                <Tooltip title="namespace" placement="bottom" disableInteractive>
+                  <Typography variant="subtitle2" style={{ overflowWrap: "anywhere" }}>
+                    {namespace}
+                  </Typography>
+                </Tooltip>
+              )}
+              <Box>
+                <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>
+                  {namespace !== "/" ? name.replace(namespace, "").replace("/", "") : name}
+                </Typography>
+              </Box>
+            </Stack>
 
             <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>

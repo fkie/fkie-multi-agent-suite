@@ -18,8 +18,10 @@ import {
 } from "@/types";
 import { TServiceConfig } from "@/types/ServiceManager";
 import { TTerminalConfig } from "@/types/TerminalManager";
+import { TContentId } from "../components/layout/LayoutTabConfig";
 import { useSetting } from "../hooks/useSetting";
 import { createEditorId } from "../monaco/utils";
+import { Provider } from "../providers";
 import { isElectron, openBrowserSite } from "../utils/popout";
 import { useLoggingActions } from "./LoggingContext";
 
@@ -132,6 +134,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
   const [screenOpenExternal] = useSetting<boolean>("screenOpenExternal");
   const [logOpenExternal] = useSetting<boolean>("logOpenExternal");
   const [openAsPopout] = useSetting<boolean>("openAsPopout");
+  const [dedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
 
   const [selection, setSelection] = useState<TNavSelection>(NO_SELECTION);
   const selectionRef = useRef<TNavSelection>(NO_SELECTION);
@@ -188,6 +191,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       return last;
     },
     [history, setSelected]
+  );
+
+  /** Content id of the layout tab that owns this provider (host tab or domain tab). */
+  const contentIdFor = useCallback(
+    (provider: Provider): TContentId =>
+      dedicatedTabsFor === "HOSTS" ? { providerId: provider.id } : { domainId: provider.connection.domainId },
+    [dedicatedTabsFor]
   );
 
   const openEditor = useCallback(
@@ -249,14 +259,14 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         component: LAYOUT_TABS.EDITOR,
         toNodeId: LAYOUT_TAB_SETS[editorOpenLocation],
         config: {
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           insideDomainLayout: true,
           openExternal: true,
           editorConfig: editorProps,
         },
       });
     },
-    [rosCtx, editorOpenExternal, editorOpenLocation, layoutModel, openAsPopout]
+    [rosCtx, editorOpenExternal, editorOpenLocation, layoutModel, openAsPopout, contentIdFor]
   );
 
   /** open the launch file of a node and select/insert one of its parameters */
@@ -362,13 +372,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS[publisherOpenLocation],
         config: {
           insideDomainLayout: true,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: true,
           publisherConfig: publisherProps,
         },
       });
     },
-    [rosCtx, publisherOpenExternal, publisherOpenLocation, layoutModel, logCtx, openAsPopout]
+    [rosCtx, publisherOpenExternal, publisherOpenLocation, layoutModel, logCtx, openAsPopout, contentIdFor]
   );
 
   const openSubscriber = useCallback(
@@ -433,13 +443,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS[subscriberOpenLocation],
         config: {
           insideDomainLayout: true,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: true,
           subscriberConfig: subscriberProps,
         },
       });
     },
-    [rosCtx, subscriberOpenExternal, subscriberOpenLocation, layoutModel, logCtx, openAsPopout]
+    [rosCtx, subscriberOpenExternal, subscriberOpenLocation, layoutModel, logCtx, openAsPopout, contentIdFor]
   );
 
   const openServiceCaller = useCallback(
@@ -498,13 +508,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS.BORDER_RIGHT,
         config: {
           insideDomainLayout: true,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: true,
           serviceCallerConfig: serviceProps,
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout]
+    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
   );
 
   const openServiceIntrospection = useCallback(
@@ -544,13 +554,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS.BORDER_RIGHT,
         config: {
           insideDomainLayout: true,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: true,
           serviceIntrospectionConfig: serviceProps,
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout]
+    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
   );
 
   const openActionSendGoal = useCallback(
@@ -590,13 +600,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS.BORDER_RIGHT,
         config: {
           insideDomainLayout: true,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: true,
           actionConfig: serviceProps,
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout]
+    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
   );
 
   const openActionIntrospection = useCallback(
@@ -636,13 +646,13 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS.BORDER_RIGHT,
         config: {
           insideDomainLayout: true,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: true,
           actionIntrospectionConfig: serviceProps,
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout]
+    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
   );
 
   const openTerminal = useCallback(
@@ -725,14 +735,14 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         toNodeId: LAYOUT_TAB_SETS.BORDER_BOTTOM,
         config: {
           insideDomainLayout: insideDomainLayout,
-          contentId: { domainId: provider.connection.domainId },
+          contentId: contentIdFor(provider),
           openExternal: !noPopout,
           terminalType: type,
           terminalConfig: terminalProps,
         },
       });
     },
-    [rosCtx, layoutModel, logCtx, logOpenExternal, screenOpenExternal, openAsPopout]
+    [rosCtx, layoutModel, logCtx, logOpenExternal, screenOpenExternal, openAsPopout, contentIdFor]
   );
 
   const value = useMemo<INavigationContext>(

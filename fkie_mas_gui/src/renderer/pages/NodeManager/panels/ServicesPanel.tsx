@@ -6,6 +6,8 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
+import { EVENT_FILTER_SERVICES, TFilterText } from "@/renderer/components/layout/events";
+import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import ServiceTreeItem from "@/renderer/components/ServiceTreeView/ServiceTreeItem";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
@@ -17,8 +19,6 @@ import { useSetting } from "@/renderer/hooks/useSetting";
 import { ServiceExtendedInfo } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_SERVICES } from "@/renderer/providers/eventTypes";
 import { findIn } from "@/renderer/utils/index";
-import { EVENT_FILTER_SERVICES, TFilterText } from "../../../components/layout/events";
-import { TContentId } from "../../../components/layout/LayoutTabConfig";
 
 type TTreeItem = {
   groupKey: string;
@@ -80,6 +80,12 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
 
   const genKey = useCallback((items: string[]): string => items.join("#"), []);
 
+  /** Provider that belongs to this panel's layout tab (host or domain). */
+  const fallbackProviderId = useMemo((): string => {
+    if (contentId?.providerId !== undefined) return contentId.providerId;
+    return rosCtx.providers.find((p) => p.connection.domainId === contentId?.domainId)?.id ?? "";
+  }, [contentId, rosCtx.providers]);
+
   /**
    * Build ServiceExtendedInfo list filtered by contentId.
    * - If contentId.providerId is set: only services from that provider.
@@ -93,22 +99,9 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
     // serviceKey -> ServiceExtendedInfo
     const serviceMap = new Map<string, ServiceExtendedInfo>();
 
-    const selectedDomainId = contentId?.domainId;
-    const selectedProviderId = contentId?.providerId;
-
     for (const provider of rosCtx.providers) {
       // Filter by providerId if set
-      if (selectedProviderId !== undefined) {
-        if (provider.id !== selectedProviderId) {
-          continue;
-        }
-      } else if (selectedDomainId !== undefined) {
-        // Otherwise filter by domainId if set
-        const providerDomainId = provider.connection?.domainId;
-        if (providerDomainId !== selectedDomainId) {
-          continue;
-        }
-      }
+      if (!providerMatchesContentId(provider, contentId)) continue;
 
       for (const service of provider.rosServices) {
         // --- FILTER: skip action-related services ---
@@ -340,10 +333,12 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
   }, [filteredServices, avoidGroupWithOneItem, searchTerm.length, buildTree]);
 
   // initial & event-driven updates
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should run on mount
   useEffect(() => {
     updateServiceList();
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is a trigger
   useEffect(() => {
     updateServiceList();
   }, [rosCtx.mapProviderRosNodes, updateServiceList]);
@@ -465,14 +460,14 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
       // but we keep the parameters for future alignment with topic handling
       console.debug(`open service dialog for '${service.name}'  external=${external} terminal=${openInTerminal}`);
       navCtx.openServiceCaller({
-        providerId: service.nodeProviders[0]?.providerId || "",
+        providerId: service.nodeProviders[0]?.providerId || fallbackProviderId,
         serviceName: service.name,
         serviceType: service.srvType,
         externalKeyModifier: external,
         forceOpenTerminal: openInTerminal,
       });
     },
-    [navCtx.openServiceCaller]
+    [navCtx.openServiceCaller, fallbackProviderId]
   );
 
   const onIntrospect = useCallback(
@@ -481,14 +476,14 @@ export default function ServicesPanel({ contentId, initialSearchTerm = "" }: Ser
 
       console.debug(`open dialog for introspect service: external=${external} terminal=${openInTerminal}`);
       navCtx.openServiceIntrospection({
-        providerId: service.nodeProviders[0]?.providerId || "",
+        providerId: service.nodeProviders[0]?.providerId || fallbackProviderId,
         serviceName: service.name,
         serviceType: service.srvType,
         externalKeyModifier: external,
         forceOpenTerminal: openInTerminal,
       });
     },
-    [navCtx.openServiceIntrospection]
+    [navCtx.openServiceIntrospection, fallbackProviderId]
   );
 
   const buttonBox = useMemo(

@@ -86,17 +86,16 @@ export default function ExternalAppsPanel(props: ExternalAppsProps): React.JSX.E
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.providers is trigger
   useEffect(() => {
-    const localProviders = rosCtx.getLocalProvider();
-    for (const prov of localProviders) {
-      if (
-        prov.isAvailable() &&
-        prov.rosState !== undefined &&
-        (prov.connection.domainId === contentId?.domainId || prov.id === contentId?.providerId)
-      ) {
-        setLocalProvider(prov);
-        return;
-      }
-    }
+    const isOwnProvider = (prov: Provider): boolean =>
+      contentId?.providerId !== undefined
+        ? prov.id === contentId.providerId
+        : prov.connection.domainId === contentId?.domainId;
+
+    const match = rosCtx
+      .getLocalProvider()
+      .find((prov) => prov.isAvailable() && prov.rosState !== undefined && isOwnProvider(prov));
+    // reset when nothing matches anymore
+    setLocalProvider(match);
   }, [contentId, rosCtx.providers, rosCtx.getLocalProvider]);
 
   const runApp = useCallback(

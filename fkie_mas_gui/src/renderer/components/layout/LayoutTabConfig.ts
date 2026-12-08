@@ -40,14 +40,24 @@ export type TContentId =
     };
 
 export const contentToId: (contentId?: TContentId) => string | undefined = (contentId) => {
-  return contentId?.domainId ? String(contentId?.domainId) : contentId?.providerId;
+  return contentId?.domainId !== undefined ? String(contentId.domainId) : contentId?.providerId;
 };
 
 /** Compare two content ids (domain tabs use domainId, host tabs use providerId) */
 export function matchesContentId(a?: TContentId, b?: TContentId): boolean {
   if (!a || !b) return false;
-  if (a.providerId || b.providerId) return a.providerId === b.providerId;
+  if (a.providerId !== undefined || b.providerId !== undefined) return a.providerId === b.providerId;
   return a.domainId === b.domainId;
+}
+
+/** True if the provider belongs to the host tab or domain tab described by contentId. */
+export function providerMatchesContentId(
+  provider: { id: string; connection: { domainId?: number } },
+  contentId?: TContentId
+): boolean {
+  if (!contentId) return true;
+  if (contentId.providerId !== undefined) return provider.id === contentId.providerId;
+  return provider.connection.domainId === contentId.domainId;
 }
 
 export type TLayoutTabConfig = {

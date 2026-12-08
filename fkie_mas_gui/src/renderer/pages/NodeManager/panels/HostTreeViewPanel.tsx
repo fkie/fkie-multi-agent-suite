@@ -332,7 +332,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
         closable: true,
         component: LAYOUT_TABS.NODE_LOGGER,
         toNodeId: LAYOUT_TAB_SETS[nodeLoggerOpenLocation],
-        config: { insideDomainLayout: !!contentId?.domainId, contentId: contentId, nodeLoggerConfig: { id, node } },
+        config: { insideDomainLayout: !!contentId, contentId: contentId, nodeLoggerConfig: { id, node } },
       });
     },
     [nodeLoggerOpenLocation, contentId]
@@ -372,7 +372,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
       screen: screen,
       externalKeyModifier: externalKeyModifier,
       forceOpenTerminal: openInTerminal,
-      insideDomainLayout: true,
+      insideDomainLayout: !!contentId,
       noPopout: noPopout,
     });
   }
@@ -436,7 +436,7 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
               component: LAYOUT_TABS.PARAMETER,
               toNodeId: openLocation,
               config: {
-                insideDomainLayout: !!contentId?.domainId,
+                insideDomainLayout: !!contentId,
                 contentId: contentId,
                 parameterConfig: { id, nodes: [node], providers: [] },
               },
@@ -459,8 +459,9 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
                 component: LAYOUT_TABS.PARAMETER,
                 toNodeId: openLocation,
                 config: {
-                  insideDomainLayout: true,
-                  contentId: { domainId: provider.connection.domainId },
+                  insideDomainLayout: !!contentId,
+                  // provider branch: use the current layout, not the domain id
+                  contentId: contentId,
                   parameterConfig: { id, nodes: [], providers: [providerId] },
                 },
               });

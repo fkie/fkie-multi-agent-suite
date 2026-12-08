@@ -8,15 +8,16 @@ import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
 import ActionGroupTreeItem from "@/renderer/components/ActionTreeView/ActionGroupTreeItem";
 import ActionTreeItem, { ActionInfo, ActionNodeInfo } from "@/renderer/components/ActionTreeView/ActionTreeItem";
+import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
+import { Provider } from "@/renderer/providers";
 import { EVENT_PROVIDER_ROS_SERVICES } from "@/renderer/providers/eventTypes";
 import { findIn } from "@/renderer/utils/index";
-import { TContentId } from "../../../components/layout/LayoutTabConfig";
 
 type TTreeItem = {
   groupKey: string;
@@ -67,38 +68,19 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
    * Local nodes are preferred over remote nodes, following the same idea as services.
    */
   const collectActionProviderNodes = useCallback(
-    (provider: (typeof rosCtx.providers)[number], serviceProviderIds: string[] | undefined): ActionNodeInfo[] => {
-      const nodeProviders: ActionNodeInfo[] = [];
-
-      for (const rosNode of provider.rosNodes) {
-        for (const providerNodeId of serviceProviderIds || []) {
-          if (providerNodeId !== rosNode.id) {
-            continue;
-          }
-
-          if (rosNode.isLocal) {
-            // If a local node is found, keep only local nodes from this point on
-            const localOnly = nodeProviders.filter((item) => item.isLocal);
-            nodeProviders.length = 0;
-            nodeProviders.push(...localOnly);
-          }
-
-          const hasNode = nodeProviders.some((item) => item.nodeId === rosNode.id);
-          if (!hasNode || rosNode.isLocal) {
-            nodeProviders.push({
-              nodeName: rosNode.name,
-              nodeId: rosNode.id,
-              isLocal: rosNode.isLocal,
-              providerId: rosNode.providerId,
-              providerName: rosNode.providerName,
-            });
-          }
-        }
-      }
-
-      return nodeProviders;
+    (provider: Provider, serviceProviderIds: string[] | undefined): ActionNodeInfo[] => {
+      const ids = new Set(serviceProviderIds ?? []);
+      const matches = provider.rosNodes.filter((node) => ids.has(node.id));
+      const local = matches.filter((node) => node.isLocal);
+      return (local.length > 0 ? local : matches).map((node) => ({
+        nodeName: node.name,
+        nodeId: node.id,
+        isLocal: node.isLocal,
+        providerId: node.providerId,
+        providerName: node.providerName,
+      }));
     },
-    [rosCtx.providers]
+    []
   );
 
   /**
@@ -111,16 +93,8 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
 
     const actionMap = new Map<string, ActionInfo>();
 
-    const selectedDomainId = contentId?.domainId;
-    const selectedProviderId = contentId?.providerId;
-
     for (const provider of rosCtx.providers) {
-      if (selectedProviderId !== undefined) {
-        if (provider.id !== selectedProviderId) continue;
-      } else if (selectedDomainId !== undefined) {
-        const providerDomainId = provider.connection?.domainId;
-        if (providerDomainId !== selectedDomainId) continue;
-      }
+      if (!providerMatchesContentId(provider, contentId)) continue;
 
       // Build a name -> type lookup for companion action services
       const serviceTypeMap = new Map<string, string>();
@@ -166,11 +140,13 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
     setActions(list);
   }, [rosCtx.initialized, rosCtx.providers, contentId, collectActionProviderNodes]);
 
+  // reload only the providers of this tab
   const getActionList = useCallback(() => {
     for (const provider of rosCtx.providers) {
+      if (!providerMatchesContentId(provider, contentId)) continue;
       provider.updateRosNodes({}, true);
     }
-  }, [rosCtx.providers]);
+  }, [rosCtx.providers, contentId]);
 
   const flattenSingleChildGroups = useCallback((node: TTreeItem): TTreeItem => {
     if (node.children.length === 1 && !node.actionInfo) {
@@ -289,10 +265,11 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
     return buildTree(filteredActions, searchTerm.length < EXPAND_ON_SEARCH_MIN_CHARS ? avoidGroupWithOneItem : false);
   }, [filteredActions, avoidGroupWithOneItem, searchTerm.length, buildTree]);
 
-  useEffect(() => {
-    updateActionList();
-  }, []);
+  // useEffect(() => {
+  //   updateActionList();
+  // }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is the trigger
   useEffect(() => {
     updateActionList();
   }, [rosCtx.mapProviderRosNodes, updateActionList]);

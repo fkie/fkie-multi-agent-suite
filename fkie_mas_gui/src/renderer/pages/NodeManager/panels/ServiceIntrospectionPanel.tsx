@@ -121,10 +121,14 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
     }
   }, [provider, targetNodeName]);
 
-  const introspectionAvailable = useMemo(() => {
-    loadIntrospectionConfig();
-    return provider?.hasServiceIntrospection(serviceName) ?? false;
-  }, [provider, serviceName, topicsUpdated, loadIntrospectionConfig]);
+  useEffect(() => {
+    void loadIntrospectionConfig();
+  }, [loadIntrospectionConfig, topicsUpdated]);
+
+  const introspectionAvailable = useMemo(
+    () => provider?.hasServiceIntrospection(serviceName) ?? false,
+    [provider, serviceName, topicsUpdated]
+  );
 
   useCustomEventListener(EVENT_PROVIDER_ROS_TOPICS, () => {
     setTopicsUpdated();
