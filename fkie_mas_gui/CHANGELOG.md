@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.13.2 - 09.12.2026
+
+- fix(icons): remove desktopName to restore external window taskbar icon
+- fix(layout): tabs not opening in HOSTS mode and several panel issues
+
 ## 5.13.1 - 07.12.2026
 
 - fix(theme): import of cosmic themes with same name but different filename
