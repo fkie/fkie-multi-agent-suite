@@ -16,6 +16,7 @@ import { useCallback } from "react";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { getFileName, LaunchContent } from "@/renderer/models";
+import LongPressIconButton from "../UI/LongPressIconButton";
 
 function compareLaunchFiles(a: LaunchContent, b: LaunchContent): number {
   if (getFileName(a.path) < getFileName(b.path)) {
@@ -32,7 +33,7 @@ interface LaunchFileListProps {
   launchContentList: LaunchContent[];
   selectNodesFromLaunch: (providerId: string, launch: LaunchContent) => void;
   onRemoveLaunch: (providerId: string, path: string, masteruri: string) => void;
-  onReloadLaunch: (providerId: string, path: string, masteruri: string) => void;
+  onReloadLaunch: (providerId: string, path: string, masteruri: string, fullReload: boolean) => void;
   onMouseOver: (event: React.MouseEvent) => void;
 }
 
@@ -132,17 +133,34 @@ export default function LaunchFileList(props: LaunchFileListProps): React.JSX.El
                       <InfoOutlinedIcon style={{ fontSize: 'inherit' }} />
                     </IconButton>
                   </Tooltip> */}
-                    <Tooltip title="Reload launch">
-                      <IconButton
-                        edge="end"
-                        aria-label="Reload launch"
-                        onClick={(event) => {
-                          onReloadLaunch(providerId, lc.path, lc.masteruri || "");
-                          event.stopPropagation();
-                        }}
-                      >
-                        <RefreshIcon sx={{ fontSize: "inherit" }} />
-                      </IconButton>
+                    <Tooltip
+                      title={
+                        <div>
+                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Reload launch</Typography>
+                          <Stack direction="row" spacing={"0.2em"}>
+                            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
+                              Shift or long press:
+                            </Typography>
+                            <Typography sx={{ fontSize: "inherit" }}>full reload (re-read arguments)</Typography>
+                          </Stack>
+                        </div>
+                      }
+                      disableInteractive
+                    >
+                      {/* The span stops the click, which would otherwise bubble up to the ListItem (node selection) */}
+                      <span>
+                        <LongPressIconButton
+                          size="small"
+                          aria-label="Reload launch"
+                          onClick={(event) => {
+                            onReloadLaunch(providerId, lc.path, lc.masteruri || "", event.nativeEvent.shiftKey);
+                            event.stopPropagation();
+                          }}
+                          onLongPress={() => onReloadLaunch(providerId, lc.path, lc.masteruri || "", true)}
+                        >
+                          <RefreshIcon sx={{ fontSize: "inherit" }} />
+                        </LongPressIconButton>
+                      </span>
                     </Tooltip>
 
                     <Tooltip title="Edit launch file">

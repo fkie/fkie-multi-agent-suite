@@ -400,7 +400,6 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
         setEditNodeWithMultipleLaunchInfos({ node: node, external: external });
       } else {
         const [rootLaunch, launchInfo] = launchInfos[0];
-        console.log(`Open for ${node.name}: ${JSON.stringify(launchInfo)}`);
         navCtx.openEditor({
           providerId: node.providerId,
           rootLaunch: rootLaunch,

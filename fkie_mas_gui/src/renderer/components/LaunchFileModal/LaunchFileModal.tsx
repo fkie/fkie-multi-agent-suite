@@ -19,13 +19,21 @@ import {
   Typography,
 } from "@mui/material";
 import { enqueueSnackbar } from "notistack";
-import { HTMLAttributes, useCallback, useEffect, useState } from "react";
+import { HTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { getFileName, LaunchArgument, LaunchLoadReply, LaunchLoadRequest, PathItem } from "@/renderer/models";
+import {
+  getFileName,
+  LaunchArgument,
+  LaunchFile,
+  LaunchLoadReply,
+  LaunchLoadRequest,
+  PathItem,
+} from "@/renderer/models";
 import { getDir } from "@/renderer/models/FileItem";
+import { Provider } from "@/renderer/providers";
 import { ErrorAlertComponent } from "../UI";
 import DraggablePaper from "../UI/DraggablePaper";
 
@@ -45,6 +53,26 @@ interface LaunchFileModalProps {
   selectedLaunchFile: PathItem;
   setSelectedLaunchFile: (path: PathItem | undefined) => void;
   onLaunchCallback: () => void;
+  /** If set, the modal works in reload mode and prefills the dialog with these (currently used) values */
+  reloadArgs?: LaunchArgument[];
+}
+
+function isPathParam(name: string, value: string): boolean {
+  if (!value) {
+    return true;
+  }
+  const lValue = value.toLocaleLowerCase();
+  if (["true", "false"].includes(lValue)) {
+    return false;
+  }
+  const lName = name.toLocaleLowerCase();
+  if (lName.includes("frame")) {
+    return false;
+  }
+  if (lName.includes("[")) {
+    return false;
+  }
+  return Number.isNaN(Number(value));
 }
 
 export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.Element {
@@ -53,10 +81,12 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
     selectedLaunchFile,
     setSelectedLaunchFile,
     onLaunchCallback = (): void => {},
+    reloadArgs,
   } = props;
 
   const rosCtx = useRosContext();
   const logCtx = useLoggingActions();
+  const isReload = reloadArgs !== undefined;
   const [open, setOpen] = useState(true);
   const [loading, setLoading] = useState(false);
   const loadingRef = useAlwaysCurrentRef(loading);
@@ -92,6 +122,8 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
   const [currentArgs, setCurrentArgs] = useState<LaunchArgumentWithHistory[]>([]);
   const [scrollBar, setScrollBar] = useState<string>("auto");
   const [lastKey, setLastKey] = useState<string>("");
+  // true while the launch file is unloaded only to read its current arguments
+  const unloadedRef = useRef(false);
   const booleanWordRegex = /\b(true|false)\b/;
 
   // Make a request to provider and get Launch attributes like required arguments, status and paths
@@ -118,20 +150,37 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
           forceFirstFile,
           requestArgs,
           masteruri,
-          host
+          host,
+          isReload // request_loaded_args: current arguments of an already loaded file
         );
 
         setLoading(true);
-        const result: LaunchLoadReply = await provider.launchLoadFile(request, false);
+        let result: LaunchLoadReply = await provider.launchLoadFile(request, false);
+
+        // An old daemon ignores the flag and answers ALREADY_OPEN: legacy path with unload
+        if (isReload && result.status.code === "ALREADY_OPEN") {
+          logCtx.debug(`Daemon does not support request_loaded_args, unload [${getFileName(path)}] first`);
+          if (!(await unloadForArgs(provider, path))) {
+            setLoading(false);
+            return;
+          }
+          result = await provider.launchLoadFile(request, false);
+        }
         setLoading(false);
         if (!loadingRef.current) return;
 
+        logCtx.debug(`Arguments of [${getFileName(path)}] requested`, `status: ${result.status.code}`);
+
         if (result.status.code === "ALREADY_OPEN") {
+          if (isReload) {
+            // should not happen after the unload, never show outdated arguments
+            const msg = "Launch file is still loaded, current arguments could not be read";
+            setMessageLaunchLoaded({ message: msg, severity: "error" });
+            logCtx.error(`Reload of "${getFileName(path)}" failed`, msg, "arguments not re-read");
+            return;
+          }
           logCtx.warn(`Launch file [${getFileName(path)}] was already loaded`, `File: ${path}`, "already loaded");
-          setMessageLaunchLoaded({
-            message: "Launch file was already loaded",
-            severity: "warning",
-          });
+          setMessageLaunchLoaded({ message: "Launch file was already loaded", severity: "warning" });
           setOpen(false);
           onLaunchCallback();
           provider.updateLaunchContent();
@@ -141,53 +190,49 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
         if (result.status.code === "PARAMS_REQUIRED") {
           setSelectedLaunch(() => result);
 
+          // current values by name; removed arguments are dropped, new ones keep their default
+          const currentValues = new Map<string, string>((reloadArgs ?? []).map((a) => [a.name, a.value as string]));
+
           const argList: LaunchArgumentWithHistory[] = [];
-          if (result.args) {
-            for (const arg of result.args) {
-              const argValue: string = !arg.value ? (arg.default_value as string) : arg.value;
-              let historyList = argHistory[arg.name];
-              if (historyList === undefined) {
-                historyList = [];
+          for (const arg of result.args ?? []) {
+            const previous = currentValues.get(arg.name);
+            const hasPrevious = previous !== undefined && previous !== null && `${previous}` !== "";
+            const argValue: string = hasPrevious
+              ? `${previous}`
+              : !arg.value
+                ? (arg.default_value as string)
+                : arg.value;
+            let historyList = argHistory[arg.name] ?? [];
+            historyList = [...new Set([...historyList, argValue])];
+            if (historyList.length === 1) {
+              if (`${argValue}`.toLocaleLowerCase().localeCompare("true") === 0) {
+                historyList.push("False");
+              } else if (`${argValue}`.toLocaleLowerCase().localeCompare("false") === 0) {
+                historyList.push("True");
               }
-              historyList = [...new Set([...historyList, argValue])];
-              if (historyList.length === 1) {
-                if (`${argValue}`.toLocaleLowerCase().localeCompare("true") === 0) {
-                  historyList.push("False");
-                } else if (`${argValue}`.toLocaleLowerCase().localeCompare("false") === 0) {
-                  historyList.push("True");
-                }
-              }
-              argList.push({
-                name: arg.name,
-                value: argValue || "",
-                history: historyList,
-                choices: arg.choices,
-                default_value: undefined,
-                description: undefined,
-              });
             }
+            argList.push({
+              name: arg.name,
+              value: argValue || "",
+              history: historyList,
+              choices: arg.choices,
+              default_value: undefined,
+              description: undefined,
+            });
           }
           setCurrentArgs(argList);
           setMessageLaunchLoaded({ severity: "info" });
+          return; // keep the dialog open, the user has to confirm
         }
 
         if (result.status.code === "OK") {
+          // the file has no (required) arguments anymore and is loaded again
+          unloadedRef.current = false;
           setOpen(false);
-          setMessageLaunchLoaded({
-            message: "Launch file loaded successfully",
-            severity: "success",
-          });
           setSelectedLaunch(null);
-          if (result.status.msg) {
-            logCtx.warn(
-              `Launch file [${getFileName(path)}] loaded with warnings`,
-              `File: ${path}\n${result.status.msg}`,
-              "loaded with warnings"
-            );
-          } else {
-            logCtx.success(`Launch file [${getFileName(path)}] loaded`, `File: ${path}`, "launch file loaded");
-          }
+          logCtx.success(`Launch file [${getFileName(path)}] loaded`, `File: ${path}`, "launch file loaded");
           onLaunchCallback();
+          provider.updateLaunchContent();
           return;
         }
 
@@ -213,7 +258,32 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
         );
       }
     },
-    [argHistory, rosCtx.initialized, rosCtx.providers, selectedProvider, selectedLaunchFile]
+    [argHistory, rosCtx.initialized, rosCtx.providers, selectedProvider, selectedLaunchFile, reloadArgs]
+  );
+
+  /** Legacy fallback for daemons without request_loaded_args: unload the file to read its arguments. */
+  const unloadForArgs = useCallback(
+    async (provider: Provider, path: string): Promise<boolean> => {
+      try {
+        const unload = await provider.launchUnloadFile(
+          new LaunchFile(path, provider.rosState.masteruri ?? "", provider.host())
+        );
+        const code = unload?.status?.code;
+        if (code !== "OK" && code !== "FILE_NOT_FOUND") {
+          const msg = `Could not unload launch file: ${unload?.status?.msg ?? code ?? "no reply"}`;
+          setMessageLaunchLoaded({ message: msg, severity: "error" });
+          logCtx.error(`Reload of "${getFileName(path)}" failed`, msg, "reload failed");
+          return false;
+        }
+        unloadedRef.current = code === "OK";
+        return true;
+      } catch (error: unknown) {
+        setMessageLaunchLoaded({ message: `Could not unload launch file: ${error}`, severity: "error" });
+        logCtx.error(`Reload of "${getFileName(path)}" failed`, `${error}`, "reload failed");
+        return false;
+      }
+    },
+    [logCtx]
   );
 
   // The user clicked on launch, fill arguments a make a request to provider
@@ -228,7 +298,8 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
     if (provider.launchLoadFile) {
       const rosPackage = "";
       const launch = "";
-      const path = selectedLaunch.paths && selectedLaunch.paths.length > 0 ? selectedLaunch.paths[0] : "";
+      const path =
+        selectedLaunch.paths && selectedLaunch.paths.length > 0 ? selectedLaunch.paths[0] : selectedLaunchFile.path;
       const forceFirstFile = true;
       const requestArgs = false;
 
@@ -247,6 +318,22 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
         argHistory[arg.name] = hList;
       }
       setArgHistory({ ...argHistory });
+
+      // reload mode: delegate to the context, it handles logging, snackbars and changed nodes
+      if (isReload) {
+        // the file was unloaded to read its arguments -> plain load instead of reload
+        const wasUnloaded = unloadedRef.current;
+        unloadedRef.current = false;
+        try {
+          await rosCtx.reloadLaunchFile(provider.id, path, args, { alreadyUnloaded: wasUnloaded });
+        } catch (error: unknown) {
+          logCtx.error(`Reload of "${getFileName(path)}" failed`, `${error}`, "reload failed");
+        }
+        setSelectedLaunch(null);
+        setSelectedLaunchFile(undefined);
+        onLaunchCallback();
+        return;
+      }
 
       const request = new LaunchLoadRequest(
         rosPackage,
@@ -322,9 +409,26 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
     getLaunchFile(selectedLaunchFile.path);
   }, [selectedLaunchFile]);
 
+  /** Reload mode only: if the file was unloaded to read its arguments, load it again with the old arguments. */
+  const restoreUnloadedLaunch = useCallback(async (): Promise<void> => {
+    if (!isReload || !unloadedRef.current) return;
+    unloadedRef.current = false;
+    const providerId = selectedProvider || selectedLaunchFile.providerId || "";
+    try {
+      await rosCtx.reloadLaunchFile(providerId, selectedLaunchFile.path, reloadArgs, { alreadyUnloaded: true });
+    } catch (error: unknown) {
+      logCtx.error(
+        `Could not restore launch file "${getFileName(selectedLaunchFile.path)}"`,
+        `${error}`,
+        "restore failed"
+      );
+    }
+  }, [isReload, selectedProvider, selectedLaunchFile, reloadArgs, rosCtx, logCtx]);
+
   function handleClose(reason: "backdropClick" | "escapeKeyDown" | "confirmed" | "cancel"): void {
     if (reason && reason === "backdropClick") return;
     setOpen(false);
+    void restoreUnloadedLaunch();
   }
 
   // Build options per arg: declared choices (locked) + history entries (deletable)
@@ -400,24 +504,6 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
     [currentArgs, lastOpenPath, setLastOpenPath]
   );
 
-  function isPathParam(name: string, value: string): boolean {
-    if (!value) {
-      return true;
-    }
-    const lValue = value.toLocaleLowerCase();
-    if (["true", "false"].includes(lValue)) {
-      return false;
-    }
-    const lName = name.toLocaleLowerCase();
-    if (lName.includes("frame")) {
-      return false;
-    }
-    if (lName.includes("[")) {
-      return false;
-    }
-    return Number.isNaN(Number(value));
-  }
-
   // Immutable update; persist "lastOpenPath" only on committed selections
   const updateArgValue = useCallback(
     (argName: string, newValue: string, commit: boolean): void => {
@@ -459,7 +545,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
       onMouseUp={() => setLastKey("")}
     >
       <DialogTitle className="draggable-dialog-title" style={{ cursor: "move" }} id="draggable-dialog-title">
-        Launch file
+        {isReload ? "Reload launch file" : "Launch file"}
       </DialogTitle>
       <DialogContent sx={{ overflow: scrollBar }}>
         {selectedLaunch?.paths && selectedLaunch.paths.length > 0 && (
@@ -637,12 +723,13 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
             setOpen(false);
             loadingRef.current = false;
             setSelectedLaunch(null);
+            void restoreUnloadedLaunch();
           }}
         >
           Cancel
         </Button>
         <Button autoFocus color="primary" onClick={launchSelectedFile} disabled={loading}>
-          Load
+          {isReload ? "Reload" : "Load"}
         </Button>
       </DialogActions>
     </Dialog>

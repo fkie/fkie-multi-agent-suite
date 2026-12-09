@@ -17,6 +17,7 @@ import {
   LaunchLoadReply,
   LaunchLoadRequest,
   PATH_EVENT_TYPE,
+  PathItem,
   ProviderLaunchConfiguration,
   RosNode,
   RosQos,
@@ -49,6 +50,7 @@ import {
 } from "@/renderer/providers/eventTypes";
 import Provider from "@/renderer/providers/Provider";
 import { TResult, TRosInfo, TSystemInfo } from "@/types";
+import LaunchFileModal from "../components/LaunchFileModal/LaunchFileModal";
 import { emitCloseComponent, emitOpenComponent } from "../components/layout/events";
 import { useSetting } from "../hooks/useSetting";
 import { TProviderLaunchParams } from "../models/ProviderLaunchConfiguration";
@@ -83,7 +85,13 @@ export interface IRosContext {
   closeProviders: () => void;
   updateNodeList: (providerId: string) => void;
   updateLaunchList: (providerId: string) => void;
-  reloadLaunchFile: (providerId: string, modifiedFile: string) => Promise<void>;
+  reloadLaunchFile: (
+    providerId: string,
+    modifiedFile: string,
+    argsOverride?: LaunchArgument[],
+    options?: { alreadyUnloaded?: boolean }
+  ) => Promise<void>;
+  openReloadDialog: (providerId: string, path: string) => void;
   getProviderById: (providerId: string | undefined, includeNotAvailable?: boolean) => Provider | undefined;
   getLocalProvider: () => Provider[];
   registerSubscriber: (
@@ -153,6 +161,9 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
   const showBinaryRef = useAlwaysCurrentRef(showSnackbarBinaryChangedNotification);
   const dedicatedTabsForRef = useAlwaysCurrentRef(dedicatedTabsFor);
   const addQueueRef = useRef<Provider[]>([]);
+
+  // Launch file for which the reload dialog (parameter input) is open
+  const [reloadDialog, setReloadDialog] = useState<{ file: PathItem; args: LaunchArgument[] } | null>(null);
 
   // ─────────────────────────────────────────────
   // Provider Node state helpers
@@ -387,17 +398,27 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
             ),
           });
           return { success: false, error: `Reported error: ${reply.status.msg}`, reply };
+        case "ALREADY_OPEN":
+          // no snackbar: the caller decides how to continue (e.g. retry with reload=true)
+          return { success: false, error: "Launch file is already loaded", reply };
         default:
-          enqueueSnackbar(`Could not load file: ${reply.status.msg}`, {
+          enqueueSnackbar(`Could not load file: ${reply.status.code} ${reply.status.msg ?? ""}`, {
             persist: true,
             anchorOrigin: { vertical: "top", horizontal: "right" },
             preventDuplicate: true,
             content: (key, message) => (
-              <ErrorAlertComponent id={key} message={message} details={`${reply.status.msg}`} />
+              <ErrorAlertComponent
+                id={key}
+                message={message}
+                details={`${reply.status.code} ${reply.status.msg ?? ""}`}
+              />
             ),
           });
-
-          return { success: false, error: `Could not load file: ${reply.status.msg}`, reply };
+          return {
+            success: false,
+            error: `Could not load file: ${reply.status.code} ${reply.status.msg ?? ""}`,
+            reply,
+          };
       }
     },
     [logCtx, enqueueSnackbar]
@@ -968,17 +989,27 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
 
   /** Reload a launch file: unload then re-load with the last known arguments. */
   const reloadLaunchFile = useCallback(
-    async (providerId: string, modifiedFile: string): Promise<void> => {
+    async (
+      providerId: string,
+      modifiedFile: string,
+      argsOverride?: LaunchArgument[],
+      options?: { alreadyUnloaded?: boolean }
+    ): Promise<void> => {
       if (!LAUNCH_FILE_EXTENSIONS.some((ext) => modifiedFile.includes(ext))) return;
 
       const provider = getProviderById(providerId);
       if (!provider) return;
 
       const filteredLaunchFile = provider.launchFiles?.find((lf) => lf.path === modifiedFile);
-      const args: LaunchArgument[] = filteredLaunchFile?.args ?? [];
+      const args: LaunchArgument[] = argsOverride ?? filteredLaunchFile?.args ?? [];
 
-      const result = await launchFile(provider, modifiedFile, args, true);
-
+      // reload=true unloads first, which fails if the file was already unloaded by the caller
+      const alreadyUnloaded = options?.alreadyUnloaded ?? false;
+      let result = await launchFile(provider, modifiedFile, args, !alreadyUnloaded);
+      if (alreadyUnloaded && result.reply?.status.code === "ALREADY_OPEN") {
+        logCtx.debug(`[${getFileName(modifiedFile)}] is still loaded, retry with reload`, "");
+        result = await launchFile(provider, modifiedFile, args, true);
+      }
       if (result.success) {
         logCtx.success(
           `Launch file [${getFileName(modifiedFile)}] reloaded`,
@@ -1013,6 +1044,64 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       }
     },
     [getProviderById, launchFile, logCtx, enqueueSnackbar, createRestartNodesAlertComponent]
+  );
+
+  /** Open the reload dialog, prefilled with the currently used argument values. */
+  const openReloadDialog = useCallback(
+    (providerId: string, path: string): void => {
+      const provider = getProviderById(providerId);
+      const currentArgs = provider?.launchFiles?.find((lf) => lf.path === path)?.args ?? [];
+      // new object on every call, so the modal re-requests the arguments
+      setReloadDialog({ file: { path, providerId } as PathItem, args: currentArgs });
+    },
+    [getProviderById]
+  );
+
+  /**
+   * Reload requested by the user (e.g. snackbar after a file change).
+   * Opens the dialog if the file has new arguments, otherwise reloads directly.
+   */
+  const reloadLaunchFileChecked = useCallback(
+    async (providerId: string, path: string): Promise<void> => {
+      const provider = getProviderById(providerId);
+      if (provider?.isAvailable()) {
+        try {
+          const loadedArgs = provider.launchFiles?.find((lf) => lf.path === path)?.args ?? [];
+          const request = new LaunchLoadRequest(
+            "",
+            "",
+            path,
+            [],
+            true,
+            true, // request_args: do not load, only report the arguments
+            provider.rosState.masteruri ?? "",
+            provider.connection.host,
+            true // request_loaded_args: also answer for an already loaded file
+          );
+          const reply = await provider.launchLoadFile(request, false);
+          if (reply?.status.code === "PARAMS_REQUIRED") {
+            const known = new Set(loadedArgs.map((a) => a.name));
+            const added = (reply.args ?? []).filter((a) => !known.has(a.name)).map((a) => a.name);
+            if (added.length > 0) {
+              logCtx.info(
+                `New launch arguments in [${getFileName(path)}]`,
+                `Arguments: ${added.join(", ")}`,
+                "new launch arguments"
+              );
+              openReloadDialog(providerId, path);
+              return;
+            }
+          } else {
+            // ALREADY_OPEN: old daemon without request_loaded_args, ERROR: the reload below reports the details
+            logCtx.debug(`Argument check of [${getFileName(path)}] skipped`, `status: ${reply?.status?.code}`);
+          }
+        } catch (error: unknown) {
+          logCtx.debug(`Argument check of [${getFileName(path)}] failed`, `${error}`);
+        }
+      }
+      await reloadLaunchFile(providerId, path);
+    },
+    [getProviderById, logCtx, openReloadDialog, reloadLaunchFile]
   );
 
   const switchDedicatedTabs = useCallback(
@@ -1139,7 +1228,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
               data.path.srcPath,
               data.path.eventType,
               arg,
-              reloadLaunchFile
+              reloadLaunchFileChecked
             ),
         });
       }
@@ -1278,6 +1367,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       closeProviders,
       updateNodeList,
       reloadLaunchFile,
+      openReloadDialog,
       updateLaunchList,
       getProviderById,
       getLocalProvider,
@@ -1310,6 +1400,7 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       closeProviders,
       updateNodeList,
       reloadLaunchFile,
+      openReloadDialog,
       updateLaunchList,
       getProviderById,
       getLocalProvider,
@@ -1323,7 +1414,20 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
     ]
   );
 
-  return <RosContext.Provider value={attributesMemo}>{children}</RosContext.Provider>;
+  return (
+    <RosContext.Provider value={attributesMemo}>
+      {children}
+      {reloadDialog && (
+        <LaunchFileModal
+          selectedProvider={reloadDialog.file.providerId}
+          selectedLaunchFile={reloadDialog.file}
+          setSelectedLaunchFile={() => setReloadDialog(null)}
+          onLaunchCallback={() => {}}
+          reloadArgs={reloadDialog.args}
+        />
+      )}
+    </RosContext.Provider>
+  );
 }
 
 export default RosContext;
