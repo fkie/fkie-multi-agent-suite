@@ -1,5 +1,17 @@
 import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
-import { Autocomplete, Box, Button, IconButton, Link, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import {
+  Autocomplete,
+  Box,
+  Button,
+  FormControlLabel,
+  IconButton,
+  Link,
+  Stack,
+  Switch,
+  TextField,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import PropTypes from "prop-types";
@@ -7,6 +19,7 @@ import { useMemo, useState } from "react";
 
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import licenses from "@/renderer/deps-licenses.json";
+import { useUpdateRunAs } from "@/renderer/hooks/useUpdateRunAs";
 import packageJson from "../../../../package.json";
 import CopyButton from "../UI/CopyButton";
 
@@ -41,9 +54,18 @@ const CHANNELS = ["prerelease", "release"];
 export default function About(): React.JSX.Element {
   const auCtx = useAutoUpdateContext();
   const [openErrorTooltip, setOpenErrorTooltip] = useState(!!auCtx.updateError);
-
-  const updateCli = auCtx.getUpdateCli(true, true);
-  const updateCliRobot = auCtx.getUpdateCli(false, true);
+  const {
+    updateWithGui,
+    setUpdateWithGui,
+    updateAsOther,
+    setUpdateAsOther,
+    updateUser,
+    setUpdateUser,
+    trimmedUser,
+    userValid,
+    runAsUser,
+  } = useUpdateRunAs();
+  const updateCli = auCtx.getUpdateCli(updateWithGui, true, runAsUser);
 
   const channelOptions = useMemo(
     () => [...CHANNELS, ...(auCtx.availableVersions || []).map((v) => v.version).filter((v) => !CHANNELS.includes(v))],
@@ -251,7 +273,7 @@ export default function About(): React.JSX.Element {
                     color="warning"
                     variant="outlined"
                     size="small"
-                    onClick={() => auCtx.installDebian(true, true)}
+                    onClick={() => auCtx.installDebian(true, true, runAsUser)}
                   >
                     {`Install ${selectedVersion} now`}
                   </Button>
@@ -302,21 +324,47 @@ export default function About(): React.JSX.Element {
         {!auCtx.isAppImage && (
           <Stack direction="column" sx={{ ml: "1em", justifyItems: "left" }}>
             <Typography variant="body1">Manual update in the terminal of your choice:</Typography>
-            <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
-              <CopyButton value={updateCli} />
-              <Typography variant="body1" sx={{ color: "grey" }}>
-                {updateCli}
-              </Typography>
+            <Stack direction="row" spacing={2} sx={{ ml: "1em", alignItems: "center" }}>
+              <FormControlLabel
+                control={
+                  <Switch size="small" checked={updateWithGui} onChange={(e) => setUpdateWithGui(e.target.checked)} />
+                }
+                label={<Typography variant="body2">with mas gui</Typography>}
+              />
+              <Tooltip title="Use 'su' if sudo is not installed or not permitted for your user" disableInteractive>
+                <FormControlLabel
+                  control={
+                    <Switch size="small" checked={updateAsOther} onChange={(e) => setUpdateAsOther(e.target.checked)} />
+                  }
+                  label={<Typography variant="body2">without sudo (su)</Typography>}
+                />
+              </Tooltip>
+              {updateAsOther && (
+                <TextField
+                  size="small"
+                  label="User"
+                  value={updateUser}
+                  onChange={(e) => setUpdateUser(e.target.value)}
+                  error={!userValid}
+                  helperText={!userValid ? "Invalid user name" : "root or a user with sudo rights"}
+                  sx={{ width: "14em" }}
+                />
+              )}
             </Stack>
-            <Typography variant="body2" sx={{ ml: "0.5em" }}>
-              without mas gui:
-            </Typography>
-            <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
-              <CopyButton value={updateCliRobot} />
-              <Typography variant="body1" sx={{ color: "grey" }}>
-                {updateCliRobot}
+            {(!updateAsOther || userValid) && (
+              <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
+                <CopyButton value={updateCli} />
+                <Typography variant="body1" sx={{ color: "grey" }}>
+                  {updateCli}
+                </Typography>
+              </Stack>
+            )}
+            {updateAsOther && userValid && (
+              <Typography variant="caption" sx={{ ml: "1em", color: "text.secondary" }}>
+                You will be asked for the password of &apos;{trimmedUser}&apos;. Afterwards restart the mas daemon and
+                the gui as your normal user.
               </Typography>
-            </Stack>
+            )}
           </Stack>
         )}
         {auCtx?.updateAvailable?.releaseNotes && (

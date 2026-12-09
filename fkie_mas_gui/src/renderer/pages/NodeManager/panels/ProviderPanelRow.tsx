@@ -32,6 +32,7 @@ import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
+import { useUpdateRunAs } from "@/renderer/hooks/useUpdateRunAs";
 import { RosNode } from "@/renderer/models";
 import { ConnectionState, Provider } from "@/renderer/providers";
 import {
@@ -128,6 +129,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
   const [dedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
   const [systemDiagnostics, setSystemDiagnostics] = useState<TDiagStatus[]>([]);
+  const { runAsUser } = useUpdateRunAs();
 
   // periodically request diagnostics from the provider
   useEffect(() => {
@@ -635,7 +637,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
                   navCtx.openTerminal({
                     type: CmdTypes.CMD,
                     providerId: provider.id,
-                    cmd: auCtx.getUpdateCli(false, true),
+                    cmd: auCtx.getUpdateCli(false, true, runAsUser),
                     externalKeyModifier: event.nativeEvent.shiftKey,
                     forceOpenTerminal: event.nativeEvent.ctrlKey,
                     insideDomainLayout: false,

@@ -33,8 +33,9 @@ export interface IAutoUpdateContext {
   requestInstallUpdate: () => void;
   requestedInstallUpdate: boolean;
   isAppImage: boolean | null;
-  getUpdateCli: (gui: boolean, ros: boolean) => string;
-  installDebian: (gui: boolean, ros: boolean) => void;
+  // runAsUser: if set, the command is wrapped into "su <user> -c"
+  getUpdateCli: (gui: boolean, ros: boolean, runAsUser?: string) => string;
+  installDebian: (gui: boolean, ros: boolean, runAsUser?: string) => void;
   installing: boolean;
   setLocalProviderId: (providerId: string) => void;
   availableVersions: TAvailableVersion[];
@@ -170,17 +171,23 @@ export const AutoUpdateProvider = ({
 
   /** Builds CLI command for updating MAS */
   const getUpdateCli = useCallback(
-    (gui: boolean, ros: boolean): string => {
+    (gui: boolean, ros: boolean, runAsUser?: string): string => {
       const channelOpt =
         updateChannel === "prerelease" ? " -p" : updateChannel !== "release" ? ` -s ${updateChannel}` : "";
       const args = `${!gui ? " -r" : ""}${!ros ? " -g" : ""}`;
       const branch = updateChannel === "prerelease" ? "devel" : "master";
       const installUrl = `https://raw.githubusercontent.com/fkie/fkie-multi-agent-suite/refs/heads/${branch}/scripts/install_mas_debs.sh`;
-      return `wget -O /tmp/install_mas_debs.sh ${installUrl} && bash /tmp/install_mas_debs.sh${channelOpt}${args}`;
+      const download = `wget -O /tmp/install_mas_debs.sh ${installUrl}`;
+      if (runAsUser) {
+        // -n: daemon/gui are restarted by the normal user afterwards
+        // $ROS_DISTRO is expanded by the user's shell and handed over to the other shell
+        const script = `bash /tmp/install_mas_debs.sh -n${channelOpt}${args}`;
+        return `${download} && su ${runAsUser} -c "ROS_DISTRO=$ROS_DISTRO ${script}"`;
+      }
+      return `${download} && bash /tmp/install_mas_debs.sh${channelOpt}${args}`;
     },
     [updateChannel]
   );
-
   const getTitle = useCallback((release: JSONObject) => {
     return `Changes in version ${release.name} (${(release.published_at as string).split("T")[0]})${release.prerelease ? " prerelease" : ""}:`;
   }, []);
@@ -304,7 +311,7 @@ export const AutoUpdateProvider = ({
   }, [rosCtx]);
 
   const installDebian = useCallback(
-    async (gui: boolean, ros: boolean): Promise<void> => {
+    async (gui: boolean, ros: boolean, runAsUser?: string): Promise<void> => {
       logCtx.info(`Starting Debian update to ${updateAvailable?.version}`, "", "install update");
       setUpdateError("");
       const providerId = getLocalProviderId();
@@ -318,13 +325,17 @@ export const AutoUpdateProvider = ({
         await navCtx.openTerminal({
           type: CmdTypes.CMD,
           providerId,
-          cmd: getUpdateCli(gui, ros),
+          cmd: getUpdateCli(gui, ros, runAsUser),
           externalKeyModifier: false,
           forceOpenTerminal: false,
           insideDomainLayout: false,
         });
       } else {
-        const result = await window.commandExecutor?.execTerminal(null, "update mas", `${getUpdateCli(gui, ros)} -w`);
+        const result = await window.commandExecutor?.execTerminal(
+          null,
+          "update mas",
+          `${getUpdateCli(gui, ros, runAsUser)} -w`
+        );
         if (result) {
           if (!result.result) setUpdateError(result.message);
         } else {
