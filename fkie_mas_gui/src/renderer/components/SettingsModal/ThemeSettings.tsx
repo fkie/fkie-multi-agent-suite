@@ -1,7 +1,7 @@
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
-import { Box, Button, Link, MenuItem, Select, Stack, Typography } from "@mui/material";
+import { Box, Button, IconButton, Link, MenuItem, Select, Stack, Typography } from "@mui/material";
 import React, { useRef } from "react";
 import { useAppThemeContext } from "@/renderer/context/AppThemeContext";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
@@ -54,14 +54,27 @@ export default function ThemeSettings(): React.JSX.Element {
     }
   };
 
-  const handleDelete = (): void => {
-    if (activeTheme.builtin) return;
-    if (!window.confirm(`Delete theme "${activeTheme.name}"?`)) return;
+  const handleDelete = (theme: AppTheme): void => {
+    if (theme.builtin) return;
+    if (!window.confirm(`Delete theme "${theme.name}"?`)) return;
     try {
-      removeTheme(activeTheme.id);
+      removeTheme(theme.id);
+      logCtx.info(`Theme "${theme.name}" deleted.`, "", `Theme "${theme.name}" deleted.`);
     } catch (error) {
       logCtx.error("Theme could not be deleted.", `${error}`, "Theme could not be deleted.");
     }
+  };
+
+  // The selected value is rendered without the delete icon
+  const renderValue = (value: string): React.ReactNode => {
+    const selected = themes.find((t) => t.id === value);
+    if (!selected) return "Automatic (system preference)";
+    return (
+      <Box component="span" sx={{ display: "inline-flex", alignItems: "center" }}>
+        <ThemeSwatch theme={selected} />
+        {selected.name}
+      </Box>
+    );
   };
 
   return (
@@ -86,12 +99,32 @@ export default function ThemeSettings(): React.JSX.Element {
           onChange={(event) => setActiveThemeId(event.target.value)}
           sx={{ minWidth: "18em" }}
           displayEmpty
+          renderValue={renderValue}
         >
           <MenuItem value="">Automatic (system preference)</MenuItem>
           {themes.map((t) => (
-            <MenuItem key={t.id} value={t.id}>
+            <MenuItem key={t.id} value={t.id} sx={{ display: "flex", alignItems: "center" }}>
               <ThemeSwatch theme={t} />
-              {t.name}
+              <Box component="span" sx={{ flexGrow: 1 }}>
+                {t.name}
+              </Box>
+              {!t.builtin && (
+                <IconButton
+                  size="small"
+                  color="error"
+                  aria-label={`Delete theme ${t.name}`}
+                  tabIndex={-1}
+                  sx={{ ml: 2 }}
+                  // Prevent the MenuItem from selecting the theme / starting its ripple
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleDelete(t);
+                  }}
+                >
+                  <DeleteOutlinedIcon fontSize="small" />
+                </IconButton>
+              )}
             </MenuItem>
           ))}
         </Select>
@@ -105,16 +138,6 @@ export default function ThemeSettings(): React.JSX.Element {
         </Button>
         <Button size="small" variant="outlined" startIcon={<FileUploadIcon />} onClick={handleExport}>
           Export
-        </Button>
-        <Button
-          size="small"
-          variant="outlined"
-          color="error"
-          startIcon={<DeleteOutlinedIcon />}
-          disabled={activeTheme.builtin}
-          onClick={handleDelete}
-        >
-          Delete
         </Button>
         <input
           ref={fileInputRef}

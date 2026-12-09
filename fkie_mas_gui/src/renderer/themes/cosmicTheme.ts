@@ -1,4 +1,5 @@
 import { basename } from "../utils";
+import { blend } from "./colorUtils";
 import { isRonStruct, isRonVariant, parseRon, RonParseError, RonStruct, RonValue } from "./parseRon";
 
 /* ======================== Types =========================== */
@@ -180,8 +181,8 @@ export function cosmicToAppTheme(fileName: string, root: RonValue): AppTheme {
   ).slice(0, MAX_NAME_LENGTH);
   if (!name) return reject("palette.name", "expected a non-empty string");
 
-  const neutral: string[] = [];
-  for (let i = 0; i < NEUTRAL_COUNT; i++) neutral.push(requireColor(pal, `neutral_${i}`, "palette"));
+  const fileNeutral: string[] = [];
+  for (let i = 0; i < NEUTRAL_COUNT; i++) fileNeutral.push(requireColor(pal, `neutral_${i}`, "palette"));
 
   const red = requireColor(pal, "red", "palette");
   const green = requireColor(pal, "green", "palette");
@@ -198,11 +199,27 @@ export function cosmicToAppTheme(fileName: string, root: RonValue): AppTheme {
   };
 
   const accent = optionalColor(root, "accent") ?? firstColor(pal, ["accent_blue"], blue);
+  const light = mode === "light";
+  const bgFromFile = optionalColor(root, "bg_color");
+  const text = optionalColor(root, "text_tint") ?? fileNeutral[10];
+  const background = bgFromFile ?? (light ? fileNeutral[0] : fileNeutral[2]);
+
+  // A custom background does not match the pure gray neutrals -> derive the scale like built-in themes
+  const neutral = bgFromFile
+    ? Array.from({ length: NEUTRAL_COUNT }, (_, i) => blend(background, text, i / (NEUTRAL_COUNT - 1)))
+    : fileNeutral;
+
+  // Dark fallbacks use the file neutrals, light fallbacks are blended from background/text
+  const surface =
+    optionalColor(root, "primary_container_bg") ?? (light ? blend(background, text, 0.04) : fileNeutral[3]);
+  const surfaceAlt =
+    optionalColor(root, "secondary_container_bg") ?? (light ? blend(background, text, 0.08) : fileNeutral[4]);
+
   const colors: AppThemeColors = {
-    background: optionalColor(root, "bg_color") ?? neutral[2],
-    surface: optionalColor(root, "primary_container_bg") ?? neutral[3],
-    surfaceAlt: optionalColor(root, "secondary_container_bg") ?? neutral[4],
-    text: optionalColor(root, "text_tint") ?? neutral[10],
+    background,
+    surface,
+    surfaceAlt,
+    text,
     accent,
     success: optionalColor(root, "success") ?? green,
     warning: optionalColor(root, "warning") ?? yellow,
@@ -251,6 +268,7 @@ export function parseCosmicTheme(fileName: string, text: string): AppTheme {
   let root: RonValue;
   try {
     root = parseRon(text);
+    console.log(`RON :${JSON.stringify(root)}`);
   } catch (error) {
     if (error instanceof RonParseError) throw new ThemeValidationError(`Invalid RON: ${error.message}`);
     throw error;

@@ -60,7 +60,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }): R
   // Serialize to get a stable memo key: unrelated AppState changes must not
   // create new theme objects (this would rebuild the MUI theme).
   const { getNamespace, set, remove } = appState;
-  const rawJson = JSON.stringify(getNamespace(THEME_NAMESPACE));
+  const rawJson = JSON.stringify(getNamespace(THEME_NAMESPACE) ?? {});
 
   const themes = useMemo<AppTheme[]>(
     () => [...BUILTIN_THEMES, ...parseUserThemes(JSON.parse(rawJson) as Record<string, JSONValue>)],

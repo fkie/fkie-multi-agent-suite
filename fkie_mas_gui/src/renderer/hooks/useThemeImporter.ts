@@ -10,6 +10,8 @@ export interface ThemeImportReport {
   replaced: string[];
   unchanged: string[];
   rejected: { source: string; reason: string }[];
+  /** Id of the last successfully processed theme (added, replaced or unchanged). */
+  lastThemeId?: string;
 }
 
 function applySources(
@@ -24,7 +26,10 @@ function applySources(
     }
     try {
       const theme = parseThemeText(source.name, source.text);
-      report[addTheme(theme)].push(`${theme.name}-${theme.mode}`);
+      const result = addTheme(theme); // throws if invalid or reserved id
+      report[result].push(`${theme.name}-${theme.mode}`);
+      // Only set after addTheme succeeded, so rejected themes are never selected
+      report.lastThemeId = theme.id;
     } catch (error) {
       const reason = error instanceof ThemeValidationError ? error.message : `Unexpected error: ${String(error)}`;
       report.rejected.push({ source: source.name, reason });
@@ -41,7 +46,7 @@ export interface UseThemeImporterReturn {
 }
 
 export function useThemeImporter(): UseThemeImporterReturn {
-  const { addTheme } = useAppThemeContext();
+  const { addTheme, setActiveThemeId } = useAppThemeContext();
   const [themeFolder] = useSetting<string>("themeFolder");
   const logCtx = useLoggingActions();
 
@@ -67,13 +72,17 @@ export function useThemeImporter(): UseThemeImporterReturn {
   const importFiles = useCallback(
     async (files: File[]): Promise<void> => {
       try {
-        report(applySources(await readThemeFiles(files), addTheme), true);
+        const result = applySources(await readThemeFiles(files), addTheme);
+        report(result, true);
+        // Manual import only: activate the last successfully imported theme.
+        // The folder scan must not change the user's selection.
+        if (result.lastThemeId) setActiveThemeId(result.lastThemeId);
       } catch (error) {
         console.error("[useThemeImporter] Import failed:", error);
         logCtx.error("Theme import failed.", `${error}`, "Theme import failed.");
       }
     },
-    [addTheme, report, logCtx]
+    [addTheme, setActiveThemeId, report, logCtx]
   );
 
   const scanFolder = useCallback(

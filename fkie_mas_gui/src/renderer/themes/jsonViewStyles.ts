@@ -1,22 +1,21 @@
-import type { CSSObject } from "@mui/material/styles";
-import { AppTheme } from "./cosmicTheme";
+import { alpha, type CSSObject, type Theme } from "@mui/material/styles";
 
 /** Single place to adjust the colors of react18-json-view. */
 export function jsonViewColors(
-  theme: AppTheme
+  theme: Theme
 ): Record<"property" | "index" | "number" | "string" | "boolean" | "null", string> {
-  const h = theme.colors.hues;
+  const h = theme.palette.hues;
   return { property: h.yellow, index: h.blue, number: h.blue, string: h.green, boolean: h.red, null: h.red };
 }
 
 /** Styles for react18-json-view (placed inside the CssBaseline body overrides). */
-export function buildJsonViewStyles(theme: AppTheme): Record<string, CSSObject> {
+export function buildJsonViewStyles(theme: Theme): Record<string, CSSObject> {
   const colors = jsonViewColors(theme);
-  const error = theme.colors.error;
+  const error = theme.palette.error.main;
   const hoverSelector = ":is(.json-view:hover, .json-view--pair:hover)";
 
   return {
-    ".json-view": { display: "block", color: theme.colors.text, textAlign: "left", fontSize: "0.8em" },
+    ".json-view": { display: "block", color: theme.palette.text.primary, textAlign: "left", fontSize: "0.8em" },
     ".json-view .json-view--property": { color: colors.property },
     ".json-view .json-view--index": { color: colors.index },
     ".json-view .json-view--number": { color: colors.number },
@@ -62,9 +61,10 @@ export function buildJsonViewStyles(theme: AppTheme): Record<string, CSSObject> 
     },
     ".json-view .json-view--deleting": {
       outline: `1px solid ${error}`,
-      backgroundColor: `toRgba(error, 0.07)`,
+      backgroundColor: alpha(error, 0.07),
       textDecorationLine: "line-through",
     },
+
     [`${hoverSelector} > :is(.json-view--copy, .json-view--edit), ${hoverSelector} > .json-view--link svg`]: {
       display: "inline-block",
     },

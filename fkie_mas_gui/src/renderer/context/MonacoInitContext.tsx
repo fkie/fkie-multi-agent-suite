@@ -1,11 +1,10 @@
+import { useTheme } from "@mui/material";
 import { createContext, useEffect, useMemo, useState } from "react";
-
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useMonacoContext } from "@/renderer/hooks/useMonacoContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { disposeMonacoRuntime, initMonacoRuntime } from "../monaco/setup";
 import { applyMonacoTheme } from "../themes/monacoTheme";
-import { useAppThemeContext } from "./AppThemeContext";
 import { IMonacoContext } from "./MonacoContext";
 import { IRosContext } from "./RosContext";
 
@@ -20,7 +19,7 @@ export const MonacoInitContext = createContext<IMonacoInitContext | null>(null);
 export function MonacoInitProvider({ children }: { children: React.ReactNode }) {
   const monacoCtx = useMonacoContext();
   const rosCtx = useRosContext();
-  const { activeTheme } = useAppThemeContext();
+  const muiTheme = useTheme(); // the same theme that drives the rest of the UI
 
   const [initialized, setInitialized] = useState(false);
   const rosCtxRef = useAlwaysCurrentRef<IRosContext>(rosCtx);
@@ -33,9 +32,18 @@ export function MonacoInitProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (!monacoCtx.monaco) return;
-    // Define and activate the editor theme for the active AppTheme
-    applyMonacoTheme(monacoCtx.monaco, activeTheme);
-  }, [monacoCtx.monaco, activeTheme]);
+    // Guard: a theme not created by buildMuiTheme() has no custom palette entries
+    if (!muiTheme.palette.neutral || !muiTheme.palette.hues) {
+      console.warn("[MonacoInitProvider] MUI theme has no neutral/hues palette, skipping Monaco theme.");
+      return;
+    }
+    try {
+      // Define and activate the editor theme derived from the MUI theme
+      applyMonacoTheme(monacoCtx.monaco, muiTheme);
+    } catch (error) {
+      console.error("[MonacoInitProvider] Applying the Monaco theme failed:", error);
+    }
+  }, [monacoCtx.monaco, muiTheme]);
 
   useEffect(() => {
     return () => {
