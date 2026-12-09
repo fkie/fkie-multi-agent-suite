@@ -134,8 +134,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   const [startCmdZenohDaemon, setStartCmdZenohDaemon] = useState<string>("");
   const [tsList, setTSList] = useState<string[]>([]);
   const [topicList, setTopicList] = useState<string[]>([]);
-  // const [forceStart, setForceStart] = useState(false);
-
   const defaultHost: string = config?.params.host || "localhost";
   const [selectedHost, setSelectedHost] = useState<THostIp | null>({ host: defaultHost });
   const [selectedZenohHosts, setSelectedZenohHosts] = useState<THostIp[]>(
@@ -145,6 +143,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
       };
     }) || []
   );
+  // Host is invalid if the input is empty (selectedHost is null or has no host/ip)
+  const isHostInvalid = !(selectedHost?.host || selectedHost?.ip);
   const [selectedRmw, setSelectedRmw] = useState<RmwSelection>(launchCfg.params.rmw.selected || "RMW_IMPLEMENTATION");
   const [selectedWs, setSelectedWs] = useState<WsSelection>(launchCfg.params.workspace ?? "");
   const [selectedZenohEnv, setSelectedZenohEnv] = useState<ZenohEnvSelection>(
@@ -464,6 +464,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
             variant="standard"
             label="hostname | ip"
             placeholder=" hostname | ip "
+            error={isHostInvalid}
             onBlur={(event) => {
               if (event.target.value) {
                 setSelectedHost({ host: event.target.value.split(" ")[0] });
@@ -485,7 +486,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         }}
       />
     );
-  }, [hostList, selectedHost]);
+  }, [hostList, selectedHost, isHostInvalid]);
 
   const createWorkspaceSelector = useMemo(() => {
     return (
@@ -705,56 +706,74 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     );
   }, [envOverride]);
 
+  // Domain ID is valid only for integers in range 0..99 (-1 marks "not set")
+  const domainId = launchCfg.params.domainId;
+  const isDomainIdInvalid = !Number.isInteger(domainId) || domainId < 0 || domainId > 99;
+
+  // Collect all reasons why saving is currently not possible
+  const saveBlockers: string[] = [];
+  if (isHostInvalid) saveBlockers.push("No host selected");
+  if (isDomainIdInvalid) saveBlockers.push("Invalid domain ID (allowed: 0-99)");
+  const canSave = saveBlockers.length === 0;
+
   return (
     <Stack spacing={1} sx={{ pr: 1, pl: 1, height: "100%", overflow: "auto" }}>
-      <Stack direction="row" spacing="1em" sx={{ pt: 1 }}>
-        <Tooltip
-          title={
-            <div>
-              {!launchCfg.params.host && (
-                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>No Host selected</Typography>
-              )}
-              {launchCfg.params.domainId === -1 && (
-                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Invalid domain id</Typography>
-              )}
-            </div>
-          }
-          disableInteractive
-        >
-          <span>
-            <Button
-              type="submit"
-              variant="outlined"
-              // display="flex"
-              color="primary"
-              sx={{ height: "3em", textAlign: "center" }}
-              onClick={() => {
-                saveLaunchConfiguration(launchCfg);
-                emitCloseComponent({ id: launchCfg.params.id });
-              }}
-              endIcon={<SaveIcon />}
-              disabled={!launchCfg.params.host || launchCfg.params.domainId === -1}
-            >
-              Save
-            </Button>
-          </span>
-        </Tooltip>
-        <Typography sx={{ flexGrow: 1 }} />
+      {/* Sticky header: stays visible while the rest of the panel is scrolled */}
+      <Stack
+        direction="row"
+        spacing="1em"
+        sx={{
+          position: "sticky",
+          top: 0,
+          zIndex: 10,
+          backgroundColor: "background.paper",
+          alignItems: "center",
+          pt: 1,
+          pb: 1,
+        }}
+      >
         <Button
-          type="submit"
+          type="button"
           variant="outlined"
-          // display="flex"
+          color="primary"
+          sx={{ height: "3em", textAlign: "center", flexShrink: 0 }}
+          onClick={() => {
+            saveLaunchConfiguration(launchCfg);
+            emitCloseComponent({ id: launchCfg.params.id });
+          }}
+          endIcon={<SaveIcon />}
+          disabled={!canSave}
+        >
+          Save
+        </Button>
+
+        {/* Warnings are shown right next to the save button while saving is blocked */}
+        {!canSave ? (
+          <Alert severity="warning" variant="outlined" sx={{ py: 0, flexGrow: 1, minWidth: 0, alignItems: "center" }}>
+            {saveBlockers.map((msg) => (
+              <Typography key={msg} variant="body2">
+                {msg}
+              </Typography>
+            ))}
+          </Alert>
+        ) : (
+          <Box sx={{ flexGrow: 1 }} />
+        )}
+
+        <Button
+          type="button"
+          variant="outlined"
+          color="error"
+          sx={{ height: "3em", textAlign: "center", flexShrink: 0 }}
           onClick={() => {
             deleteLaunchConfiguration(launchCfg.params.id);
             emitCloseComponent({ id: launchCfg.params.id });
           }}
-          color="error"
-          sx={{ height: "3em", textAlign: "center" }}
           endIcon={<DeleteIcon />}
         >
           Delete
         </Button>
-      </Stack>
+      </Stack>{" "}
       <Stack>
         <TextField
           id="name"
@@ -789,16 +808,19 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
             <TextField
               type="number"
               id="domain-id"
-              // min={0}
-              // max={99}
               label="Domain ID"
               size="small"
               variant="outlined"
               style={{ minWidth: "9em" }}
+              error={isDomainIdInvalid}
               slotProps={{ htmlInput: { min: 0, max: 99 } }}
-              // fullWidth
-              onChange={(e) => setNetworkId(Number(`${e.target.value}`))}
-              value={launchCfg.params.domainId}
+              onChange={(e) => {
+                // Empty input is stored as -1 (invalid), so the field turns red
+                const raw = e.target.value;
+                setNetworkId(raw === "" ? -1 : Number(raw));
+              }}
+              // Never display -1, show an empty field instead
+              value={domainId === -1 ? "" : domainId}
             />
             <Tooltip
               title={
