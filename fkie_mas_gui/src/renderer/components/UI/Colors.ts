@@ -1,118 +1,115 @@
+import { Theme } from "@mui/material";
+import { GroupLifecycleStatus } from "@/renderer/models";
 import { DiagnosticLevel } from "@/renderer/models/Diagnostics";
 import { InfoStateLevel } from "@/types";
 
-export const levelColors = {
-  debug: {
-    color: "#053232", // darkgrey
-  },
-  default: {
-    color: "#053232", // darkgrey
-  },
-  success: {
-    color: "#43a047", // green
-  },
-  error: {
-    color: "#d32f2f", // dark red
-  },
-  info: {
-    color: "#2196f3", // nice blue
-  },
-  warning: {
-    color: "#ff9800", // amber
-  },
-  warn: {
-    color: "#ff9800", // amber
-  },
-};
+export function getStatusColor(theme: Theme, level: string): string {
+  switch (level) {
+    case "success":
+    case "warning":
+    case "error":
+    case "info":
+      return theme.palette[level].main;
 
-export const levelColorsWbg = {
-  debug: {
-    backgroundColor: levelColors.debug.color, // darkgrey
-    color: "#fff",
-  },
-  default: {
-    backgroundColor: levelColors.default.color, // darkgrey
-    color: "#fff",
-  },
-  success: {
-    backgroundColor: levelColors.success.color, // green
-    color: "#fff",
-  },
-  error: {
-    backgroundColor: levelColors.error.color, // dark red
-    color: "#fff",
-  },
-  info: {
-    backgroundColor: levelColors.info.color, // nice blue
-    color: "#fff",
-  },
-  warning: {
-    backgroundColor: levelColors.warning.color, // amber
-    color: "#fff",
-  },
-  warn: {
-    backgroundColor: levelColors.warning.color, // amber
-    color: "#fff",
-  },
-};
+    case "warn":
+      return theme.palette.warning.main;
 
-export function getDiagnosticStyle(lvl: DiagnosticLevel): object {
-  switch (lvl) {
-    case DiagnosticLevel.OK:
-      return {
-        backgroundColor: "#43a047", // green
-        color: "#2b2b2c",
-      };
-    case DiagnosticLevel.WARN:
-      return {
-        backgroundColor: "#ff9800", // amber
-        color: "#8B4513",
-      };
-    case DiagnosticLevel.ERROR:
-      return {
-        backgroundColor: "#d32f2f", // dark red
-        color: "#ffffeb",
-      };
-    case DiagnosticLevel.STALE:
-      return {
-        backgroundColor: "#2196f3", // nice blue
-        color: "#2b2b2c",
-      };
     default:
-      return {
-        backgroundColor: "#FFD700", // yellow
-        color: "#8B4513",
-      };
+      return theme.palette.neutral[7]; // debug
   }
 }
 
-export function getDiagnosticColor(lvl: DiagnosticLevel, isDarkMode: boolean): string {
-  switch (lvl) {
-    case DiagnosticLevel.OK:
-      return isDarkMode ? "#43a047" : "#43a047"; // green
-    case DiagnosticLevel.WARN:
-      return isDarkMode ? "#fb8c00" : "#ff9800"; // amber
-    case DiagnosticLevel.ERROR:
-      return isDarkMode ? "#e53935" : "#d32f2f"; // dark red
-    case DiagnosticLevel.STALE:
-      return isDarkMode ? "#1e88e5" : "#2196f3"; // nice blue
-    default:
-      return isDarkMode ? "#fbc02d" : "#FFD700"; // yellow
-  }
+export function getStatusColors(theme: Theme) {
+  return {
+    success: theme.palette.success.main,
+    warning: theme.palette.warning.main,
+    error: theme.palette.error.main,
+    info: theme.palette.info.main,
+    neutral: theme.palette.neutral[6],
+    debug: theme.palette.neutral[7],
+  };
 }
 
-export function getInfoStateColor(lvl: InfoStateLevel, isDarkMode: boolean): string {
-  switch (lvl) {
+export function getLevelColors(theme: Theme) {
+  const colors = getStatusColors(theme);
+
+  return Object.fromEntries(Object.entries(colors).map(([key, color]) => [key, { color }]));
+}
+
+export function getLevelColorsWbg(theme: Theme) {
+  const colors = getStatusColors(theme);
+
+  return Object.fromEntries(
+    Object.entries(colors).map(([key, color]) => [
+      key,
+      {
+        backgroundColor: color,
+        color: theme.palette.getContrastText(color),
+      },
+    ])
+  );
+}
+
+function getDiagnosticLevelColor(theme: Theme, level: DiagnosticLevel | InfoStateLevel): string {
+  switch (level) {
+    case DiagnosticLevel.OK:
     case InfoStateLevel.SUCCESS:
-      return isDarkMode ? "#43a047" : "#43a047"; // green
+      return theme.palette.success.main;
+
+    case DiagnosticLevel.WARN:
     case InfoStateLevel.WARN:
-      return isDarkMode ? "#fb8c00" : "#ff9800"; // amber
+      return theme.palette.warning.main;
+
+    case DiagnosticLevel.ERROR:
     case InfoStateLevel.ERROR:
-      return isDarkMode ? "#e53935" : "#d32f2f"; // dark red
+      return theme.palette.error.main;
+
+    case DiagnosticLevel.STALE:
     case InfoStateLevel.INFO:
-      return isDarkMode ? "#1e88e5" : "#2196f3"; // nice blue
+      return theme.palette.info.main;
+
     default:
-      return isDarkMode ? "#fbc02d" : "#FFD700"; // yellow
+      return theme.palette.warning.main;
+  }
+}
+
+export function getDiagnosticColor(lvl: DiagnosticLevel, theme: Theme): string {
+  return getDiagnosticLevelColor(theme, lvl);
+}
+
+export function getInfoStateColor(lvl: InfoStateLevel, theme: Theme): string {
+  return getDiagnosticLevelColor(theme, lvl);
+}
+
+export function getDiagnosticStyle(lvl: DiagnosticLevel, theme: Theme) {
+  const color = getDiagnosticColor(lvl, theme);
+
+  return {
+    backgroundColor: color,
+    color: theme.palette.getContrastText(color),
+  };
+}
+
+export function getColorFromLifecycle(state: string | number, theme: Theme): string {
+  switch (state) {
+    case "unconfigured":
+    case GroupLifecycleStatus.NOT_CONFIGURED:
+      return theme.palette.info.main;
+
+    case "inactive":
+    case GroupLifecycleStatus.INACTIVE:
+      return theme.palette.neutral[6];
+
+    case "active":
+    case GroupLifecycleStatus.ACTIVE:
+      return theme.palette.success.main;
+
+    case "finalized":
+    case GroupLifecycleStatus.FINALIZED:
+      return theme.palette.hues.purple;
+
+    default:
+      return theme.palette.warning.main;
   }
 }
 
@@ -199,11 +196,10 @@ export function getTagColor(text: string): string {
     hash |= 0; // Convert to 32bit integer
   }
   // determine a color (map 31 unsigned bits to color list)
-  const index = Math.floor((Math.abs(hash) / 0x80000000) * TagColors.length);
-  return TagColors[index];
+  return TagColors[Math.floor(((hash >>> 0) / 0x100000000) * TagColors.length)];
 }
 
-export function averageColor(colors: string[], isDarkMode: boolean): string {
+export function averageColor(colors: string[], theme: Theme): string {
   let totalR = 0;
   let totalG = 0;
   let totalB = 0;
@@ -238,7 +234,7 @@ export function averageColor(colors: string[], isDarkMode: boolean): string {
   }
 
   if (validCount === 0) {
-    return isDarkMode ? "#43a047" : "#43a047"; // fallback (green)
+    return theme.palette.success.main; // fallback (green)
   }
 
   const avgR = Math.round(totalR / validCount);

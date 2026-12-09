@@ -51,6 +51,7 @@ function compareTopics(a: RosTopicId | RosTopic, b: RosTopicId | RosTopic): numb
 export default function DetailsPanel(): React.JSX.Element {
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
+  const theme = useTheme();
 
   const [indexOfSelected, setIndexOfSelected] = useState<number>(0);
   const [nodeShow, setNodeShow] = useState<RosNode | undefined>(undefined);
@@ -173,7 +174,7 @@ export default function DetailsPanel(): React.JSX.Element {
 
   const createDiagnostics = useMemo(() => {
     if (!nodeShow) return null;
-    if ((nodeShow.diagnostic?.diagnosticLevel || 0) > 0 || nodeShow.diagnostic?.getColor(isDarkMode)) {
+    if ((nodeShow.diagnostic?.diagnosticLevel || 0) > 0 || nodeShow.diagnostic?.getColor(theme)) {
       return (
         <Stack sx={{ paddingTop: "0.5em" }}>
           <Stack
@@ -196,7 +197,7 @@ export default function DetailsPanel(): React.JSX.Element {
             >
               <Typography
                 variant="body1"
-                style={getDiagnosticStyle(nodeShow.diagnostic?.diagnosticLevel || 0)}
+                style={getDiagnosticStyle(nodeShow.diagnostic?.diagnosticLevel || 0, theme)}
                 sx={{ marginBottom: 1 }}
               >
                 {getDiagnosticLevelName(nodeShow.diagnostic?.diagnosticLevel || 0)}:{" "}
@@ -219,7 +220,7 @@ export default function DetailsPanel(): React.JSX.Element {
                       </Typography>
                       <Typography
                         variant="body1"
-                        style={getDiagnosticStyle(ds.level || 0)}
+                        style={getDiagnosticStyle(ds.level || 0, theme)}
                         sx={{ paddingLeft: "0.5em" }}
                       >
                         {getDiagnosticLevelName(ds.level || 0)}: {ds.message}

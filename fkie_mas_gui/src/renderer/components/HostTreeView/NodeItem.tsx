@@ -15,7 +15,6 @@ import SettingsInputCompositeOutlinedIcon from "@mui/icons-material/SettingsInpu
 import StopIcon from "@mui/icons-material/Stop";
 import WarningIcon from "@mui/icons-material/Warning";
 import { Badge, Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import { blue, green, grey, orange, red, yellow } from "@mui/material/colors";
 import { useTheme } from "@mui/material/styles";
 import { treeItemClasses } from "@mui/x-tree-view";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -41,24 +40,15 @@ import { nodeNameWithoutNamespace } from "@/renderer/utils";
 import { InfoStateLevel, TTag } from "@/types";
 import { TRosMessageStruct } from "@/types/TRosMessageStruct";
 import { OverflowMenu } from "../UI";
-import { colorFromHostname, getDiagnosticColor, getInfoStateColor, getTagColor } from "../UI/Colors";
+import {
+  colorFromHostname,
+  getColorFromLifecycle,
+  getDiagnosticColor,
+  getInfoStateColor,
+  getTagColor,
+} from "../UI/Colors";
 import Tag from "../UI/Tag";
 import StyledTreeItem from "./StyledTreeItem";
-
-function getColorFromLifecycle(state: string, isDarkMode = false): string {
-  switch (state) {
-    case "unconfigured":
-      return isDarkMode ? blue[600] : blue[500];
-    case "inactive":
-      return isDarkMode ? grey[600] : grey[400];
-    case "active":
-      return isDarkMode ? green[600] : green[500];
-    case "finalized":
-      return isDarkMode ? grey[700] : grey[900];
-    default:
-      return isDarkMode ? yellow[600] : yellow[500];
-  }
-}
 
 const fromTag: (tag: TTag) => React.JSX.Element = (tag) => {
   return (
@@ -104,13 +94,13 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
 
   const rosCtx = useRosContext();
   const logCtx = useLoggingActions();
+  const theme = useTheme();
   const [labelText, setLabelText] = useState(nodeNameWithoutNamespace(node));
   const [lifecycle, setLifecycle] = useState<LifecycleState | undefined>();
   const [composableTag, setComposableTag] = useState<TTag | undefined>();
   const [sameIdTag, setSameIdTag] = useState<TTag | undefined>();
-  const isDarkMode = useTheme().palette.mode === "dark";
   const [showLaunchFile] = useSetting<boolean>("showLaunchFileIndicatorForNodes");
-  const [diagnosticColor, setDiagnosticColor] = useState<string>(getDiagnosticColor(DiagnosticLevel.OK, isDarkMode));
+  const [diagnosticColor, setDiagnosticColor] = useState<string>(getDiagnosticColor(DiagnosticLevel.OK, theme));
   const [timerPeriod, setTimerPeriod] = useState<number[]>([]);
   const [sigKillTimeout, setSigKillTimeout] = useState<number[]>([]);
   const [associations, setAssociations] = useState<string[]>([]);
@@ -155,12 +145,11 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
     node: RosNode,
     cmdState: "run" | "stop" | "kill" | "none",
     diagnosticColor: string,
-    isDarkMode?: boolean,
     lifecycle?: LifecycleState,
     requestingLifecycle?: boolean
   ) => React.JSX.Element = useCallback(
-    (node, cmdState, diagnosticColor, isDarkMode = false, lifecycle = undefined, requestingLifecycle = false) => {
-      const infoColor = getInfoStateColor(InfoStateLevel.INFO, isDarkMode);
+    (node, cmdState, diagnosticColor, lifecycle = undefined, requestingLifecycle = false) => {
+      const infoColor = getInfoStateColor(InfoStateLevel.INFO, theme);
       if (cmdState === "run") {
         return <PlayArrowIcon style={{ marginRight: 0.5, width: 20, color: infoColor }} />;
       }
@@ -201,7 +190,7 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
               </Tooltip>
             );
           }
-          const colorBorder = getColorFromLifecycle(lifecycle.state, isDarkMode);
+          const colorBorder = getColorFromLifecycle(lifecycle.state, theme);
           const iconState = (
             <Tooltip
               key={`tooltip-icon-${node.id}`}
@@ -294,17 +283,14 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
         }
 
         case RosNodeStatus.DEAD: {
-          const color = isDarkMode ? orange[600] : orange[400];
-          return <WarningIcon style={{ marginRight: 0.5, width: 20, color: color }} />;
+          return <WarningIcon style={{ marginRight: 0.5, width: 20, color: theme.palette.warning.main }} />;
         }
 
         case RosNodeStatus.NOT_MONITORED: {
-          const color = isDarkMode ? blue[700] : blue[500];
-          return <ReportIcon style={{ marginRight: 0.5, width: 20, color: color }} />;
+          return <ReportIcon style={{ marginRight: 0.5, width: 20, color: theme.palette.info.main }} />;
         }
 
         case RosNodeStatus.ONLY_SCREEN: {
-          const color = isDarkMode ? green[600] : green[500];
           return (
             <Tooltip
               key={`tooltip-icon-${node.id}`}
@@ -312,17 +298,16 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
               placement="left"
               disableInteractive
             >
-              <DvrIcon style={{ marginRight: 0.5, width: 20, color: color }} />
+              <DvrIcon style={{ marginRight: 0.5, width: 20, color: theme.palette.success.main }} />
             </Tooltip>
           );
         }
 
         case RosNodeStatus.INACTIVE: {
+          const color = (node.screens || []).length === 1 ? theme.palette.success.main : theme.palette.neutral[6];
           if ((node.screens || []).length === 1) {
-            const color = isDarkMode ? green[600] : green[500];
             return <DvrIcon style={{ marginRight: 0.5, width: 20, color: color }} />;
           }
-          const color = isDarkMode ? grey[600] : grey[500];
           let icon = <CircleIcon style={{ marginRight: 0.5, width: 20, color: color }} />;
           for (const launchInfo of node.launchInfo.values()) {
             if (launchInfo.cmd?.includes("ros2 run")) {
@@ -343,17 +328,16 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
         }
 
         default: {
-          const color = isDarkMode ? red[600] : red[500];
-          return <CircleIcon style={{ marginRight: 0.5, width: 20, color: color }} />;
+          return <CircleIcon style={{ marginRight: 0.5, width: 20, color: theme.palette.error.main }} />;
         }
       }
     },
-    [callLifecycleService, logCtx, rosCtx]
+    [callLifecycleService, logCtx, rosCtx, theme]
   );
 
   useCustomEventListener(EVENT_NODE_DIAGNOSTIC, (data: TEventNodeDiagnostic) => {
     if (data.node.name === node.name) {
-      setDiagnosticColor(node.diagnostic?.getColor(isDarkMode) || getDiagnosticColor(DiagnosticLevel.OK, isDarkMode));
+      setDiagnosticColor(node.diagnostic?.getColor(theme) || getDiagnosticColor(DiagnosticLevel.OK, theme));
     }
   });
 
@@ -492,8 +476,8 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   }, [node, updateNodeStates]);
 
   const nodeIcon = useMemo(
-    () => getNodeIcon(node, cmdState, diagnosticColor, isDarkMode, lifecycle, requestingLifecycle),
-    [node, cmdState, isDarkMode, lifecycle, diagnosticColor, requestingLifecycle, getNodeIcon]
+    () => getNodeIcon(node, cmdState, diagnosticColor, lifecycle, requestingLifecycle),
+    [node, cmdState, lifecycle, diagnosticColor, requestingLifecycle, getNodeIcon]
   );
 
   const createNodeLabel = useMemo(() => {
@@ -730,7 +714,7 @@ rclpy.init()`}
                       extension={fileExtension}
                       labelUppercase
                       {...{
-                        color: grey[300],
+                        color: theme.palette.text.secondary,
                         labelColor: color,
                         type: fileExtension === "py" ? "code" : "settings",
                       }}
@@ -745,7 +729,7 @@ rclpy.init()`}
                 <FileIcon
                   labelUppercase
                   {...{
-                    color: red[300],
+                    color: theme.palette.error.main,
                     labelColor: "red",
                     type: "settings",
                   }}
@@ -769,6 +753,7 @@ rclpy.init()`}
     sameIdTag,
     namespacePart,
     onShowLoggersClick,
+    theme,
   ]);
 
   return (

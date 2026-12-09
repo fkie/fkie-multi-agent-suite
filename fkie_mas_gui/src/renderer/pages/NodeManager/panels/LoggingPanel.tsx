@@ -11,10 +11,11 @@ import {
   ToggleButton,
   Tooltip,
   Typography,
+  useTheme,
 } from "@mui/material";
 import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
-import { levelColors } from "@/renderer/components/UI/Colors";
+import { getStatusColor } from "@/renderer/components/UI/Colors";
 import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
 import { useAppState } from "@/renderer/hooks/useAppState";
@@ -53,6 +54,7 @@ function exportLogs(logs: LogEvent[]): void {
 export default function LoggingPanel(): React.JSX.Element {
   const logCtx = useLoggingActions();
   const logStateCtx = useLoggingState();
+  const theme = useTheme();
   const { value: logLevel, set: setLogLevel } = useAppState<LoggingLevel>("logging", "level", LoggingLevel.INFO, {
     version: 1,
     migrateFrom: {
@@ -95,7 +97,7 @@ export default function LoggingPanel(): React.JSX.Element {
   }
 
   function rowContent(index: number, row: LogEvent): React.JSX.Element {
-    const color = levelColors[row.level.toLowerCase()];
+    const color = getStatusColor(theme, row.level.toLowerCase());
     const details = JSON.stringify(row.details).replaceAll("\\n", "\n").replaceAll('\\"', '"').replace(/^"|"$/g, "");
     const detailsSize = details.length || 0;
     const detailsSizeStr = convertBytes(detailsSize);

@@ -24,3 +24,11 @@ export default class LifecycleState {
     this.available_transitions = available_transitions;
   }
 }
+
+export const GroupLifecycleStatus = {
+  NOT_CONFIGURED: 0,
+  INACTIVE: 1,
+  ACTIVE: 2,
+  FINALIZED: 3,
+  NO_ONE: 10,
+};

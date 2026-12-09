@@ -34,7 +34,7 @@ import LaunchNodeInfo from "./LaunchNodeInfo";
 import LaunchNodeReply from "./LaunchNodeReply";
 import LaunchPublishMessage from "./LaunchPublishMessage";
 import LaunchReturnStatus from "./LaunchReturnStatus";
-import LifecycleState, { TLifecycleTransition } from "./LifecycleState";
+import LifecycleState, { GroupLifecycleStatus, TLifecycleTransition } from "./LifecycleState";
 import LogEvent, { LoggingLevel } from "./LogEvent";
 import LoggerConfig, { LogLevelType } from "./LoggerConfig";
 import PathEvent, { PATH_EVENT_TYPE } from "./PathEvent";
@@ -91,6 +91,7 @@ export {
   DiagnosticStatus,
   FileItem,
   FileLanguageAssociations,
+  GroupLifecycleStatus,
   getBaseName,
   getDiagnosticLevelName,
   getFileAbb,

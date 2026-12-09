@@ -1,7 +1,6 @@
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import { alpha, Box, Stack } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
 import { SimpleTreeView } from "@mui/x-tree-view";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
@@ -120,7 +119,6 @@ export default function HostTreeView(props: HostTreeViewProps): React.JSX.Elemen
   const logCtx = useLoggingActions();
   const [spamNodes] = useSetting<string>("spamNodes");
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
-  const useDarkMode = useTheme().palette.mode === "dark";
   const [openScreenByDefault] = useSetting<boolean>("openScreenByDefault");
   const [namespaceSystemNodes] = useSetting<string>("namespaceSystemNodes");
 
@@ -948,8 +946,7 @@ export default function HostTreeView(props: HostTreeViewProps): React.JSX.Elemen
           groupName={`${namespacePart}${name}`}
           icon={
             <Stack direction="row" sx={{ alignItems: "center" }}>
-              <GroupIcon treeItems={children} isDarkMode={useDarkMode} groupName={name} />{" "}
-              <MultiScreenIcon treeItems={children} />
+              <GroupIcon treeItems={children} groupName={name} /> <MultiScreenIcon treeItems={children} />
             </Stack>
           }
           countChildren={NodesCount(children)}
@@ -966,7 +963,6 @@ export default function HostTreeView(props: HostTreeViewProps): React.JSX.Elemen
     [
       // do not include keyNodeList
       avoidGroupWithOneItem,
-      useDarkMode,
       handleDoubleClick,
       handleDoubleClickOnNode,
       handleMiddleClickOnNode,

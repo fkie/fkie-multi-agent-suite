@@ -137,6 +137,7 @@ export default function NodeManager(): React.JSX.Element {
   const logStateCtx = useLoggingState();
   const monacoCtx = useMonacoContext();
   const navCtx = useNavigationContext();
+  const theme = useTheme();
 
   const { setLayoutModel } = navCtx; // useState setter -> stable reference
 
@@ -1061,7 +1062,7 @@ export default function NodeManager(): React.JSX.Element {
       if (currentInfoState) {
         renderValues.buttons.push(
           <Tooltip key="tooltip-log" title="" disableInteractive>
-            <Typography style={{ color: getInfoStateColor(currentInfoState.level, useDarkMode) }}>
+            <Typography style={{ color: getInfoStateColor(currentInfoState.level, theme) }}>
               {currentInfoState.message}
             </Typography>
           </Tooltip>

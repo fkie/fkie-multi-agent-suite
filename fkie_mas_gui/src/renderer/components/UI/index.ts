@@ -1,4 +1,4 @@
-import { colorFromHostname, getDiagnosticStyle, levelColors, levelColorsWbg, TagColors } from "./Colors";
+import { colorFromHostname, getDiagnosticStyle, getStatusColor, TagColors } from "./Colors";
 import CopyButton from "./CopyButton";
 import DraggablePaper from "./DraggablePaper";
 import ErrorAlertComponent from "./ErrorAlertComponent";
@@ -14,8 +14,7 @@ export {
   DraggablePaper,
   ErrorAlertComponent,
   getDiagnosticStyle,
-  levelColors,
-  levelColorsWbg,
+  getStatusColor,
   OverflowMenu,
   ReloadFileAlertComponent,
   RestartNodesAlertComponent,

@@ -5,7 +5,7 @@ import { useTheme } from "@mui/material/styles";
 import { SnackbarContent, SnackbarKey, SnackbarMessage, useSnackbar, VariantType } from "notistack";
 import React, { forwardRef, useCallback, useEffect, useMemo, useState } from "react";
 import JsonView from "react18-json-view";
-import { levelColorsWbg } from "./Colors";
+import { getStatusColor } from "./Colors";
 
 interface LoggingDetailsComponentProps {
   id: SnackbarKey | undefined;
@@ -17,6 +17,7 @@ interface LoggingDetailsComponentProps {
 
 const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsComponentProps>((props, ref) => {
   const useDarkMode = useTheme().palette.mode === "dark";
+  const theme = useTheme();
   const { id, message, details, variant, onDetailsClick } = props;
 
   const { closeSnackbar } = useSnackbar();
@@ -50,7 +51,7 @@ const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsCompone
           <IconButton
             aria-label="Show more"
             sx={{
-              color: (theme) => theme.palette.getContrastText(levelColorsWbg[variant].backgroundColor),
+              color: (theme) => theme.palette.getContrastText(getStatusColor(theme, variant)),
               transform: "rotate(0deg)",
               transition: "all .2s",
             }}
@@ -79,13 +80,13 @@ const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsCompone
         <IconButton
           onClick={handleDismiss}
           size="small"
-          sx={{ color: (theme) => theme.palette.getContrastText(levelColorsWbg[variant].backgroundColor) }}
+          sx={{ color: (theme) => theme.palette.getContrastText(getStatusColor(theme, variant)) }}
         >
           <CloseOutlinedIcon fontSize="inherit" />
         </IconButton>
       </Stack>
     );
-  }, [expanded, variant, message, id, details]);
+  }, [expanded, variant, message, id, details, handleDismiss]);
 
   return (
     <SnackbarContent ref={ref}>
@@ -93,8 +94,8 @@ const LoggingDetailsComponent = forwardRef<HTMLDivElement, LoggingDetailsCompone
         sx={{
           marginBottom: 3,
           flexGrow: 1,
-          color: (theme) => theme.palette.getContrastText(levelColorsWbg[variant].backgroundColor),
-          backgroundColor: levelColorsWbg[variant].backgroundColor,
+          color: (theme) => theme.palette.getContrastText(getStatusColor(theme, variant)),
+          backgroundColor: getStatusColor(theme, variant),
         }}
       >
         <CardActions sx={{ justifyContent: "right" }}>{generateInfo}</CardActions>

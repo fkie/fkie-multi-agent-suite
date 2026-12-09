@@ -2,18 +2,17 @@ import CircleIcon from "@mui/icons-material/Circle";
 import { default as ContrastIcon } from "@mui/icons-material/Contrast";
 import DynamicFeedOutlinedIcon from "@mui/icons-material/DynamicFeedOutlined";
 import ReportIcon from "@mui/icons-material/Report";
-import { Box, Stack, Tooltip, Typography } from "@mui/material";
-import { blue, green, grey, red, yellow } from "@mui/material/colors";
+import { Box, Stack, Theme, Tooltip, Typography, useTheme } from "@mui/material";
 import { TreeItemSlotProps, treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { UseTreeItemContentSlotOwnProps, UseTreeItemIconContainerSlotOwnProps } from "@mui/x-tree-view/useTreeItem";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { IRosContext } from "@/renderer/context/RosContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { DiagnosticLevel, getMaxDiagnosticLevel, RosNodeStatus } from "@/renderer/models";
+import { DiagnosticLevel, GroupLifecycleStatus, getMaxDiagnosticLevel, RosNodeStatus } from "@/renderer/models";
 import { TEventNodeDiagnostic } from "@/renderer/providers/events";
 import { EVENT_NODE_DIAGNOSTIC } from "@/renderer/providers/eventTypes";
-import { averageColor, getDiagnosticColor } from "../UI/Colors";
+import { averageColor, getColorFromLifecycle, getDiagnosticColor } from "../UI/Colors";
 import StyledTreeItem from "./StyledTreeItem";
 import { NodeTreeItem } from "./types";
 
@@ -27,14 +26,6 @@ const GroupStatusLocal = {
   ALL: 1,
   SOME: 2,
   NONE: 3,
-};
-
-const GroupLifecycleStatus = {
-  NOT_CONFIGURED: 0,
-  INACTIVE: 1,
-  ACTIVE: 2,
-  FINALIZED: 3,
-  NO_ONE: 10,
 };
 
 const getGroupLifecycleStatus: (treeItems: NodeTreeItem[], rosCtx: IRosContext) => number = (treeItems, rosCtx) => {
@@ -147,19 +138,19 @@ const getGroupDiagnosticLevel: (treeItems: NodeTreeItem[]) => DiagnosticLevel = 
   return groupLevel;
 };
 
-function getGroupIconColor(treeItems: NodeTreeItem[], isDarkMode: boolean = false): string {
+function getGroupIconColor(treeItems: NodeTreeItem[], theme: Theme): string {
   const groupStatus = getGroupStatus(treeItems);
   const groupDiagLevel = getGroupDiagnosticLevel(treeItems);
-  let groupColor = getDiagnosticColor(groupDiagLevel, isDarkMode);
+  let groupColor = getDiagnosticColor(groupDiagLevel, theme);
   // get color from diagnosticColor of the nodes
   const nodeColors: string[] = [];
   for (const nodeItem of treeItems) {
-    if (nodeItem.node?.diagnostic?.getColor(isDarkMode)) {
-      nodeColors.push(nodeItem.node?.diagnostic?.getColor(isDarkMode));
+    if (nodeItem.node?.diagnostic?.getColor(theme)) {
+      nodeColors.push(nodeItem.node?.diagnostic?.getColor(theme));
     }
   }
   if (nodeColors.length > 0) {
-    groupColor = averageColor(nodeColors, isDarkMode);
+    groupColor = averageColor(nodeColors, theme);
   }
   switch (groupStatus) {
     case GroupStatus.ALL_RUNNING:
@@ -168,10 +159,10 @@ function getGroupIconColor(treeItems: NodeTreeItem[], isDarkMode: boolean = fals
       return groupColor;
 
     case GroupStatus.ALL_INACTIVE:
-      return isDarkMode ? grey[600] : grey[500];
+      return theme.palette.neutral[7];
 
     default:
-      return isDarkMode ? red[600] : red[500];
+      return theme.palette.neutral[7];
   }
 }
 
@@ -192,21 +183,6 @@ function getGroupMultipleScreen(treeItems: NodeTreeItem[]): string[] {
   return nodeWithMultipleScreens;
 }
 
-function getColorFromLifecycle(state: number, isDarkMode: boolean = false): string {
-  switch (state) {
-    case GroupLifecycleStatus.NOT_CONFIGURED:
-      return isDarkMode ? blue[600] : blue[500];
-    case GroupLifecycleStatus.INACTIVE:
-      return isDarkMode ? grey[600] : grey[400];
-    case GroupLifecycleStatus.ACTIVE:
-      return isDarkMode ? green[600] : green[500];
-    case GroupLifecycleStatus.FINALIZED:
-      return isDarkMode ? grey[700] : grey[900];
-    default:
-      return isDarkMode ? yellow[600] : yellow[500];
-  }
-}
-
 function getNameFromLifecycle(state: number): string {
   switch (state) {
     case GroupLifecycleStatus.NOT_CONFIGURED:
@@ -225,27 +201,27 @@ function getNameFromLifecycle(state: number): string {
 interface GroupIconProps {
   treeItems: NodeTreeItem[];
   groupName: string;
-  isDarkMode: boolean;
 }
 
 export function GroupIcon(props: GroupIconProps): React.JSX.Element {
-  const { treeItems, groupName, isDarkMode = false } = props;
+  const { treeItems, groupName } = props;
   const rosCtx = useRosContext();
+  const theme = useTheme();
   // Counter to force recalculation when a diagnostic event arrives
   const [diagTick, setDiagTick] = useState(0);
 
   // Derived values: pure computation, no setState during render
   // biome-ignore lint/correctness/useExhaustiveDependencies: diagTick is an intentional trigger
-  const color = useMemo(() => getGroupIconColor(treeItems, isDarkMode), [treeItems, isDarkMode, diagTick]);
+  const color = useMemo(() => getGroupIconColor(treeItems, theme), [treeItems, theme, diagTick]);
   const { groupLifecycleStatus, groupStatus, groupStatusLocal, colorBorder } = useMemo(() => {
     const lifecycle = getGroupLifecycleStatus(treeItems, rosCtx);
     return {
       groupLifecycleStatus: lifecycle,
       groupStatus: getGroupStatus(treeItems),
       groupStatusLocal: getGroupStatusLocal(treeItems),
-      colorBorder: getColorFromLifecycle(lifecycle, isDarkMode),
+      colorBorder: getColorFromLifecycle(lifecycle, theme),
     };
-  }, [treeItems, rosCtx, isDarkMode]);
+  }, [treeItems, rosCtx, theme]);
 
   useCustomEventListener(EVENT_NODE_DIAGNOSTIC, (data: TEventNodeDiagnostic) => {
     if (
