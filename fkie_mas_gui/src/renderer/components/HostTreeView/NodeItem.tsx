@@ -45,6 +45,43 @@ import { colorFromHostname, getDiagnosticColor, getInfoStateColor, getTagColor }
 import Tag from "../UI/Tag";
 import StyledTreeItem from "./StyledTreeItem";
 
+function getColorFromLifecycle(state: string, isDarkMode = false): string {
+  switch (state) {
+    case "unconfigured":
+      return isDarkMode ? blue[600] : blue[500];
+    case "inactive":
+      return isDarkMode ? grey[600] : grey[400];
+    case "active":
+      return isDarkMode ? green[600] : green[500];
+    case "finalized":
+      return isDarkMode ? grey[700] : grey[900];
+    default:
+      return isDarkMode ? yellow[600] : yellow[500];
+  }
+}
+
+const fromTag: (tag: TTag) => React.JSX.Element = (tag) => {
+  return (
+    <Tooltip
+      key={tag.id}
+      title={`${tag.tooltip}`}
+      placement="left"
+      disableInteractive
+      onClick={(event) => {
+        if (tag.onClick) tag.onClick(event);
+      }}
+    >
+      {typeof tag.data === "string" ? (
+        <div>
+          <Tag text={tag.data} color={tag.color} />
+        </div>
+      ) : (
+        tag.data && <tag.data style={{ fontSize: "inherit", color: tag.color }} />
+      )}
+    </Tooltip>
+  );
+};
+
 interface NodeItemProps {
   itemId: string;
   node: RosNode;
@@ -73,7 +110,6 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   const [sameIdTag, setSameIdTag] = useState<TTag | undefined>();
   const isDarkMode = useTheme().palette.mode === "dark";
   const [showLaunchFile] = useSetting<boolean>("showLaunchFileIndicatorForNodes");
-  const [contextMenu, setContextMenu] = useState<{ mouseX: number; mouseY: number } | null>(null);
   const [diagnosticColor, setDiagnosticColor] = useState<string>(getDiagnosticColor(DiagnosticLevel.OK, isDarkMode));
   const [timerPeriod, setTimerPeriod] = useState<number[]>([]);
   const [sigKillTimeout, setSigKillTimeout] = useState<number[]>([]);
@@ -81,73 +117,38 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   const [requestingLifecycle, setRequestingLifecycle] = useState<boolean>(false);
   const [cmdState, setCmdState] = useState<"run" | "stop" | "kill" | "none">(node.cmdState);
 
-  function getColorFromLifecycle(state: string, isDarkMode = false): string {
-    switch (state) {
-      case "unconfigured":
-        return isDarkMode ? blue[600] : blue[500];
-      case "inactive":
-        return isDarkMode ? grey[600] : grey[400];
-      case "active":
-        return isDarkMode ? green[600] : green[500];
-      case "finalized":
-        return isDarkMode ? grey[700] : grey[900];
-      default:
-        return isDarkMode ? yellow[600] : yellow[500];
-    }
-  }
-
-  const callLifecycleService: (node: RosNode, transitionId: number) => void = async (node, transitionId) => {
-    const provider = rosCtx.getProviderById(node.providerId as string, true);
-    await provider?.callService(
-      new LaunchCallService(`${node.name}/change_state`, "lifecycle_msgs/srv/ChangeState", {
-        type: "lifecycle_msgs/srv/ChangeState",
-        name: "",
-        useNow: false,
-        def: [
-          {
-            name: "transition",
-            useNow: false,
-            def: [
-              {
-                name: "id",
-                useNow: false,
-                def: [],
-                type: "uint8",
-                is_array: false,
-                value: `${transitionId}`,
-              },
-              { name: "label", useNow: false, def: [], type: "string", is_array: false },
-            ],
-            type: "lifecycle_msgs/Transition",
-            is_array: false,
-          },
-        ],
-        is_array: false,
-      } as TRosMessageStruct)
-    );
-  };
-
-  const getLifecycleMenuItems: (node: RosNode, lifecycle?: LifecycleState) => React.JSX.Element[] = useCallback(
-    (node, lifecycle) => {
-      // add menu to change the lifecycle state
-      return (
-        lifecycle?.available_transitions?.map((item) => {
-          return (
-            <MenuItem
-              key={`context-menu-${item.label}`}
-              sx={{ fontSize: "0.8em" }}
-              onClick={async (): Promise<void> => {
-                setContextMenu(null);
-                callLifecycleService(node, item.id);
-              }}
-            >
-              {item.label}
-            </MenuItem>
-          );
-        }) || []
+  const callLifecycleService = useCallback(
+    async (node: RosNode, transitionId: number) => {
+      const provider = rosCtx.getProviderById(node.providerId as string, true);
+      await provider?.callService(
+        new LaunchCallService(`${node.name}/change_state`, "lifecycle_msgs/srv/ChangeState", {
+          type: "lifecycle_msgs/srv/ChangeState",
+          name: "",
+          useNow: false,
+          def: [
+            {
+              name: "transition",
+              useNow: false,
+              def: [
+                {
+                  name: "id",
+                  useNow: false,
+                  def: [],
+                  type: "uint8",
+                  is_array: false,
+                  value: `${transitionId}`,
+                },
+                { name: "label", useNow: false, def: [], type: "string", is_array: false },
+              ],
+              type: "lifecycle_msgs/Transition",
+              is_array: false,
+            },
+          ],
+          is_array: false,
+        } as TRosMessageStruct)
       );
     },
-    []
+    [rosCtx]
   );
 
   const getNodeIcon: (
@@ -347,30 +348,8 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
         }
       }
     },
-    []
+    [callLifecycleService, logCtx, rosCtx]
   );
-
-  const fromTag: (tag: TTag) => React.JSX.Element = (tag) => {
-    return (
-      <Tooltip
-        key={tag.id}
-        title={`${tag.tooltip}`}
-        placement="left"
-        disableInteractive
-        onClick={(event) => {
-          if (tag.onClick) tag.onClick(event);
-        }}
-      >
-        {typeof tag.data === "string" ? (
-          <div>
-            <Tag text={tag.data} color={tag.color} />
-          </div>
-        ) : (
-          tag.data && <tag.data style={{ fontSize: "inherit", color: tag.color }} />
-        )}
-      </Tooltip>
-    );
-  };
 
   useCustomEventListener(EVENT_NODE_DIAGNOSTIC, (data: TEventNodeDiagnostic) => {
     if (data.node.name === node.name) {
@@ -413,88 +392,6 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
   //   }
   // });
 
-  useEffect(() => {
-    const provider = rosCtx.getProviderById(node.providerId as string, true);
-    setLifecycle(provider?.getLifecycleForNode(node.id));
-
-    setLabelText(nodeNameWithoutNamespace(node));
-    setTimerPeriod(
-      node.launchInfo?.values().reduce((list: number[], li: LaunchNodeInfo) => {
-        if (li.timer_period && li.timer_period > 0) {
-          list.push(li.timer_period);
-        }
-        return list;
-      }, [])
-    );
-    setSigKillTimeout(
-      node.launchInfo?.values().reduce((list: number[], li: LaunchNodeInfo) => {
-        if (li.sigkill_timeout && li.sigkill_timeout > 0) {
-          list.push(li.sigkill_timeout);
-        }
-        return list;
-      }, [])
-    );
-    // set composition node tag, in case no launch info is available
-    const ci = provider?.getComposableForNode(node.id, node.name);
-    if (ci?.containerName === node.name) {
-      setComposableTag({
-        id: "Manager",
-        data: "Manager",
-        color: getTagColor(ci.containerName),
-        tooltip: "Manager of a composable nodes",
-      } as TTag);
-    } else if (ci) {
-      setComposableTag({
-        id: "Nodelet",
-        data: "Nodelet",
-        color: getTagColor(ci.containerName),
-        tooltip: `Composable node, container: ${ci.containerName}`,
-      } as TTag);
-    }
-    // create composition tag from launch file
-    for (const launchInfo of node.launchInfo.values()) {
-      if (launchInfo.composable_container) {
-        if (launchInfo.composable_container === launchInfo.node_name) {
-          setComposableTag({
-            id: "Manager",
-            data: "Manager",
-            color: getTagColor(launchInfo.composable_container),
-            tooltip: "Manager of a composable nodes",
-          } as TTag);
-        } else {
-          setComposableTag({
-            id: "Nodelet",
-            data: "Nodelet",
-            color: getTagColor(launchInfo.composable_container),
-            tooltip: `Composable node, container: ${launchInfo.composable_container}`,
-          } as TTag);
-        }
-      }
-    }
-
-    // create sameId tag
-    if (provider) {
-      // mark nodes with same GUID
-      if (node.guid && provider.sameIdDict[node.guid]?.length > 1) {
-        setSameIdTag({
-          id: node.guid,
-          data: FingerprintIcon,
-          color: colorFromHostname(node.guid),
-          tooltip: `Nodes with same id ${node.guid}`,
-          onClick: (event: React.MouseEvent) => {
-            emitFilterNodes({ id: node.guid || "" });
-            event?.stopPropagation();
-          },
-        } as TTag);
-      }
-    }
-
-    // create association count
-    const associatedNodeNames = getAssociatedNodeNames(node);
-    setAssociations(associatedNodeNames);
-    setCmdState(node.cmdState);
-  }, [node]);
-
   /** Returns all associated node names recursively (max depth 10), excluding the start node */
   const getAssociatedNodeNames: (startNode: RosNode) => string[] = useCallback(
     (startNode) => {
@@ -505,145 +402,192 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
     [rosCtx]
   );
 
-  const nodeIcon = useMemo(
-    () => getNodeIcon(node, cmdState, diagnosticColor, isDarkMode, lifecycle, requestingLifecycle),
-    [node, cmdState, isDarkMode, lifecycle, diagnosticColor, requestingLifecycle]
+  const updateNodeStates = useCallback(
+    (node: RosNode) => {
+      const provider = rosCtx.getProviderById(node.providerId as string, true);
+      setLifecycle(provider?.getLifecycleForNode(node.id));
+
+      setLabelText(nodeNameWithoutNamespace(node));
+      setTimerPeriod(
+        node.launchInfo?.values().reduce((list: number[], li: LaunchNodeInfo) => {
+          if (li.timer_period && li.timer_period > 0) {
+            list.push(li.timer_period);
+          }
+          return list;
+        }, [])
+      );
+      setSigKillTimeout(
+        node.launchInfo?.values().reduce((list: number[], li: LaunchNodeInfo) => {
+          if (li.sigkill_timeout && li.sigkill_timeout > 0) {
+            list.push(li.sigkill_timeout);
+          }
+          return list;
+        }, [])
+      );
+      // set composition node tag, in case no launch info is available
+      const ci = provider?.getComposableForNode(node.id, node.name);
+      if (ci?.containerName === node.name) {
+        setComposableTag({
+          id: "Manager",
+          data: "Manager",
+          color: getTagColor(ci.containerName),
+          tooltip: "Manager of a composable nodes",
+        } as TTag);
+      } else if (ci) {
+        setComposableTag({
+          id: "Nodelet",
+          data: "Nodelet",
+          color: getTagColor(ci.containerName),
+          tooltip: `Composable node, container: ${ci.containerName}`,
+        } as TTag);
+      }
+      // create composition tag from launch file
+      for (const launchInfo of node.launchInfo.values()) {
+        if (launchInfo.composable_container) {
+          if (launchInfo.composable_container === launchInfo.node_name) {
+            setComposableTag({
+              id: "Manager",
+              data: "Manager",
+              color: getTagColor(launchInfo.composable_container),
+              tooltip: "Manager of a composable nodes",
+            } as TTag);
+          } else {
+            setComposableTag({
+              id: "Nodelet",
+              data: "Nodelet",
+              color: getTagColor(launchInfo.composable_container),
+              tooltip: `Composable node, container: ${launchInfo.composable_container}`,
+            } as TTag);
+          }
+        }
+      }
+
+      // create sameId tag
+      if (provider) {
+        // mark nodes with same GUID
+        if (node.guid && provider.sameIdDict[node.guid]?.length > 1) {
+          setSameIdTag({
+            id: node.guid,
+            data: FingerprintIcon,
+            color: colorFromHostname(node.guid),
+            tooltip: `Nodes with same id ${node.guid}`,
+            onClick: (event: React.MouseEvent) => {
+              emitFilterNodes({ id: node.guid || "" });
+              event?.stopPropagation();
+            },
+          } as TTag);
+        }
+      }
+
+      // create association count
+      const associatedNodeNames = getAssociatedNodeNames(node);
+      setAssociations(associatedNodeNames);
+      setCmdState(node.cmdState);
+    },
+    [rosCtx, getAssociatedNodeNames]
   );
 
-  const createNode = useMemo(() => {
+  useEffect(() => {
+    updateNodeStates(node);
+  }, [node, updateNodeStates]);
+
+  const nodeIcon = useMemo(
+    () => getNodeIcon(node, cmdState, diagnosticColor, isDarkMode, lifecycle, requestingLifecycle),
+    [node, cmdState, isDarkMode, lifecycle, diagnosticColor, requestingLifecycle, getNodeIcon]
+  );
+
+  const createNodeLabel = useMemo(() => {
     return (
-      <StyledTreeItem
-        itemId={itemId}
-        // onDoubleClick={(event) => onDoubleClick(event, labelText, itemId)}
-        sx={{
-          [`& .${treeItemClasses.content}`]: {
-            paddingLeft: "8px",
-          },
-        }}
-        // onClick={onClick}
-        onDoubleClick={(event) => {
-          if (onDoubleClick) {
-            onDoubleClick(event, itemId);
-            event.stopPropagation();
-          }
-        }}
-        onMouseDown={(event) => {
-          if (event.button === 1) {
-            if (onMiddleClick) {
-              onMiddleClick(event, itemId);
-              event.stopPropagation();
-            }
-          }
-        }}
-        label={
-          <Stack
-            direction="row"
-            sx={{ display: "flex", alignItems: "center", justifyItems: "center", paddingLeft: 0.0 }}
-          >
-            <Stack
-              direction="row"
-              sx={{ flexGrow: 1, alignItems: "center" }}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                setContextMenu(
-                  contextMenu === null
-                    ? {
-                        mouseX: event.clientX + 2,
-                        mouseY: event.clientY - 6,
-                      }
-                    : null
-                );
-              }}
-            >
-              {nodeIcon}
-              {(node.screens || []).length > 1 && (
-                <OverflowMenu
-                  icon={
-                    node.status === RosNodeStatus.RUNNING ? (
-                      <Tooltip
-                        title={
-                          <Box sx={{ maxWidth: 480 }}>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-                              Multiple Screens
-                            </Typography>
-                            <Typography variant="body2" sx={{ mb: 1 }}>
-                              More than one screen was found for this node. This can happen when nodes do not shut down
-                              on the SIGTERM signal. This is especially common with Python nodes: the SIGTERM handler
-                              has to be installed <em>before</em> rclpy.init(), so that rclpy chains into it and
-                              additionally wakes up the wait set (otherwise the Python handler would only run after
-                              rcl_wait() returns).
-                            </Typography>
-                            <Box
-                              component="pre"
-                              sx={{
-                                m: 0,
-                                mb: 1,
-                                p: 1,
-                                borderRadius: 1,
-                                bgcolor: "rgba(0, 0, 0, 0.4)",
-                                fontFamily: "monospace",
-                                fontSize: "0.75rem",
-                                whiteSpace: "pre",
-                                overflowX: "auto",
-                              }}
-                            >
-                              {`def _sigterm_handler(signum, frame):
+      <Stack direction="row" sx={{ display: "flex", alignItems: "center", justifyItems: "center", paddingLeft: 0.0 }}>
+        <Stack direction="row" sx={{ flexGrow: 1, alignItems: "center" }}>
+          {nodeIcon}
+          {(node.screens || []).length > 1 && (
+            <OverflowMenu
+              icon={
+                node.status === RosNodeStatus.RUNNING ? (
+                  <Tooltip
+                    title={
+                      <Box sx={{ maxWidth: 480 }}>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                          Multiple Screens
+                        </Typography>
+                        <Typography variant="body2" sx={{ mb: 1 }}>
+                          More than one screen was found for this node. This can happen when nodes do not shut down on
+                          the SIGTERM signal. This is especially common with Python nodes: the SIGTERM handler has to be
+                          installed <em>before</em> rclpy.init(), so that rclpy chains into it and additionally wakes up
+                          the wait set (otherwise the Python handler would only run after rcl_wait() returns).
+                        </Typography>
+                        <Box
+                          component="pre"
+                          sx={{
+                            m: 0,
+                            mb: 1,
+                            p: 1,
+                            borderRadius: 1,
+                            bgcolor: "rgba(0, 0, 0, 0.4)",
+                            fontFamily: "monospace",
+                            fontSize: "0.75rem",
+                            whiteSpace: "pre",
+                            overflowX: "auto",
+                          }}
+                        >
+                          {`def _sigterm_handler(signum, frame):
     raise KeyboardInterrupt
 
 signal.signal(signal.SIGTERM, _sigterm_handler)
 rclpy.init()`}
-                            </Box>
-                            <Typography variant="body2" sx={{ mb: 0.5 }}>
-                              Alternatively, add the following parameter to the node configuration to force a kill after
-                              the given timeout (in milliseconds):
-                            </Typography>
-                            <Box
-                              component="pre"
-                              sx={{
-                                m: 0,
-                                p: 1,
-                                borderRadius: 1,
-                                bgcolor: "rgba(0, 0, 0, 0.4)",
-                                fontFamily: "monospace",
-                                fontSize: "0.75rem",
-                                whiteSpace: "pre",
-                                overflowX: "auto",
-                              }}
-                            >
-                              {`<param name="mas/kill_on_stop" value="300" />`}
-                            </Box>
-                          </Box>
-                        }
-                        slotProps={{ tooltip: { sx: { maxWidth: "none" } } }}
-                      >
-                        <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
-                      </Tooltip>
-                    ) : (
-                      <Tooltip title="Ghost Screens" disableInteractive>
-                        <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
-                      </Tooltip>
-                    )
-                  }
-                  options={[
-                    {
-                      name: "Show screens",
-                      key: "show-screens",
-                      onClick: async (): Promise<void> => {
-                        emitShowScreens({ nodes: [node] });
-                      },
-                    },
-                    {
-                      name: "Kill screens",
-                      key: "kill-screens",
-                      onClick: async (): Promise<void> => {
-                        emitKillNodes({ nodes: [node] });
-                      },
-                    },
-                  ]}
-                  id={`multiple-screens-menu-${node.id}`}
-                />
-              )}
-              {/* {node.status === RosNodeStatus.RUNNING && (node.screens || []).length > 1 && (
+                        </Box>
+                        <Typography variant="body2" sx={{ mb: 0.5 }}>
+                          Alternatively, add the following parameter to the node configuration to force a kill after the
+                          given timeout (in milliseconds):
+                        </Typography>
+                        <Box
+                          component="pre"
+                          sx={{
+                            m: 0,
+                            p: 1,
+                            borderRadius: 1,
+                            bgcolor: "rgba(0, 0, 0, 0.4)",
+                            fontFamily: "monospace",
+                            fontSize: "0.75rem",
+                            whiteSpace: "pre",
+                            overflowX: "auto",
+                          }}
+                        >
+                          {`<param name="mas/kill_on_stop" value="300" />`}
+                        </Box>
+                      </Box>
+                    }
+                    slotProps={{ tooltip: { sx: { maxWidth: "none" } } }}
+                  >
+                    <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
+                  </Tooltip>
+                ) : (
+                  <Tooltip title="Ghost Screens" disableInteractive>
+                    <DynamicFeedOutlinedIcon sx={{ color: "warning", fontSize: "inherit" }} />
+                  </Tooltip>
+                )
+              }
+              options={[
+                {
+                  name: "Show screens",
+                  key: "show-screens",
+                  onClick: async (): Promise<void> => {
+                    emitShowScreens({ nodes: [node] });
+                  },
+                },
+                {
+                  name: "Kill screens",
+                  key: "kill-screens",
+                  onClick: async (): Promise<void> => {
+                    emitKillNodes({ nodes: [node] });
+                  },
+                },
+              ]}
+              id={`multiple-screens-menu-${node.id}`}
+            />
+          )}
+          {/* {node.status === RosNodeStatus.RUNNING && (node.screens || []).length > 1 && (
                 <Tooltip title="Multiple Screens" placement="left">
                   <DynamicFeedOutlinedIcon color="warning" style={{ fontSize: "inherit" }} />
                 </Tooltip>
@@ -653,195 +597,173 @@ rclpy.init()`}
                   <DynamicFeedOutlinedIcon color="warning" style={{ fontSize: "inherit" }} />
                 </Tooltip>
               )} */}
-              <Stack direction="row" sx={{ userSelect: "none", paddingLeft: 0.5, alignItems: "center" }}>
-                <Typography variant="body2" sx={{ fontSize: "inherit", userSelect: "none" }}>
-                  {namespacePart}
-                </Typography>
-                <Typography variant="body2" sx={{ fontSize: "inherit", fontWeight: "bold", userSelect: "none" }}>
-                  {labelText}
-                </Typography>
-                {node.countSameName > 1 && (
-                  <Tooltip
-                    title={`${node.countSameName} nodes with the same name have been defined. Only the first node will be started on play!`}
-                    placement="top"
-                    disableInteractive
-                  >
-                    <Badge
-                      badgeContent={node.countSameName}
-                      style={{
-                        color: "error",
-                        left: 15,
-                      }}
-                    />
-                  </Tooltip>
-                )}
-              </Stack>
-            </Stack>
-            <Stack
-              direction="row"
-              sx={{ display: "flex", alignItems: "center", justifyItems: "center", paddingLeft: 0.0 }}
-            >
-              {associations.length > 0 && (
-                <Tooltip
-                  title={
-                    <>
-                      <Typography variant="body2">Associations [{associations.length}]:</Typography>
-                      {associations.map((association) => {
-                        return (
-                          <Typography key={`association-${association}`} variant="body2">
-                            {" "}
-                            - {association}
-                          </Typography>
-                        );
-                      })}
-                    </>
-                  }
-                  disableInteractive
-                >
-                  <PlaylistPlayIcon>{associations}</PlaylistPlayIcon>
-                </Tooltip>
-              )}
-              {composableTag && fromTag(composableTag)}
-              {sameIdTag && fromTag(sameIdTag)}
-              {node.tags.map((tag: TTag) => (
-                <Tooltip
-                  key={tag.id}
-                  title={`${tag.tooltip}`}
-                  placement="left"
-                  disableInteractive
-                  onClick={(event) => {
-                    if (tag.onClick) {
-                      tag.onClick(event);
-                    }
+          <Stack direction="row" sx={{ userSelect: "none", paddingLeft: 0.5, alignItems: "center" }}>
+            <Typography variant="body2" sx={{ fontSize: "inherit", userSelect: "none" }}>
+              {namespacePart}
+            </Typography>
+            <Typography variant="body2" sx={{ fontSize: "inherit", fontWeight: "bold", userSelect: "none" }}>
+              {labelText}
+            </Typography>
+            {node.countSameName > 1 && (
+              <Tooltip
+                title={`${node.countSameName} nodes with the same name have been defined. Only the first node will be started on play!`}
+                placement="top"
+                disableInteractive
+              >
+                <Badge
+                  badgeContent={node.countSameName}
+                  style={{
+                    color: "error",
+                    left: 15,
                   }}
-                >
-                  {typeof tag.data === "string" ? (
-                    <div>
-                      <Tag text={tag.data} color={tag.color} />
-                    </div>
-                  ) : (
-                    tag.data && <tag.data style={{ fontSize: "inherit", color: tag.color }} />
-                  )}
-                </Tooltip>
-              ))}
-              {node.getRosLoggersCount() > 0 && (
-                <Tooltip title="User changed logging level" placement="left">
-                  <IconButton
-                    size="small"
-                    onClick={(event) => {
-                      if (onShowLoggersClick) {
-                        onShowLoggersClick(event, itemId);
-                      }
-                    }}
-                  >
-                    <SettingsInputCompositeOutlinedIcon style={{ fontSize: "inherit", rotate: "90deg" }} />
-                  </IconButton>
-                </Tooltip>
+                />
+              </Tooltip>
+            )}
+          </Stack>
+        </Stack>
+        <Stack direction="row" sx={{ display: "flex", alignItems: "center", justifyItems: "center", paddingLeft: 0.0 }}>
+          {associations.length > 0 && (
+            <Tooltip
+              title={
+                <>
+                  <Typography variant="body2">Associations [{associations.length}]:</Typography>
+                  {associations.map((association) => {
+                    return (
+                      <Typography key={`association-${association}`} variant="body2">
+                        {" "}
+                        - {association}
+                      </Typography>
+                    );
+                  })}
+                </>
+              }
+              disableInteractive
+            >
+              <PlaylistPlayIcon>{associations}</PlaylistPlayIcon>
+            </Tooltip>
+          )}
+          {composableTag && fromTag(composableTag)}
+          {sameIdTag && fromTag(sameIdTag)}
+          {node.tags.map((tag: TTag) => (
+            <Tooltip
+              key={tag.id}
+              title={`${tag.tooltip}`}
+              placement="left"
+              disableInteractive
+              onClick={(event) => {
+                if (tag.onClick) {
+                  tag.onClick(event);
+                }
+              }}
+            >
+              {typeof tag.data === "string" ? (
+                <div>
+                  <Tag text={tag.data} color={tag.color} />
+                </div>
+              ) : (
+                tag.data && <tag.data style={{ fontSize: "inherit", color: tag.color }} />
               )}
-              {node.status !== RosNodeStatus.RUNNING && timerPeriod.length > 0 && (
+            </Tooltip>
+          ))}
+          {node.getRosLoggersCount() > 0 && (
+            <Tooltip title="User changed logging level" placement="left">
+              <IconButton
+                size="small"
+                onClick={(event) => {
+                  if (onShowLoggersClick) {
+                    onShowLoggersClick(event, itemId);
+                  }
+                }}
+              >
+                <SettingsInputCompositeOutlinedIcon style={{ fontSize: "inherit", rotate: "90deg" }} />
+              </IconButton>
+            </Tooltip>
+          )}
+          {node.status !== RosNodeStatus.RUNNING && timerPeriod.length > 0 && (
+            <Tooltip title={`Delayed start due to configuration ${JSON.stringify(timerPeriod)} sec`} placement="left">
+              <ScheduleSendIcon sx={{ color: "warning", fontSize: "inherit" }} />
+            </Tooltip>
+          )}
+          {(node.status === RosNodeStatus.RUNNING || node.status === RosNodeStatus.ONLY_SCREEN) &&
+            sigKillTimeout.length > 0 && (
+              <Tooltip
+                title={`sigkill timeout after stop command ${JSON.stringify(sigKillTimeout)} ms`}
+                placement="left"
+              >
+                <AutoDeleteIcon sx={{ color: "warning", fontSize: "inherit" }} />
+              </Tooltip>
+            )}
+          {node.status === RosNodeStatus.RUNNING && (node.screens || []).length < 1 && (
+            <Tooltip title="No Screens" placement="left">
+              <DesktopAccessDisabledOutlinedIcon sx={{ fontSize: "inherit" }} />
+            </Tooltip>
+          )}
+          {showLaunchFile &&
+            node.launchInfo.size > 1 &&
+            [...node.launchInfo.values()].map((launchInfo) => {
+              const fileExtension = getFileExtension(launchInfo.launch_name as string);
+              const color = colorFromHostname(launchInfo.launch_name || "");
+              return (
                 <Tooltip
-                  title={`Delayed start due to configuration ${JSON.stringify(timerPeriod)} sec`}
+                  key={launchInfo.launch_name}
+                  title={
+                    <Stack sx={{ padding: 0, margin: 0 }}>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
+                        {getFileName(launchInfo.launch_name || "")}
+                      </Typography>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Path:</Typography>
+                      <div>{launchInfo.launch_name}</div>
+                      {launchInfo.launch_name?.localeCompare(launchInfo.file_name || "") !== 0 && (
+                        <Stack>
+                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
+                            node within the included file:
+                          </Typography>
+                          <div>{launchInfo.file_name}</div>
+                        </Stack>
+                      )}
+                    </Stack>
+                  }
                   placement="left"
                 >
-                  <ScheduleSendIcon sx={{ color: "warning", fontSize: "inherit" }} />
-                </Tooltip>
-              )}
-              {(node.status === RosNodeStatus.RUNNING || node.status === RosNodeStatus.ONLY_SCREEN) &&
-                sigKillTimeout.length > 0 && (
-                  <Tooltip
-                    title={`sigkill timeout after stop command ${JSON.stringify(sigKillTimeout)} ms`}
-                    placement="left"
-                  >
-                    <AutoDeleteIcon sx={{ color: "warning", fontSize: "inherit" }} />
-                  </Tooltip>
-                )}
-              {node.status === RosNodeStatus.RUNNING && (node.screens || []).length < 1 && (
-                <Tooltip title="No Screens" placement="left">
-                  <DesktopAccessDisabledOutlinedIcon sx={{ fontSize: "inherit" }} />
-                </Tooltip>
-              )}
-              {showLaunchFile &&
-                node.launchInfo.size > 1 &&
-                [...node.launchInfo.values()].map((launchInfo) => {
-                  const fileExtension = getFileExtension(launchInfo.launch_name as string);
-                  const color = colorFromHostname(launchInfo.launch_name || "");
-                  return (
-                    <Tooltip
-                      key={launchInfo.launch_name}
-                      title={
-                        <Stack sx={{ padding: 0, margin: 0 }}>
-                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
-                            {getFileName(launchInfo.launch_name || "")}
-                          </Typography>
-                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Path:</Typography>
-                          <div>{launchInfo.launch_name}</div>
-                          {launchInfo.launch_name?.localeCompare(launchInfo.file_name || "") !== 0 && (
-                            <Stack>
-                              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
-                                node within the included file:
-                              </Typography>
-                              <div>{launchInfo.file_name}</div>
-                            </Stack>
-                          )}
-                        </Stack>
-                      }
-                      placement="left"
-                    >
-                      <Box sx={{ ml: "0.5em", width: 15, height: 18 }}>
-                        <FileIcon
-                          extension={fileExtension}
-                          labelUppercase
-                          {...{
-                            color: grey[300],
-                            labelColor: color,
-                            type: fileExtension === "py" ? "code" : "settings",
-                          }}
-                        />
-                      </Box>
-                    </Tooltip>
-                  );
-                })}
-              {showLaunchFile && node.launchInfo.size === 0 && !node.system_node && (
-                <Tooltip title="There is no launch file available to restart the node." placement="left">
                   <Box sx={{ ml: "0.5em", width: 15, height: 18 }}>
                     <FileIcon
+                      extension={fileExtension}
                       labelUppercase
                       {...{
-                        color: red[300],
-                        labelColor: "red",
-                        type: "settings",
+                        color: grey[300],
+                        labelColor: color,
+                        type: fileExtension === "py" ? "code" : "settings",
                       }}
                     />
                   </Box>
                 </Tooltip>
-              )}
-            </Stack>
-            <Menu
-              open={contextMenu != null}
-              onClose={() => setContextMenu(null)}
-              anchorReference="anchorPosition"
-              anchorPosition={contextMenu != null ? { top: contextMenu.mouseY, left: contextMenu.mouseX } : undefined}
-            >
-              {getLifecycleMenuItems(node, lifecycle)}
-            </Menu>
-          </Stack>
-        }
-        {...other}
-      />
+              );
+            })}
+          {showLaunchFile && node.launchInfo.size === 0 && !node.system_node && (
+            <Tooltip title="There is no launch file available to restart the node." placement="left">
+              <Box sx={{ ml: "0.5em", width: 15, height: 18 }}>
+                <FileIcon
+                  labelUppercase
+                  {...{
+                    color: red[300],
+                    labelColor: "red",
+                    type: "settings",
+                  }}
+                />
+              </Box>
+            </Tooltip>
+          )}
+        </Stack>
+      </Stack>
     );
   }, [
     itemId,
-    contextMenu,
     showLaunchFile,
     node,
     sigKillTimeout,
-    lifecycle,
     timerPeriod,
     nodeIcon,
-    isDarkMode,
     composableTag,
-    onDoubleClick,
-    onMiddleClick,
     labelText,
     associations,
     sameIdTag,
@@ -849,5 +771,32 @@ rclpy.init()`}
     onShowLoggersClick,
   ]);
 
-  return createNode;
+  return (
+    <StyledTreeItem
+      itemId={itemId}
+      // onDoubleClick={(event) => onDoubleClick(event, labelText, itemId)}
+      sx={{
+        [`& .${treeItemClasses.content}`]: {
+          paddingLeft: "8px",
+        },
+      }}
+      // onClick={onClick}
+      onDoubleClick={(event) => {
+        if (onDoubleClick) {
+          onDoubleClick(event, itemId);
+          event.stopPropagation();
+        }
+      }}
+      onMouseDown={(event) => {
+        if (event.button === 1) {
+          if (onMiddleClick) {
+            onMiddleClick(event, itemId);
+            event.stopPropagation();
+          }
+        }
+      }}
+      label={createNodeLabel}
+      {...other}
+    />
+  );
 }
