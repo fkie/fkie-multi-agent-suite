@@ -98,7 +98,7 @@ export function getColorFromLifecycle(state: string | number, theme: Theme): str
 
     case "inactive":
     case GroupLifecycleStatus.INACTIVE:
-      return theme.palette.neutral[6];
+      return theme.palette.text.primary;
 
     case "active":
     case GroupLifecycleStatus.ACTIVE:
@@ -106,7 +106,7 @@ export function getColorFromLifecycle(state: string | number, theme: Theme): str
 
     case "finalized":
     case GroupLifecycleStatus.FINALIZED:
-      return theme.palette.hues.purple;
+      return theme.palette.text.disabled;
 
     default:
       return theme.palette.warning.main;
