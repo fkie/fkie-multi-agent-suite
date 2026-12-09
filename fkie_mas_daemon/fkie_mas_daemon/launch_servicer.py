@@ -363,6 +363,43 @@ class LaunchServicer:
             new_env["DISPLAY"] = ":0"
         return new_env
 
+    @staticmethod
+    def _arg_value(value):
+        """Provided arguments are either plain values or objects with a value attribute."""
+        return value.value if hasattr(value, "value") else value
+
+    def _loaded_args_reply(self, loaded: LaunchConfig, launchfile: str, result: LaunchLoadReply, return_as_json: bool):
+        """
+        Report the current arguments of an already loaded launch file.
+        The arguments are read from the file (new/removed ones are detected), the values come from the
+        loaded configuration. The loaded configuration is not touched.
+        """
+        try:
+            # the cached argument template may be outdated if the file was just edited
+            LAUNCH_ARGUMENT_CACHE.invalidate(launchfile)
+            launch_context = LaunchContext(argv=sys.argv[1:])
+            fresh = LaunchConfig.get_launch_arguments(launch_context, launchfile, provided_args=None)
+            current = {name: self._arg_value(value) for name, value in loaded.provided_launch_arguments}
+            for arg in fresh:
+                # copies: the objects may be owned by the argument cache
+                result.args.append(
+                    LaunchArgument(
+                        arg.name,
+                        current.get(arg.name, arg.value),
+                        default_value=getattr(arg, "default_value", None),
+                        description=getattr(arg, "description", None),
+                        choices=getattr(arg, "choices", None),
+                    )
+                )
+            result.status.code = "PARAMS_REQUIRED"
+            Log.debug(f"{self.__class__.__name__}: ..current args of loaded file {[a.name for a in result.args]}")
+        except Exception as error:
+            Log.warn(f"{self.__class__.__name__}: cannot read arguments of {launchfile}:\n{traceback.format_exc()}")
+            result.args.clear()
+            result.status.code = "ERROR"
+            result.status.msg = f"{launchfile} reading arguments failed!: {error}"
+        return json.dumps(result, cls=SelfEncoder) if return_as_json else result
+
     def load_launch(
         self, request_json: LaunchLoadRequest, *, requester: str = "", return_as_json: bool = True
     ) -> LaunchLoadReply:
@@ -387,7 +424,10 @@ class LaunchServicer:
         result.paths.append(launchfile)
 
         cfgid = CfgId(launchfile, daemonuri)
-        if self._get_config(launchfile, daemonuri) is not None:
+        loaded = self._get_config(launchfile, daemonuri)
+        if loaded is not None:
+            if request.request_args and getattr(request, "request_loaded_args", False):
+                return self._loaded_args_reply(loaded, launchfile, result, return_as_json)
             result.status.code = "ALREADY_OPEN"
             result.status.msg = f"Launch file {launchfile} already loaded!"
             Log.debug(f"{self.__class__.__name__}: ..load aborted, ALREADY_OPEN")
@@ -497,6 +537,7 @@ class LaunchServicer:
         old_launch = self._get_config(request.path, daemonuri)
         if old_launch is None:
             result.status.code = "FILE_NOT_FOUND"
+            result.status.message = f"{request.path} is not loaded"
             return json.dumps(result, cls=SelfEncoder)
 
         try:
@@ -505,9 +546,11 @@ class LaunchServicer:
             # _observe_launch() below replaces the observed path set atomically
             # and no change is missed during the reload.
             launch_context = LaunchContext(argv=sys.argv[1:])
-            # keep the values of the currently provided arguments, new arguments
-            # of the changed file get their default value
-            provided = {name: value for name, value in old_launch.provided_launch_arguments}
+            # current values first, explicitly requested values (e.g. from a dialog) override them.
+            # Arguments that no longer exist in the file are dropped, new ones get their default value.
+            provided = {name: self._arg_value(value) for name, value in old_launch.provided_launch_arguments}
+            for arg in request.args or []:
+                provided[arg.name] = self._arg_value(arg)
             req_args: list[LaunchArgument] = LaunchConfig.get_launch_arguments(
                 launch_context, old_launch.filename, provided_args=[]
             )
@@ -521,7 +564,7 @@ class LaunchServicer:
             old_launch.unload()
             self._observe_launch(launch_config)
             if launch_config.load_exceptions:
-                result.status.msg = launch_config.load_exceptions[0]
+                result.status.message = launch_config.load_exceptions[0]
         except Exception as error:
             # restore the previous configuration
             self._set_config(cfgid, old_launch)
@@ -537,7 +580,7 @@ class LaunchServicer:
             err_details = f"{request.path} loading failed!: {error}"
             Log.warn(f"{self.__class__.__name__}: Loading launch file: {err_details}")
             result.status.code = "ERROR"
-            result.status.msg = err_details
+            result.status.message = err_details
             return json.dumps(result, cls=SelfEncoder)
         try:
             return json.dumps(result, cls=SelfEncoder)
