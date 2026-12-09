@@ -2,6 +2,10 @@
 Changelog for package fkie_mas_pylib
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.11.0 (09.12.2026)
+-------------------
+* feat(api): added request_loaded_args to LaunchFile interface and fix ruff warnings in launch interface
+
 5.10.0 (07.12.2026)
 -------------------
 * fix(lyrical): renamed warn to warning

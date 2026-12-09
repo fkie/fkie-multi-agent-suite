@@ -2,6 +2,10 @@
 Changelog for package fkie_mas_daemon
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.12.0 (09.12.2026)
+-------------------
+* feat(launch): report current arguments of already loaded launch files
+
 5.11.1 (17.11.2026)
 -------------------
 * fix: removed cmake_policy from CMakeLists.txt

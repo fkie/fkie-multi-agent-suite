@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.14.0 - 09.12.2026
+
+- refactor: centralize status colors in the MUI theme
+- style: improve theme styling and appearance
+- [fkie_mas_daemon] feat(launch): report current arguments of already loaded launch files
+- feat(gui): full reload of launch files with argument dialog on request and argument changes
+- [fkie_mas_pylib] feat(api): added request_loaded_args to LaunchFile interface and fix ruff warnings in launch interface
+- feat(update): allow installing MAS without sudo via su (root or other user)
+- fix(nodes): replace lifecycle context menu with overflow menu
+
 ## 5.13.2 - 09.12.2026
 
 - fix(icons): remove desktopName to restore external window taskbar icon
