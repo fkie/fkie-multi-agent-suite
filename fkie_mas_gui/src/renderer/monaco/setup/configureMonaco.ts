@@ -1,4 +1,4 @@
-import { editor, IDisposable, IMarkdownString, IPosition, languages, Position } from "monaco-editor";
+import { editor, IDisposable, IMarkdownString, IPosition, IRange, languages, Position } from "monaco-editor";
 
 import { IMonacoContext } from "@/renderer/context/MonacoContext";
 import { IRosContext } from "@/renderer/context/RosContext";
@@ -13,7 +13,8 @@ import { Ros1XmlLanguage } from "./languages/XmlLaunchHighlighter";
 import { Ros2XmlLanguage } from "./languages/XmlLaunchHighlighterR2";
 import { createDocumentSymbols, createXMLDependencyProposals } from "./languages/XmlLaunchProposals";
 import { createDocumentSymbolsR2, createXMLDependencyProposalsR2 } from "./languages/XmlLaunchProposalsR2";
-import { ResolverCacheEntry, replaceAllXmlVars } from "./resolveUtils";
+import { ResolverCacheEntry, ResolverIncludeArgs, replaceAllXmlVars } from "./resolveUtils";
+import { resolveVar } from "./varResolve";
 
 export const SUPPORTED_FILES = ["ros2xml", "ros1xml", "launch", "python", "yaml"];
 
@@ -21,6 +22,8 @@ export const SUPPORTED_FILES = ["ros2xml", "ros1xml", "launch", "python", "yaml"
 const COMPLETION_LANGUAGES = ["ros1xml", "ros2xml", "python"];
 
 export type PackagesMap = Map<string, RosPackage[]>;
+
+type TVarAtPosition = { name: string; startColumn: number; endColumn: number };
 
 type RuntimeState = {
   initialized: boolean;
@@ -286,7 +289,7 @@ export function registerLaunchLinkProvider(monacoCtxRef: React.RefObject<IMonaco
   return newDisposables;
 }
 
-function getVarAtPosition(model: editor.ITextModel, position: Position): string | undefined {
+function getVarAtPosition(model: editor.ITextModel, position: Position): TVarAtPosition | undefined {
   const lineContent = model.getLineContent(position.lineNumber);
 
   // Example: $(var myVar)
@@ -294,14 +297,11 @@ function getVarAtPosition(model: editor.ITextModel, position: Position): string 
   let match: RegExpExecArray | null = regex.exec(lineContent);
 
   while (match !== null) {
-    const fullMatch = match[0];
-    const varName = match[1];
-
     const startColumn = match.index + 1; // Monaco columns are 1-based
-    const endColumn = startColumn + fullMatch.length; // exclusive end, cursor behind ')' is accepted
+    const endColumn = startColumn + match[0].length; // exclusive end
 
     if (position.column >= startColumn && position.column <= endColumn) {
-      return varName.trim();
+      return { name: match[1].trim(), startColumn, endColumn };
     }
     match = regex.exec(lineContent);
   }
@@ -332,55 +332,36 @@ export function registerLaunchHoverProvider(monacoCtxRef: React.RefObject<IMonac
             seen.add(value);
             contents.push({ value });
           };
+          let range: IRange | undefined;
 
-          // 1. resolve the name of $(var myVar)
-          const hoveredVar = getVarAtPosition(model, position);
+          // 1. current value of $(var myVar)
+          const hoveredVar = e === "python" ? undefined : getVarAtPosition(model, position);
           if (hoveredVar) {
-            for (const editorId of editorIds) {
-              const argVar = ctx.getResolver(editorId)?.getArgs(currentFile);
-              if (!argVar) continue;
-
-              let from = "";
-              let arg = argVar.args.find((a) => a.name === hoveredVar);
-              if (arg) {
-                from = getFileName(argVar.from);
-              } else {
-                arg = argVar.topLevel.find((a) => a.name === hoveredVar);
-                if (arg) {
-                  from = "top level";
-                } else {
-                  arg = argVar.defaults.find((a) => a.name === hoveredVar);
-                  if (arg) from = "default";
-                }
-              }
-              if (arg) {
-                addContent(`\`${hoveredVar}\` = **\`${String(arg.value ?? "")}\`** (${from})`);
-                continue;
-              }
-
-              // search for <let .../> declarations
-              // remove XML comments, but keep the line structure
-              const textWithoutComments = stripXmlComments(model.getValue());
-              const allLines = textWithoutComments.split("\n");
-              // text up to the current line
-              const textUpToPos = allLines.slice(0, position.lineNumber).join("\n");
-              // regex for <let ... name="..." value="..."/>
-              const letRegex = /<let\b([^>]*)\/>/g;
-              let match: RegExpExecArray | null = letRegex.exec(textUpToPos);
-              while (match !== null) {
-                const attrs = match[1];
-                const nameMatch = /name\s*=\s*"([^"]+)"/.exec(attrs);
-                const valueMatch = /value\s*=\s*"([^"]+)"/.exec(attrs);
-                if (nameMatch && valueMatch && nameMatch[1] === hoveredVar) {
-                  const foundLine = textUpToPos.slice(0, match.index).split("\n").length;
-                  const valueLines = allLines.slice(0, foundLine).join("\n");
-                  const values = replaceAllXmlVars(valueMatch[1], currentFile, argVar, valueLines);
-                  for (const value of values) {
-                    addContent(`__${foundLine}__: \`${hoveredVar}\` = **\`${value}\`**`);
-                  }
-                }
-                match = letRegex.exec(textUpToPos);
-              }
+            const includeArgsList = editorIds
+              .map((editorId) => ctx.getResolver(editorId)?.getArgs(currentFile))
+              .filter((args): args is ResolverIncludeArgs => !!args);
+            const resolution = resolveVar({
+              name: hoveredVar.name,
+              text: model.getValue(),
+              offset: model.getOffsetAt({ lineNumber: position.lineNumber, column: hoveredVar.startColumn }),
+              currentFile,
+              includeArgsList,
+            });
+            range = {
+              startLineNumber: position.lineNumber,
+              endLineNumber: position.lineNumber,
+              startColumn: hoveredVar.startColumn,
+              endColumn: hoveredVar.endColumn,
+            };
+            if (resolution.values.length === 0) {
+              addContent(`\`${hoveredVar.name}\` is **not defined** in front of this line`);
+            }
+            for (const v of resolution.values) {
+              const warn = v.value.includes("$(") ? " ⚠ not fully resolved" : "";
+              addContent(`\`${hoveredVar.name}\` = **\`${v.value}\`** (${v.source})${warn}`);
+            }
+            for (const v of resolution.overridden) {
+              addContent(`overridden: \`${v.value}\` (${v.source})`);
             }
           }
 
@@ -402,7 +383,7 @@ export function registerLaunchHoverProvider(monacoCtxRef: React.RefObject<IMonac
             }
           }
 
-          return contents.length > 0 ? { contents } : null;
+          return contents.length > 0 ? { range, contents } : null;
         },
       })
     );
