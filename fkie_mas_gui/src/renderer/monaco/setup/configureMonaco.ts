@@ -2,7 +2,8 @@ import { editor, IDisposable, IMarkdownString, IPosition, IRange, languages, Pos
 
 import { IMonacoContext } from "@/renderer/context/MonacoContext";
 import { IRosContext } from "@/renderer/context/RosContext";
-import { getFileName, RosPackage } from "@/renderer/models";
+import { IncludeResolver } from "@/renderer/hooks/useIncludedFiles";
+import { RosPackage } from "@/renderer/models";
 import { createUriPath, fileFromUriPath, providerIdFromEditorId, providerIdFromUriPath } from "../utils";
 import { createExecutableProposals, detectExecContext } from "./languages/ExecutableProposals";
 import { createPathProposals, detectPathContext } from "./languages/PathProposals";
@@ -37,6 +38,33 @@ const runtimeState: RuntimeState = {
 
 function formatXml(xml: string, tab = 2): string {
   return new XmlBeautify().beautify(xml, tab);
+}
+
+/** Extracts the includes of a model and stores them in the cache of the resolver */
+function buildLinkCache(
+  model: editor.ITextModel,
+  resolver: IncludeResolver,
+  language: string,
+  currentFile: string
+): ResolverCacheEntry[] {
+  const cache: ResolverCacheEntry[] = [];
+  for (const match of resolver.extractIncludes(model.getValue(), language, currentFile)) {
+    const start = model.getPositionAt(match.offset);
+    const end = model.getPositionAt(match.offset + match.value.length);
+    cache.push({ start, end, match });
+  }
+  resolver.cache.set(currentFile, cache);
+  return cache;
+}
+
+/** Returns the cached includes, or rebuilds them if the cache was invalidated meanwhile */
+function getLinkCache(
+  model: editor.ITextModel,
+  resolver: IncludeResolver,
+  language: string,
+  currentFile: string
+): ResolverCacheEntry[] {
+  return resolver.cache.get(currentFile) ?? buildLinkCache(model, resolver, language, currentFile);
 }
 
 function initLanguages(
@@ -248,7 +276,6 @@ export function registerLaunchLinkProvider(monacoCtxRef: React.RefObject<IMonaco
           if (!monacoCtxRef.current) return;
           // async link computation may run after the model was disposed
           if (model.isDisposed()) return { links: [] };
-          const text = model.getValue();
           const currentFile = fileFromUriPath(model.uri.path);
           const links: languages.ILink[] = [];
           const editorIds = monacoCtxRef.current.modelRegistry()?.getEditorsByModels([model]);
@@ -259,26 +286,20 @@ export function registerLaunchLinkProvider(monacoCtxRef: React.RefObject<IMonaco
               console.log(`no resolver for ${editorId}`);
               continue;
             }
-            // TODO: Should the cache be created when the resolver is created?
-            const cache: ResolverCacheEntry[] = [];
-            for (const match of resolver.extractIncludes(text, e, currentFile)) {
-              const start = model.getPositionAt(match.offset);
-              const end = model.getPositionAt(match.offset + match.value.length);
-              cache.push({ start, end, match });
-
-              if (providerId) {
-                links.push({
-                  range: {
-                    startLineNumber: start.lineNumber,
-                    startColumn: start.column,
-                    endLineNumber: end.lineNumber,
-                    endColumn: end.column,
-                  },
-                  url: createUriPath(providerId, match.resolved),
-                });
-              }
+            // always rebuild: the text may have changed
+            const cache = buildLinkCache(model, resolver, e, currentFile);
+            if (!providerId) continue;
+            for (const { start, end, match } of cache) {
+              links.push({
+                range: {
+                  startLineNumber: start.lineNumber,
+                  startColumn: start.column,
+                  endLineNumber: end.lineNumber,
+                  endColumn: end.column,
+                },
+                url: createUriPath(providerId, match.resolved),
+              });
             }
-            resolver.cache.set(currentFile, cache);
           }
 
           return { links };
@@ -367,8 +388,9 @@ export function registerLaunchHoverProvider(monacoCtxRef: React.RefObject<IMonac
 
           // 2. add include files
           for (const editorId of editorIds) {
-            const cache = ctx.getResolver(editorId)?.cache.get(currentFile);
-            for (const cached of cache ?? []) {
+            const resolver = ctx.getResolver(editorId);
+            if (!resolver) continue;
+            for (const cached of getLinkCache(model, resolver, e, currentFile)) {
               if (!isInCachedRange(cached.start, cached.end, position)) continue;
               if (contents.length === 0) {
                 addContent(`**${providerIdFromUriPath(model.uri.path)}**`);
@@ -407,7 +429,9 @@ export function registerLaunchDefinitionProvider(monacoCtxRef: React.RefObject<I
           for (const editorId of editorIds) {
             const providerId = providerIdFromEditorId(editorId);
             if (!providerId) continue;
-            const cache = ctx.getResolver(editorId)?.cache.get(currentFile) ?? [];
+            const resolver = ctx.getResolver(editorId);
+            if (!resolver) continue;
+            const cache = getLinkCache(model, resolver, e, currentFile);
             for (const cached of cache) {
               if (!isInCachedRange(cached.start, cached.end, position)) continue;
               // make sure the target model exists (loads it if necessary)

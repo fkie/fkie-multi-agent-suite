@@ -17,6 +17,7 @@ import { Provider } from "../providers";
 import { EventProviderRosPackages } from "../providers/events";
 import { EVENT_PROVIDER_PACKAGES } from "../providers/eventTypes";
 
+type TArgLike = { name: string; value?: unknown; default_value?: unknown };
 type ResolveMap = Map<string, Map<string, ResolveType>>;
 
 export type IncludeResolver = {
@@ -71,6 +72,15 @@ function targetPath(f: LaunchIncludedFile): string {
   return normalizePath(f.inc_realpath || f.inc_path || "");
 }
 
+function argsSignature(args?: TArgLike[]): string {
+  return (args ?? []).map((a) => `${a.name}=${a.value ?? ""}|${a.default_value ?? ""}`).join(",");
+}
+
+/** signature of the arguments an entry was resolved with */
+function fileArgsSignature(f: LaunchIncludedFile): string {
+  return `${argsSignature(f.args)}#${argsSignature(f.default_inc_args)}`;
+}
+
 /** cheap content comparison - avoids a state update when nothing really changed */
 function sameIncludes(a: TIncludedFile[], b: TIncludedFile[]): boolean {
   if (a.length !== b.length) return false;
@@ -82,7 +92,8 @@ function sameIncludes(a: TIncludedFile[], b: TIncludedFile[]): boolean {
       resolvedKey(x) !== resolvedKey(y) ||
       x.exists !== y.exists ||
       x.rec_depth !== y.rec_depth ||
-      x.resolver !== y.resolver
+      x.resolver !== y.resolver ||
+      fileArgsSignature(x) !== fileArgsSignature(y)
     ) {
       return false;
     }
@@ -92,7 +103,9 @@ function sameIncludes(a: TIncludedFile[], b: TIncludedFile[]): boolean {
 
 /** signature used to detect real changes of the daemon part of the list */
 function includesSignature(files: TIncludedFile[]): string {
-  return files.map((f) => `${rawKey(f)}>${resolvedKey(f)}>${f.exists ? 1 : 0}>${f.resolver ?? ""}`).join("\n");
+  return files
+    .map((f) => `${rawKey(f)}>${resolvedKey(f)}>${f.exists ? 1 : 0}>${f.resolver ?? ""}>${fileArgsSignature(f)}`)
+    .join("\n");
 }
 
 /**
@@ -190,9 +203,37 @@ export function useIncludedFiles(
     inner.set(raw, value);
   }, []);
 
-  const getArgs = useCallback((currentFile: string): ResolverIncludeArgs | undefined => {
-    return mapIncludeArgsRef.current.get(currentFile);
+  /** Current top level arguments: provider state first (updated on reload), props as fallback */
+  const currentRootArgs = useCallback((): TLaunchArg[] => {
+    const launch = providerRef.current?.launchFiles?.find((l) => l.path === rootFilePathRef.current);
+    return launch?.args?.length ? (launch.args as unknown as TLaunchArg[]) : rootLaunchArgsRef.current;
   }, []);
+
+  const getArgs = useCallback(
+    (currentFile: string): ResolverIncludeArgs | undefined => {
+      const top = currentRootArgs();
+      const wanted = normalizePath(currentFile);
+
+      // the root file is never without arguments
+      if (wanted === normalizePath(rootFilePathRef.current)) {
+        return { args: top, defaults: [], topLevel: top, from: "top level" };
+      }
+
+      const map = mapIncludeArgsRef.current;
+      let found = map.get(currentFile);
+      if (!found) {
+        // tolerate differences in the path format
+        for (const [key, value] of map) {
+          if (normalizePath(key) === wanted) {
+            found = value;
+            break;
+          }
+        }
+      }
+      return found ? { ...found, topLevel: top } : undefined;
+    },
+    [currentRootArgs]
+  );
 
   const update = useCallback(
     (files: LaunchIncludedFile[]): void => {
@@ -499,8 +540,8 @@ export function useIncludedFiles(
     if (!path) return { result: false, error: "useIncludedFiles: no root file path" };
 
     const launch = prov.launchFiles?.find((l) => l.path === path);
-    const args =
-      launch?.args?.map((t) => new LaunchArgument(t.name, t.value, t.default_value, t.description, t.choices)) || [];
+    const source = launch?.args?.length ? launch.args : currentRootArgs();
+    const args = source.map((t) => new LaunchArgument(t.name, t.value, t.default_value, t.description, t.choices));
 
     // an identical request is already running -> share the very same promise
     // (StrictMode double mount, multiple consumers, volatile effect deps)
@@ -520,7 +561,7 @@ export function useIncludedFiles(
     const promise = runFetch(generation, request);
     inFlightRef.current = { key, promise };
     return promise;
-  }, [runFetch]);
+  }, [runFetch, currentRootArgs]);
 
   /**
    * Invalidates all in-flight work (pending daemon request + queued editor flush).
@@ -569,6 +610,8 @@ export function useIncludedFiles(
     if (signature === updateSignatureRef.current) return;
     updateSignatureRef.current = signature;
     update(includedFiles);
+    // resolved targets may have changed, links and hovers must be rebuilt
+    cacheRef.current.clear();
   }, [includedFiles, update]);
 
   // stop pending work of an unmounted hook

@@ -332,8 +332,9 @@ export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.
         return;
       }
 
-      // check the extension first - no include roundtrip for plain files
-      if (INCLUDE_AWARE_EXTENSIONS.includes(result.file?.extension || "")) {
+      // cached models return no file info, fall back to the path
+      const extension = (result.file?.extension || filePath.split(".").pop() || "").replace(/^\./, "").toLowerCase();
+      if (INCLUDE_AWARE_EXTENSIONS.includes(extension)) {
         const includes = await fetchIncludedFiles();
         // a failed include scan must not prevent showing the file
         if (!includes.result) {

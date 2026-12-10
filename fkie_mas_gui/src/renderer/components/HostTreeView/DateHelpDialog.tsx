@@ -26,7 +26,7 @@ export default function DateHelpDialog(props: DateHelpDialogProps): React.JSX.El
         Set time
       </DialogTitle>
       <DialogContent dividers>
-        <DialogContentText>
+        <DialogContentText component="div">
           <Typography>
             You can sync time to an NTP service using <b>ntpdate</b> option.
           </Typography>
