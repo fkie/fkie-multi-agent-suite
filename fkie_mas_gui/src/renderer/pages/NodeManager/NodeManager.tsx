@@ -116,6 +116,7 @@ import PackageExplorerPanel from "./panels/PackageExplorerPanel";
 import ParameterPanel from "./panels/ParameterPanel";
 import ProviderLaunchConfigPanel from "./panels/ProviderLaunchConfigPanel";
 import ProviderPanel from "./panels/ProviderPanel";
+import RunNodePanel from "./panels/RunNodePanel";
 import ServiceCallerPanel from "./panels/ServiceCallerPanel";
 import ServiceIntrospectionPanel from "./panels/ServiceIntrospectionPanel";
 import ServicesPanel from "./panels/ServicesPanel";
@@ -537,6 +538,8 @@ export default function NodeManager(): React.JSX.Element {
         return <ActionsPanel key={`actions-panel-${flexId}`} contentId={contentId} />;
       case LAYOUT_TABS.SETTINGS:
         return <SettingsPanel key="settings-panel" />;
+      case LAYOUT_TABS.RUN_NODE:
+        return <RunNodePanel providerId={config?.runNodeConfig?.providerId} />;
       case LAYOUT_TABS.EDITOR: {
         if (!config.editorConfig) {
           return <Typography>Invalid editor configuration {JSON.stringify(config.editorConfig)}</Typography>;

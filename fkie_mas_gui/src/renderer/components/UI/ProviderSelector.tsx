@@ -1,28 +1,36 @@
 import { MenuItem, Select } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useRosContext } from "@/renderer/hooks/useRosContext";
+import { Provider } from "@/renderer/providers";
 
 interface ProviderSelectorProps {
   defaultProvider: string;
   setSelectedProvider: (providerId: string) => void;
+  /** Optional provider filter. Must be a stable reference (module level function or useCallback). */
+  filter?: (provider: Provider) => boolean;
 }
 
 export default function ProviderSelector(props: ProviderSelectorProps): React.JSX.Element {
-  const { defaultProvider = "", setSelectedProvider = (): void => {} } = props;
+  const { defaultProvider = "", setSelectedProvider = (): void => {}, filter } = props;
   const rosCtx = useRosContext();
   const [currentProvider, setCurrentProvider] = useState<string>(defaultProvider);
   const [providerNames, setProviderNames] = useState<{ name: string; id: string }[]>(
     defaultProvider ? [{ name: rosCtx.getProviderName(defaultProvider), id: defaultProvider }] : []
   );
 
+  const providers = useMemo(
+    () => (filter ? rosCtx.providers.filter(filter) : rosCtx.providers),
+    [rosCtx.providers, filter]
+  );
+
   useEffect(() => {
     const provNames: { name: string; id: string }[] = [];
     let hasLocal = false;
     let newSelectedProvider = "";
-    if (rosCtx.providers.length === 1) {
+    if (providers.length === 1) {
       // select the first host if only one is available
-      const currProv = rosCtx.providers[0];
+      const currProv = providers[0];
       provNames.push({
         name: currProv.name(),
         id: currProv.id,
@@ -30,7 +38,7 @@ export default function ProviderSelector(props: ProviderSelectorProps): React.JS
       newSelectedProvider = currProv.id;
     } else {
       // get all connected hosts and select the first local host
-      for (const prov of rosCtx.providers) {
+      for (const prov of providers) {
         if (currentProvider === "") {
           if (prov?.isLocalHost && !hasLocal) {
             hasLocal = true;
@@ -49,7 +57,7 @@ export default function ProviderSelector(props: ProviderSelectorProps): React.JS
     }
     setProviderNames(provNames);
     setCurrentProvider(newSelectedProvider);
-  }, [currentProvider, rosCtx.providers]);
+  }, [currentProvider, providers]);
 
   // inform about new provider
   useEffect(() => {

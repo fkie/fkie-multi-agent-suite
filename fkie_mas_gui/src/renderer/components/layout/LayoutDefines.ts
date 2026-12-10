@@ -34,6 +34,7 @@ const LAYOUT_TABS = {
   TERMINAL: "terminal-tab",
   TOPIC_ECHO: "topic-echo-tab",
   TOPIC_PUBLISHER: "topic-publisher-tab",
+  RUN_NODE: "run-node-tab",
 };
 
 const LAYOUT_TAB_LIST = Object.keys(LAYOUT_TABS).map((key) => {

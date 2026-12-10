@@ -196,6 +196,9 @@ export function useIncludedFiles(
 
   const update = useCallback(
     (files: LaunchIncludedFile[]): void => {
+      // an empty list is a transient state (failed or aborted fetch): keep the last known data.
+      // a real reset is done by clearIncludedFiles()
+      if (files.length === 0) return;
       const map = mapRef.current;
       const next = new Map<string, Set<string>>();
       const validArgKeys = new Set<string>([rootFilePathRef.current]);

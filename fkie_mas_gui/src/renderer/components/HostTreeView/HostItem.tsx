@@ -44,6 +44,7 @@ import { EVENT_SYSTEM_DIAGNOSTICS } from "@/renderer/providers/eventTypes";
 import Provider from "@/renderer/providers/Provider";
 import { generateUniqueId } from "@/renderer/utils";
 import { CmdTypes, TTag } from "@/types";
+import { contentToId, TContentId } from "../layout/LayoutTabConfig";
 import Tag from "../UI/Tag";
 import DateHelpDialog from "./DateHelpDialog";
 import SetNTPDateDialog from "./SetNTPDateDialog";
@@ -165,7 +166,14 @@ export default function HostItem(props: HostItemProps): React.JSX.Element {
   const rosCtx = useRosContext();
   const logCtx = useLoggingActions();
 
-  const optionsTimeButton = ["ntpdate", "set date", "sync me to this date", "help", "open new terminal"];
+  const optionsTimeButton = [
+    "ntpdate",
+    "set date",
+    "sync me to this date",
+    "help",
+    "open new terminal",
+    "run node (Ctrl+Shift+R)",
+  ];
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [showHelpTime, setShowHelpTime] = useState<boolean>(false);
   const [openNtpdateDialog, setOpenNtpdateDialog] = useState<boolean>(false);
@@ -174,6 +182,7 @@ export default function HostItem(props: HostItemProps): React.JSX.Element {
   // anchor for the options menu, which provides the time options independent of the time difference
   const [optionsAnchorEl, setOptionsAnchorEl] = useState<null | HTMLElement>(null);
   const [systemDiagnostics, setSystemDiagnostics] = useState<TDiagEntry[]>([]);
+  const [dedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
 
   async function updateTime(local = true): Promise<void> {
     if (provider) {
@@ -225,6 +234,24 @@ export default function HostItem(props: HostItemProps): React.JSX.Element {
         insideDomainLayout: true,
         noPopout: true,
         anonymous: true,
+      });
+    } else if (index === 5) {
+      const contentId: TContentId =
+        dedicatedTabsFor === "HOST"
+          ? { providerId: provider.id }
+          : { domainId: Number.parseInt(provider.rosState.ros_domain_id ?? "0", 10) };
+      const id = `run-node-${contentToId(contentId) ?? "global"}`;
+      emitOpenComponent({
+        id: id,
+        title: "Run node",
+        closable: true,
+        component: LAYOUT_TABS.RUN_NODE,
+        toNodeId: LAYOUT_TAB_SETS.BORDER_RIGHT,
+        config: {
+          insideDomainLayout: !!contentId,
+          contentId: contentId,
+          runNodeConfig: { id, providerId: provider.id },
+        },
       });
     }
   }

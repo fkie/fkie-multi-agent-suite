@@ -39,6 +39,12 @@ export type TContentId =
       domainId?: never;
     };
 
+export type TRunNodeConfig = {
+  id: string;
+  /** Preselected provider, empty = let the selector decide */
+  providerId?: string;
+};
+
 export const contentToId: (contentId?: TContentId) => string | undefined = (contentId) => {
   return contentId?.domainId !== undefined ? String(contentId.domainId) : contentId?.providerId;
 };
@@ -98,6 +104,8 @@ export type TLayoutTabConfig = {
   nodeLoggerConfig?: TNodeLoggerConfig;
 
   providerLaunchConfig?: TProviderLaunchConfig;
+
+  runNodeConfig?: TRunNodeConfig;
 
   filterText?: string;
 };

@@ -31,6 +31,7 @@ import {
   TEventKillNodes,
   TEventShowScreens,
 } from "@/renderer/components/layout/events";
+import { contentToId, providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import ConfirmModal from "@/renderer/components/SelectionModal/ConfirmModal";
 import ListSelectionModal from "@/renderer/components/SelectionModal/ListSelectionModal";
 import MapSelectionModal, { MapSelectionItem } from "@/renderer/components/SelectionModal/MapSelectionModal";
@@ -48,7 +49,7 @@ import { EVENT_PROVIDER_RESTART_NODES } from "@/renderer/providers/eventTypes";
 import { TResultClearPath } from "@/renderer/providers/ProviderConnection";
 import { findIn } from "@/renderer/utils/index";
 import { CmdType, CmdTypes, TFileRange } from "@/types";
-import { contentToId, TContentId } from "../../../components/layout/LayoutTabConfig";
+import { isRunNodeCapable } from "./RunNodePanel";
 
 type TProviderNodes = {
   providerId: string;
@@ -1558,6 +1559,47 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
     }
   };
 
+  /** Preselected host: tab provider > selected provider > provider of selected node > first suitable provider */
+  function resolveRunNodeProviderId(): string {
+    const candidates: string[] = [];
+    if (contentId?.providerId) candidates.push(contentId.providerId);
+    candidates.push(...selectedProviderItems);
+    for (const node of selectedNodes) candidates.push(node.providerId);
+    for (const p of rosCtx.providers) {
+      if (providerMatchesContentId(p, contentId)) candidates.push(p.id);
+    }
+    for (const id of candidates) {
+      const p = rosCtx.getProviderById(id);
+      if (p && isRunNodeCapable(p)) return id;
+    }
+    return "";
+  }
+
+  function openRunNodePanel(): void {
+    const id = `run-node-${contentToId(contentId) ?? "global"}`;
+    emitOpenComponent({
+      id: id,
+      title: "Run node",
+      closable: true,
+      component: LAYOUT_TABS.RUN_NODE,
+      toNodeId: LAYOUT_TAB_SETS.BORDER_RIGHT,
+      config: {
+        insideDomainLayout: !!contentId,
+        contentId: contentId,
+        runNodeConfig: { id, providerId: resolveRunNodeProviderId() },
+      },
+    });
+  }
+
+  // Ctrl+Shift+R, only active while the focus is inside this panel
+  const handleKeyDown = (event: React.KeyboardEvent): void => {
+    if (event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.key.toLowerCase() === "r") {
+      event.preventDefault();
+      event.stopPropagation();
+      openRunNodePanel();
+    }
+  };
+
   const handleLogsClick = (options: { external: boolean; openInTerminal: boolean }): void => {
     const logs: TMenuOptionsNode[] = [];
     const currentSelectedNodes = getSelectedNodes();
@@ -1677,7 +1719,11 @@ export default function HostTreeViewPanel(props: HostTreeViewPanelProps): React.
   };
 
   return (
-    <Box sx={{ width: "100%", height: "100%", overflow: "auto" }}>
+    <Box
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
+      sx={{ width: "100%", height: "100%", overflow: "auto", outline: "none" }}
+    >
       <Stack spacing={0.5} direction="column" sx={{ width: "100%", height: "100%" }}>
         {queue.currentIndex < 0 && (
           <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
