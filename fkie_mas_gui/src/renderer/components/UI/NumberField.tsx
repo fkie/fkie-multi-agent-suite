@@ -26,6 +26,8 @@ type OwnedProps =
 export type NumberFieldProps = Omit<TextFieldProps, OwnedProps> & {
   value: number | undefined;
   onChange: (value: number) => void;
+  /** Called with the final value: after a spinner click and when leaving an edited field. */
+  onCommit?: (value: number) => void;
   min?: number;
   max?: number;
   step?: number;
@@ -45,6 +47,7 @@ function decimalsOf(step: number): number {
 export default function NumberField({
   value,
   onChange,
+  onCommit,
   min,
   max,
   step = 1,
@@ -72,18 +75,28 @@ export default function NumberField({
     (min === undefined || value >= min) &&
     (max === undefined || value <= max);
 
-  const stepBy = (direction: 1 | -1): void => {
+  // Ignore a draft that is a valid number but differs from the value (value was changed from outside, e.g. reset)
+  const activeDraft =
+    draft !== null && draft.trim() !== "" && Number.isFinite(Number(draft)) && Number(draft) !== value ? null : draft;
+
+  const apply = (v: number): void => {
     setDraft(null);
+    onChange(v);
+    onCommit?.(v);
+  };
+
+  const stepBy = (direction: 1 | -1): void => {
     if (!hasValidValue) {
       // Empty field: up starts at the lower bound, down at the upper bound
-      onChange(clamp(direction === 1 ? (min ?? 0) : (max ?? 0)));
+      apply(clamp(direction === 1 ? (min ?? 0) : (max ?? 0)));
       return;
     }
-    onChange(clamp(Number((value + direction * step).toFixed(decimalsOf(step)))));
+    apply(clamp(Number((value + direction * step).toFixed(decimalsOf(step)))));
   };
 
   const canIncrease = !locked && (!hasValidValue || max === undefined || value < max);
   const canDecrease = !locked && (!hasValidValue || min === undefined || value > min);
+
   const spinner: ReactNode = (
     <Stack>
       <IconButton
@@ -115,7 +128,7 @@ export default function NumberField({
     ...rest,
     disabled,
     type: "number",
-    value: draft ?? (hasValidValue ? value : ""),
+    value: activeDraft ?? (hasValidValue ? value : ""),
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = e.target.value;
       setDraft(text);
@@ -125,12 +138,19 @@ export default function NumberField({
       if (Number.isFinite(v)) onChange(v);
     },
     onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      // Commit a clamped value when leaving the field
-      if (draft !== null) {
-        const v = Number(draft);
-        if (draft !== "" && Number.isFinite(v)) onChange(clamp(v));
-        setDraft(null);
+      if (activeDraft !== null) {
+        const v = Number(activeDraft);
+        if (activeDraft.trim() !== "" && Number.isFinite(v)) {
+          // Commit a clamped value when leaving the field
+          const clamped = clamp(v);
+          onChange(clamped);
+          onCommit?.(clamped);
+        } else if (hasValidValue) {
+          // Empty draft: the previous value is shown again, commit that one
+          onCommit?.(value);
+        }
       }
+      setDraft(null);
       onBlur?.(e);
     },
     // Own defaults first, so the caller's sx wins
