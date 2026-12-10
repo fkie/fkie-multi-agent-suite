@@ -5,6 +5,7 @@ import { IRosContext } from "@/renderer/context/RosContext";
 import { getFileName, RosPackage } from "@/renderer/models";
 import { createUriPath, fileFromUriPath, providerIdFromEditorId, providerIdFromUriPath } from "../utils";
 import { createExecutableProposals, detectExecContext } from "./languages/ExecutableProposals";
+import { createPathProposals, detectPathContext } from "./languages/PathProposals";
 import { PythonLanguage } from "./languages/PythonLaunchHighlighter";
 import { createPythonLaunchProposals } from "./languages/PythonLaunchProposals";
 import XmlBeautify from "./languages/XmlBeautify";
@@ -144,10 +145,11 @@ function initLanguages(
 
   // add proposals
   for (const e of COMPLETION_LANGUAGES) {
-    // Add Completion provider for XML and launch files
     newDisposables.push(
       m.languages.registerCompletionItemProvider(e, {
-        provideCompletionItems: async (model, position) => {
+        // "/" opens the path proposals directly after "$(find-pkg-share pkg)/" (ROS 2 XML only)
+        triggerCharacters: e === "ros2xml" ? ["/"] : undefined,
+        provideCompletionItems: async (model, position, context) => {
           const word = model.getWordUntilPosition(position);
           const range = {
             startLineNumber: position.lineNumber,
@@ -164,7 +166,28 @@ function initLanguages(
             packages = provider.packages;
           }
 
-          // executable proposals inside exec="..." (ROS 2 XML) or executable='...' (Python)
+          // 1. path proposals behind $(find-pkg-share <pkg>)/ and $(find-pkg-prefix <pkg>)/
+          if (e === "ros2xml") {
+            const pathCtx = detectPathContext(lineContent, position.lineNumber, position.column);
+            if (pathCtx) {
+              if (!provider) return { suggestions: [] };
+              const names = resolvePackageExpr(monacoCtxRef, model, position.lineNumber, pathCtx.pkgExpr);
+              const pkgs = packages.filter((p) => names.includes(p.name));
+              return {
+                suggestions: await createPathProposals(m, pathCtx, pkgs, (path) => provider.getDirectoryList(path)),
+              };
+            }
+          }
+
+          // 2. "/" was typed, but not inside a path context (e.g. "</node>"): no proposals
+          if (
+            context.triggerKind === m.languages.CompletionTriggerKind.TriggerCharacter &&
+            context.triggerCharacter === "/"
+          ) {
+            return { suggestions: [] };
+          }
+
+          // 3. executable proposals inside exec="..." (ROS 2 XML) or executable='...' (Python)
           if (e === "ros2xml" || e === "python") {
             const execCtx = detectExecContext(e, lineContent, position.lineNumber, position.column);
             if (execCtx) {
@@ -182,6 +205,7 @@ function initLanguages(
             }
           }
 
+          // 4. default proposals
           switch (e) {
             case "python":
               return {

@@ -50,7 +50,11 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
       tag: "include",
       proposals: [
         ...all,
-        createProposal("file", 'file="$(find ${1:PACKAGE})${2:FILE_PATH}"', "Path to the launch file to be included"),
+        createProposal(
+          "file",
+          'file="$(find-pkg-share ${1:PACKAGE})${2:FILE_PATH}"',
+          "Path to the launch file to be included"
+        ),
       ],
     },
     {
@@ -223,9 +227,9 @@ export async function getTagProposals(
       "Add a new ROS parameter with value separator"
     ),
     createProposal(
-      "param yaml",
-      `${open}param from="$(find-pkg-share \${2:PACKAGE})/file.yaml" allow_substs="True" /${close}`,
-      "Add a new ROS parameter with value separator"
+      "param from",
+      `${open}param from="$(find-pkg-share \${2:PACKAGE})/" allow_substs="True" /${close}`,
+      "Add parameter from file"
     ),
     createProposal(
       "arg value",
@@ -239,7 +243,7 @@ export async function getTagProposals(
     ),
     createProposal(
       "include",
-      `${open}include file="$(find \${1:PACKAGE})/launch/\${2:FILE}" /${close}`,
+      `${open}include file="$(find-pkg-share \${1:PACKAGE})/launch/\${2:FILE}" /${close}`,
       "Add a new include statement"
     ),
     createProposal("group", `${open}group>\n  \n</group${close}`, "Add a new group statement"),

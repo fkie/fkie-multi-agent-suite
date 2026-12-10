@@ -1241,6 +1241,26 @@ export default class Provider implements IProvider {
   };
 
   /**
+   * Get the content of a single directory (not recursive) using the uri 'ros.path.get_list'.
+   * Used for completion, therefore no request lock and no error log for missing directories.
+   */
+  public getDirectoryList: (path: string) => Promise<PathItem[]> = async (path) => {
+    const result = await this.makeCall(URI.ROS_PATH_GET_LIST, [path, false], false).then((value: TResultData) => {
+      if (value.result) {
+        return ((value.data as PathItem[]) || []).map((p) => {
+          const pathItem = new PathItem(p.path, p.mtime, p.size, p.type, this.connection.host);
+          pathItem.providerId = this.id;
+          pathItem.providerName = this.name();
+          return pathItem;
+        });
+      }
+      this.log().debug(`Provider [${this.id}]: Can not list directory ${path}`, `${value.message}`);
+      return [];
+    });
+    return result;
+  };
+
+  /**
    * Get the path of log files for all [nodes]
    *
    * @param nodes - List of node names to get log files
