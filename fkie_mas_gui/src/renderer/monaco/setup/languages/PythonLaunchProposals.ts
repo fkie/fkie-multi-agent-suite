@@ -93,17 +93,15 @@ function createFunctionList(text: string, monaco: Monaco, range: TFileRange): la
 }
 
 function createWordList(text: string, monaco: Monaco, range: TFileRange): languages.CompletionItem[] {
-  const words = text.match(/([a-zA-Z_-]+\s)/gm);
-  const result = [...new Set(words)].map((word) => {
-    return {
-      label: `${word}`,
-      kind: monaco.languages.CompletionItemKind.Text,
-      insertText: `${word}`,
-      insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-      range,
-    };
-  });
-  return result ? result : [];
+  // words without trailing whitespace
+  const words = text.match(/[a-zA-Z_][\w-]*/g) ?? [];
+  return [...new Set(words)].map((word) => ({
+    label: word,
+    kind: monaco.languages.CompletionItemKind.Text,
+    insertText: word,
+    insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+    range,
+  }));
 }
 
 function createPackageList(packages: RosPackage[], monaco: Monaco, range: TFileRange): languages.CompletionItem[] {

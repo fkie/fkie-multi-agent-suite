@@ -6,7 +6,7 @@ import { useMonacoContext } from "../useMonacoContext";
 
 type UseMonacoEditorOptions = {
   editorId: string;
-  editorRef: React.MutableRefObject<editor.IStandaloneCodeEditor | undefined>;
+  editorRef: React.RefObject<editor.IStandaloneCodeEditor | undefined>;
   saveModel: (model: editor.ITextModel) => void;
 };
 
@@ -149,7 +149,7 @@ export function useMonacoEditor({ editorId, editorRef, saveModel = () => {} }: U
     return () => {
       dirtyManager.removeDirtyListener(editorId);
     };
-  }, [editorId, dirtyManager, handleDirtyChange]);
+  }, [editorId, dirtyManager, handleDirtyChange, editorRef.current?.getModel]);
 
   // ---------------------------
   // dispose
@@ -167,6 +167,7 @@ export function useMonacoEditor({ editorId, editorRef, saveModel = () => {} }: U
     contextDisposables.current = [];
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run dispose on unmount
   useEffect(() => {
     return (): void => {
       dispose();

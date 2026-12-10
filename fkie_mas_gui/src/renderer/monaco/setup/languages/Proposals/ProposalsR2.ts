@@ -278,8 +278,8 @@ export async function getTagProposals(
     ),
     createProposal(
       "find-pkg-share",
-      "find-pkg-prefix ${1:PACKAGE})",
-      "Substituted by the share directory path of the given package. The share directory includes the package’s name, e.g. <prefix>/share/<pkg-name>. Forward and backwards slashes will be resolved to the local filesystem convention. Substitution will fail if the package cannot be found"
+      "find-pkg-share ${1:PACKAGE})",
+      "Substituted by the share directory path of the given package. The share directory includes the package's name, e.g. <prefix>/share/<pkg-name>. Forward and backwards slashes will be resolved to the local filesystem convention. Substitution will fail if the package cannot be found"
     ),
     createProposal(
       "find-exec",

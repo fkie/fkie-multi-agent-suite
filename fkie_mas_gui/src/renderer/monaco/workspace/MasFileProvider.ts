@@ -2,7 +2,7 @@ import { IRosContext } from "@/renderer/context/RosContext";
 import { FileItem } from "@/renderer/models";
 
 export class MasFileProvider {
-  constructor(private rosCtxRef: React.MutableRefObject<IRosContext>) {}
+  constructor(private rosCtxRef: React.RefObject<IRosContext>) {}
 
   async readFile(providerId: string, path: string) {
     const provider = this.rosCtxRef.current.getProviderById(providerId, false);

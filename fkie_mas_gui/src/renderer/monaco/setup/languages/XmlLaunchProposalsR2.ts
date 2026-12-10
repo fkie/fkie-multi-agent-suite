@@ -38,203 +38,92 @@ async function createAttributeSuggestionsFromTag(
   range: TFileRange,
   lineContent: string
 ): Promise<languages.CompletionItem[]> {
-  const tags = [
-    "launch",
-    "include",
-    "group",
-    "let",
-    "arg",
-    "executable",
-    "node",
-    "param",
-    "remap",
-    "env",
-    "set_env",
-    "unset_env",
-    "push_ros_namespace",
-    "timer",
-    "node_container",
-    "load_composable_node",
-    "composable_node",
-  ];
+  const before = lineContent.slice(0, range.startColumn - 1);
+  const tagStart = before.lastIndexOf("<");
+  if (tagStart < 0) return [];
 
-  for (const tag in tags) {
-    // if a tag is found, add its attributes as suggestions
-    if (lineContent.includes(`<${tags[tag]}`))
-      return (await getTagAttributeProposals(monaco, range)).find((item) => item.tag === tags[tag])?.proposals || [];
+  // remove complete quoted values, e.g. if="$(eval 'a > b')"
+  const tagBefore = before.slice(tagStart).replace(/"[^"]*"|'[^']*'/g, "");
+  // the tag is already closed or the cursor is inside of an attribute value
+  if (tagBefore.includes(">") || tagBefore.includes('"') || tagBefore.includes("'")) return [];
+
+  const tagName = /^<([A-Za-z_][\w-]*)/.exec(tagBefore)?.[1];
+  if (!tagName) return [];
+
+  const proposals = await getTagAttributeProposals(monaco, range);
+  return proposals.find((item) => item.tag === tagName)?.proposals ?? [];
+}
+
+// numeric values are the same as before (monaco SymbolKind)
+const SYMBOL_KIND = { node: 5, param: 13, arg: 13, let: 14, set_env: 12, unset_env: 12 } as const;
+type TSymbolTag = keyof typeof SYMBOL_KIND;
+
+// tag body may contain '>' inside of quoted attribute values
+const SYMBOL_TAG_REGEX = /<(node|param|arg|let|set_env|unset_env)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^>"'])*)>/g;
+const ATTRIBUTE_REGEX = /([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+
+function parseAttributes(body: string): Map<string, string> {
+  const attrs = new Map<string, string>();
+  for (const m of body.matchAll(ATTRIBUTE_REGEX)) {
+    attrs.set(m[1], m[2] ?? m[3] ?? "");
   }
-  // otherwise return nothing
-  return [];
+  return attrs;
+}
+
+function symbolName(tag: TSymbolTag, attrs: Map<string, string>): string | undefined {
+  const name = attrs.get("name");
+  if (!name) return undefined;
+  switch (tag) {
+    case "node":
+      return `<node> ${name} exec="${attrs.get("exec") ?? ""}" pkg="${attrs.get("pkg") ?? ""}"`;
+    case "param":
+      return `<param> ${name}: ${attrs.get("value") ?? ""}`;
+    case "arg":
+      return `<arg> ${name}: ${attrs.get("value") || attrs.get("default") || ""}`;
+    case "let":
+      return `<let> ${name}: ${attrs.get("value") ?? ""}`;
+    case "set_env":
+      return `<set_env> ${name}: ${attrs.get("value") ?? ""}`;
+    case "unset_env":
+      return `<unset_env> ${name}`;
+    default:
+      return undefined;
+  }
 }
 
 export function createDocumentSymbolsR2(model: editor.ITextModel /*, token*/): languages.DocumentSymbol[] {
-  const parser = new DOMParser();
-
+  // blank out comments, but keep offsets and line breaks
+  const text = model.getValue().replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, " "));
   const symbolList: languages.DocumentSymbol[] = [];
 
-  for (let lineNumber = 1; lineNumber <= model.getLineCount(); lineNumber += 1) {
-    const lineContent = model.getLineContent(lineNumber);
+  for (const match of text.matchAll(SYMBOL_TAG_REGEX)) {
+    const tag = match[1] as TSymbolTag;
+    const name = symbolName(tag, parseAttributes(match[2]));
+    if (!name) continue;
 
-    if (lineContent.length > 0) {
-      const xml = parser.parseFromString(lineContent, "text/xml");
-
-      // Add nodes as symbols
-      const nodeElement = xml.querySelector("node");
-      const nodeName = nodeElement?.getAttribute("name");
-      if (nodeName) {
-        const packageName = nodeElement?.getAttribute("pkg");
-        const typeName = nodeElement?.getAttribute("exec");
-        symbolList.push({
-          range: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-          name: `<node> ${nodeName} exec="${typeName}" pkg="${packageName}"`,
-          kind: 5,
-          detail: "",
-          containerName: "",
-          tags: [],
-          selectionRange: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-        });
-      }
-
-      // Add parameters as symbols
-      const parameterElement = xml.querySelector("param");
-      const parameterName = parameterElement?.getAttribute("name");
-      if (parameterName) {
-        const parameterValue = parameterElement?.getAttribute("value");
-        symbolList.push({
-          range: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-          name: `<param> ${parameterName}: ${parameterValue}`,
-          kind: 13,
-          detail: "",
-          containerName: "",
-          tags: [],
-          selectionRange: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-        });
-      }
-
-      // Add arguments as symbols
-      const argumentElement = xml.querySelector("arg");
-      const argumentName = argumentElement?.getAttribute("name");
-      if (argumentName) {
-        const argumentValue = argumentElement?.getAttribute("value");
-        const defaultValue = argumentElement?.getAttribute("default");
-        symbolList.push({
-          range: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-          name: `<arg> ${argumentName}: ${argumentValue ? argumentValue : defaultValue}`,
-          kind: 13,
-          detail: "",
-          containerName: "",
-          tags: [],
-          selectionRange: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-        });
-      }
-
-      // Add lets as symbols
-      const letElement = xml.querySelector("let");
-      const letName = letElement?.getAttribute("name");
-      if (letName) {
-        const letValue = letElement?.getAttribute("value");
-        symbolList.push({
-          range: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-          name: `<let> ${letName}: ${letValue}`,
-          kind: 14,
-          detail: "",
-          containerName: "",
-          tags: [],
-          selectionRange: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-        });
-      }
-
-      // Add set_env as symbols
-      const setEnvElement = xml.querySelector("set_env");
-      const setEnvName = setEnvElement?.getAttribute("name");
-      if (setEnvName) {
-        const value = setEnvElement?.getAttribute("value");
-        symbolList.push({
-          range: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-          name: `<set_env> ${setEnvName}: ${value}`,
-          kind: 12,
-          detail: "",
-          containerName: "",
-          tags: [],
-          selectionRange: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-        });
-      }
-
-      // Add unset_env as symbols
-      const unsetEnvElement = xml.querySelector("unset_env");
-      const unsetEnvName = unsetEnvElement?.getAttribute("name");
-      if (unsetEnvName) {
-        symbolList.push({
-          range: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-          name: `<unset_env> ${unsetEnvName}`,
-          kind: 12,
-          detail: "",
-          containerName: "",
-          tags: [],
-          selectionRange: {
-            startLineNumber: lineNumber,
-            startColumn: 1,
-            endLineNumber: lineNumber,
-            endColumn: 1,
-          },
-        });
-      }
-    }
+    const index = match.index ?? 0;
+    const start = model.getPositionAt(index);
+    const end = model.getPositionAt(index + match[0].length);
+    const selectionEnd = model.getPositionAt(index + tag.length + 1);
+    symbolList.push({
+      range: {
+        startLineNumber: start.lineNumber,
+        startColumn: start.column,
+        endLineNumber: end.lineNumber,
+        endColumn: end.column,
+      },
+      name,
+      kind: SYMBOL_KIND[tag],
+      detail: "",
+      containerName: "",
+      tags: [],
+      selectionRange: {
+        startLineNumber: start.lineNumber,
+        startColumn: start.column,
+        endLineNumber: selectionEnd.lineNumber,
+        endColumn: selectionEnd.column,
+      },
+    });
   }
 
   return symbolList;
