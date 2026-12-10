@@ -42,3 +42,21 @@ export function blend(baseHex: string, overlayHex: string, alpha: number): strin
 
   return `#${mix(16)}${mix(8)}${mix(0)}`;
 }
+/** Relative luminance (WCAG 2.x) of an opaque hex color, or NaN on invalid input. An alpha channel is ignored (like in blend). */
+function relativeLuminance(hex: string): number {
+  const match = HEX_RE.exec(hex);
+  if (!match) return Number.NaN;
+  const n = Number.parseInt(match[1], 16);
+  const linear = (channel: number): number => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * linear((n >> 16) & 255) + 0.7152 * linear((n >> 8) & 255) + 0.0722 * linear(n & 255);
+}
+
+/** WCAG contrast ratio (1..21) between two colors. Returns NaN on invalid input. */
+export function contrastRatio(hexA: string, hexB: string): number {
+  const la = relativeLuminance(hexA);
+  const lb = relativeLuminance(hexB);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}

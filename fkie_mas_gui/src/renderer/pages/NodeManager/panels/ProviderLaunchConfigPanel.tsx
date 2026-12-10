@@ -29,7 +29,7 @@ import MuiAccordionSummary from "@mui/material/AccordionSummary";
 import { grey } from "@mui/material/colors";
 import { styled } from "@mui/material/styles";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { CopyButton } from "@/renderer/components/UI";
+import { CopyButton, NumberField } from "@/renderer/components/UI";
 import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { ProviderLaunchConfiguration } from "@/renderer/models";
@@ -805,22 +805,19 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
               <FormControlLabel value="2" control={<Radio />} label="ROS2" />
             </RadioGroup>
 
-            <TextField
-              type="number"
+            <NumberField
               id="domain-id"
               label="Domain ID"
-              size="small"
-              variant="outlined"
-              style={{ minWidth: "9em" }}
               error={isDomainIdInvalid}
-              slotProps={{ htmlInput: { min: 0, max: 99 } }}
-              onChange={(e) => {
+              min={0}
+              max={99}
+              style={{ minWidth: "9em" }}
+              onChange={(value) => {
                 // Empty input is stored as -1 (invalid), so the field turns red
-                const raw = e.target.value;
-                setNetworkId(raw === "" ? -1 : Number(raw));
+                setNetworkId(value);
               }}
               // Never display -1, show an empty field instead
-              value={domainId === -1 ? "" : domainId}
+              value={domainId}
             />
             <Tooltip
               title={
@@ -837,18 +834,14 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
               placement="bottom"
               disableInteractive
             >
-              <TextField
-                type="number"
+              <NumberField
                 id="port"
-                // min={0}
-                // max={99}
+                min={0}
+                max={65535}
                 label="Daemon Port"
-                size="small"
-                variant="outlined"
                 style={{ minWidth: "9em" }}
-                slotProps={{ htmlInput: { min: 0, max: 99 } }}
                 // fullWidth
-                onChange={(e) => setPort(Number(`${e.target.value}`))}
+                onChange={(value) => setPort(value)}
                 value={launchCfg.params.port}
               />
             </Tooltip>

@@ -84,8 +84,15 @@ const HUE_KEYS = ["red", "green", "yellow", "blue", "orange", "purple", "pink"] 
 const RADIUS_KEYS = ["xs", "s", "m", "l"] as const;
 const SPACING_KEYS = ["xxxs", "xxs", "xs", "s", "m", "l"] as const;
 
-const DEFAULT_RADII: AppThemeRadii = { xs: 4, s: 8, m: 16, l: 32 };
-const DEFAULT_SPACING: AppThemeSpacing = { xxxs: 4, xxs: 8, xs: 12, s: 16, m: 24, l: 32 };
+export const DEFAULT_RADII: Readonly<AppThemeRadii> = Object.freeze({ xs: 4, s: 5, m: 10, l: 16 });
+export const DEFAULT_SPACING: Readonly<AppThemeSpacing> = Object.freeze({
+  xxxs: 4,
+  xxs: 8,
+  xs: 12,
+  s: 16,
+  m: 24,
+  l: 32,
+});
 
 const MAX_LENGTH_VALUE = 1000;
 const MAX_NAME_LENGTH = 100;
@@ -166,7 +173,15 @@ function readLength(container: RonStruct | undefined, key: string, scope: string
 
 /* ======================== COSMIC -> AppTheme =========================== */
 
-export function cosmicToAppTheme(fileName: string, root: RonValue): AppTheme {
+/** Returns a slug that is not part of the reserved ids (appends -2, -3, ...). */
+function uniqueId(base: string, reserved: ReadonlySet<string>): string {
+  if (!reserved.has(base)) return base;
+  let i = 2;
+  while (reserved.has(`${base}-${i}`)) i++;
+  return `${base}-${i}`;
+}
+
+export function cosmicToAppTheme(fileName: string, root: RonValue, reservedIds: ReadonlySet<string>): AppTheme {
   if (!isRonStruct(root)) return reject("root", "expected a struct");
 
   const paletteValue = root.palette;
@@ -234,7 +249,7 @@ export function cosmicToAppTheme(fileName: string, root: RonValue): AppTheme {
   const spacing = optionalStruct(root.spacing, "spacing");
 
   return {
-    id: slugify(name),
+    id: uniqueId(slugify(name), reservedIds),
     name,
     mode,
     builtin: false,
@@ -261,19 +276,18 @@ export function cosmicToAppTheme(fileName: string, root: RonValue): AppTheme {
  * Parse the text of a COSMIC theme file (.ron) into an AppTheme.
  * @throws ThemeValidationError if the file is invalid (theme must be rejected).
  */
-export function parseCosmicTheme(fileName: string, text: string): AppTheme {
+export function parseCosmicTheme(fileName: string, text: string, reservedIds: ReadonlySet<string>): AppTheme {
   if (text.length > MAX_THEME_FILE_SIZE) {
     throw new ThemeValidationError(`file: too large (max ${MAX_THEME_FILE_SIZE} characters)`);
   }
   let root: RonValue;
   try {
     root = parseRon(text);
-    console.log(`RON :${JSON.stringify(root)}`);
   } catch (error) {
     if (error instanceof RonParseError) throw new ThemeValidationError(`Invalid RON: ${error.message}`);
     throw error;
   }
-  return cosmicToAppTheme(fileName, root);
+  return cosmicToAppTheme(fileName, root, reservedIds);
 }
 
 /* ======================== Validation of stored / imported JSON =========================== */
@@ -313,14 +327,14 @@ function pick<K extends string, V>(
  * Unknown fields are dropped.
  * @throws ThemeValidationError
  */
-export function validateAppTheme(raw: unknown): AppTheme {
+export function validateAppTheme(raw: unknown, builtinIds: ReadonlySet<string>): AppTheme {
   const t = asRecord(raw, "theme");
   if (t.version !== APP_THEME_VERSION) return reject("theme.version", `expected ${APP_THEME_VERSION}`);
   if (t.mode !== "dark" && t.mode !== "light") return reject("theme.mode", "expected 'dark' or 'light'");
   if (typeof t.id !== "string" || !ID_RE.test(t.id)) return reject("theme.id", "expected a slug");
-  if (typeof t.name !== "string" || !t.name.trim() || t.name.length > MAX_NAME_LENGTH) {
-    return reject("theme.name", "expected a non-empty string");
-  }
+  // Trim first, then check the length (the trimmed value is stored)
+  const name = typeof t.name === "string" ? t.name.trim() : "";
+  if (!name || name.length > MAX_NAME_LENGTH) return reject("theme.name", "expected a non-empty string");
 
   const c = asRecord(t.colors, "colors");
   if (!Array.isArray(c.neutral) || c.neutral.length !== NEUTRAL_COUNT) {
@@ -329,9 +343,10 @@ export function validateAppTheme(raw: unknown): AppTheme {
 
   return {
     id: t.id,
-    name: t.name.trim(),
+    name,
     mode: t.mode,
-    builtin: t.builtin === true,
+    // Only ids known to the application may be flagged as built-in
+    builtin: t.builtin === true && builtinIds.has(t.id),
     version: APP_THEME_VERSION,
     colors: {
       ...pick(c, COLOR_KEYS, "colors", asHex),

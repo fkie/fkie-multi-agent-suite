@@ -1,8 +1,20 @@
 import { blend } from "./colorUtils";
-import { APP_THEME_VERSION, AppTheme, AppThemeColors, NEUTRAL_COUNT, ThemeMode } from "./cosmicTheme";
+import {
+  APP_THEME_VERSION,
+  AppTheme,
+  AppThemeColors,
+  AppThemeRadii,
+  DEFAULT_RADII,
+  DEFAULT_SPACING,
+  NEUTRAL_COUNT,
+  ThemeMode,
+} from "./cosmicTheme";
 
 // Neutral scale: neutral_0 (closest to background) ... neutral_10 (closest to text).
 // --color-1..6 of flexlayout map to neutral[2, 4, 5, 6, 7, 9].
+
+const BUILTIN_RADII = DEFAULT_RADII;
+const BUILTIN_SPACING = DEFAULT_SPACING;
 
 export const MAS_DARK_THEME: AppTheme = {
   id: "mas-dark",
@@ -44,8 +56,8 @@ export const MAS_DARK_THEME: AppTheme = {
       pink: "#f48fb1",
     },
   },
-  radii: { xs: 4, s: 5, m: 10, l: 16 },
-  spacing: { xxxs: 4, xxs: 8, xs: 12, s: 16, m: 24, l: 32 },
+  radii: { ...BUILTIN_RADII },
+  spacing: { ...BUILTIN_SPACING },
 };
 
 export const MAS_LIGHT_THEME: AppTheme = {
@@ -61,7 +73,7 @@ export const MAS_LIGHT_THEME: AppTheme = {
     text: "#262927",
     accent: "#3b7de7",
     success: "#2e7d32",
-    warning: "#ed6c02",
+    warning: "#d96400",
     error: "#d32f2f",
     windowHint: "#3b7de7",
     neutralTint: "#6b7280",
@@ -83,19 +95,16 @@ export const MAS_LIGHT_THEME: AppTheme = {
       green: "#009033",
       yellow: "#b2762e",
       blue: "#1f72f8",
-      orange: "#ed6c02",
+      orange: "#d96400",
       purple: "#7b1fa2",
       pink: "#d81b60",
     },
   },
-  radii: { xs: 4, s: 5, m: 10, l: 16 },
-  spacing: { xxxs: 4, xxs: 8, xs: 12, s: 16, m: 24, l: 32 },
+  radii: { ...BUILTIN_RADII },
+  spacing: { ...BUILTIN_SPACING },
 };
 
 type BaseColors = Omit<AppThemeColors, "windowHint" | "neutralTint" | "neutral">;
-
-const BUILTIN_RADII = { xs: 4, s: 5, m: 10, l: 16 };
-const BUILTIN_SPACING = { xxxs: 4, xxs: 8, xs: 12, s: 16, m: 24, l: 32 };
 
 /** Creates neutral_0 (background) ... neutral_10 (text) by linear blending. */
 function neutralScale(background: string, text: string): string[] {
@@ -103,7 +112,13 @@ function neutralScale(background: string, text: string): string[] {
 }
 
 /** Builds a built-in theme from a compact color definition. */
-function makeBuiltinTheme(id: string, name: string, mode: ThemeMode, base: BaseColors): AppTheme {
+function makeBuiltinTheme(
+  id: string,
+  name: string,
+  mode: ThemeMode,
+  base: BaseColors,
+  radii: Readonly<AppThemeRadii> = BUILTIN_RADII
+): AppTheme {
   const neutral = neutralScale(base.background, base.text);
   return {
     id,
@@ -112,97 +127,79 @@ function makeBuiltinTheme(id: string, name: string, mode: ThemeMode, base: BaseC
     builtin: true,
     version: APP_THEME_VERSION,
     colors: { ...base, windowHint: base.accent, neutralTint: neutral[7], neutral },
-    radii: BUILTIN_RADII,
-    spacing: BUILTIN_SPACING,
+    // Copies, so a mutation of one theme can never leak into another
+    radii: { ...radii },
+    spacing: { ...BUILTIN_SPACING },
   };
 }
 
-export const NORD_THEME = makeBuiltinTheme("mas-nord", "MAS Nord", "dark", {
-  background: "#2e3440",
-  surface: "#3b4252",
-  surfaceAlt: "#434c5e",
-  text: "#eceff4",
-  accent: "#88c0d0",
-  success: "#a3be8c",
-  warning: "#ebcb8b",
-  error: "#bf616a",
-  hues: {
-    red: "#bf616a",
-    green: "#a3be8c",
-    yellow: "#ebcb8b",
-    blue: "#81a1c1",
-    orange: "#d08770",
-    purple: "#b48ead",
-    pink: "#d98fb0",
-  },
-});
+/**
+ * VS Code Dark / Light
+ *
+ * Base colors (background, surface, text, accent, success, error, red/green/blue and the
+ * dark warning/yellow) are taken from the "VS Code Dark" and "VS Code Light" presets of
+ * the mui-theme-collection by ZenStudioLab (MIT License):
+ * https://github.com/ZenStudioLab/mui-theme-colleciton.git
+ * Original colors: Microsoft Visual Studio Code, https://code.visualstudio.com/docs/getstarted/themes
+ *
+ * Not part of the source and chosen by us: surfaceAlt (light), hues orange/purple/pink
+ * (based on the VS Code Dark+/Light+ syntax colors), warning/yellow/orange in light mode
+ * (darkened, the source value #bf8803 has only ~2.8:1 contrast) and the neutral scale
+ * (blended from background to text).
+ */
+const VS_CODE_RADII: Readonly<AppThemeRadii> = Object.freeze({ xs: 2, s: 2, m: 4, l: 8 });
 
-export const SOLARIZED_DARK_THEME = makeBuiltinTheme("mas-solarized-dark", "MAS Solarized Dark", "dark", {
-  background: "#002b36",
-  surface: "#073642",
-  surfaceAlt: "#124a58",
-  text: "#93a1a1",
-  accent: "#268bd2",
-  success: "#859900",
-  warning: "#b58900",
-  error: "#dc322f",
-  hues: {
-    red: "#dc322f",
-    green: "#859900",
-    yellow: "#b58900",
-    blue: "#268bd2",
-    orange: "#cb4b16",
-    purple: "#6c71c4",
-    pink: "#d33682",
+export const VSCODE_DARK_THEME = makeBuiltinTheme(
+  "mas-vscode-dark",
+  "MAS VS Code Dark",
+  "dark",
+  {
+    background: "#1e1e1e",
+    surface: "#252526",
+    surfaceAlt: "#323233",
+    text: "#cccccc",
+    accent: "#3794ff",
+    success: "#6cc644",
+    warning: "#ffcc02",
+    error: "#f44747",
+    hues: {
+      red: "#f44747",
+      green: "#6cc644",
+      yellow: "#ffcc02",
+      blue: "#3794ff",
+      orange: "#ce9178",
+      purple: "#c586c0",
+      pink: "#d670d6",
+    },
   },
-});
+  VS_CODE_RADII
+);
 
-export const SOLARIZED_LIGHT_THEME = makeBuiltinTheme("mas-solarized-light", "MAS Solarized Light", "light", {
-  background: "#fdf6e3",
-  surface: "#eee8d5",
-  surfaceAlt: "#e1dac4",
-  text: "#586e75",
-  accent: "#268bd2",
-  success: "#859900",
-  warning: "#b58900",
-  error: "#dc322f",
-  hues: {
-    red: "#dc322f",
-    green: "#859900",
-    yellow: "#b58900",
-    blue: "#268bd2",
-    orange: "#cb4b16",
-    purple: "#6c71c4",
-    pink: "#d33682",
+export const VSCODE_LIGHT_THEME = makeBuiltinTheme(
+  "mas-vscode-light",
+  "MAS VS Code Light",
+  "light",
+  {
+    background: "#f3f3f3",
+    surface: "#ffffff",
+    surfaceAlt: "#e8e8e8",
+    text: "#1e1e1e",
+    accent: "#00539a",
+    success: "#498205",
+    warning: "#9a6f00",
+    error: "#e51400",
+    hues: {
+      red: "#e51400",
+      green: "#498205",
+      yellow: "#9a6f00",
+      blue: "#0066cc",
+      orange: "#b85c00",
+      purple: "#af00db",
+      pink: "#bf3a8a",
+    },
   },
-});
+  VS_CODE_RADII
+);
 
-export const GRUVBOX_DARK_THEME = makeBuiltinTheme("mas-gruvbox-dark", "MAS Gruvbox Dark", "dark", {
-  background: "#282828",
-  surface: "#3c3836",
-  surfaceAlt: "#504945",
-  text: "#ebdbb2",
-  accent: "#fabd2f",
-  success: "#b8bb26",
-  warning: "#fe8019",
-  error: "#fb4934",
-  hues: {
-    red: "#fb4934",
-    green: "#b8bb26",
-    yellow: "#fabd2f",
-    blue: "#83a598",
-    orange: "#fe8019",
-    purple: "#b16286",
-    pink: "#d3869b",
-  },
-});
-
-export const BUILTIN_THEMES: AppTheme[] = [
-  MAS_DARK_THEME,
-  MAS_LIGHT_THEME,
-  NORD_THEME,
-  GRUVBOX_DARK_THEME,
-  SOLARIZED_DARK_THEME,
-  SOLARIZED_LIGHT_THEME,
-];
+export const BUILTIN_THEMES: AppTheme[] = [MAS_DARK_THEME, MAS_LIGHT_THEME, VSCODE_DARK_THEME, VSCODE_LIGHT_THEME];
 export const BUILTIN_THEME_IDS: ReadonlySet<string> = new Set(BUILTIN_THEMES.map((t) => t.id));

@@ -8,6 +8,9 @@ export function buildFlexlayoutVars(theme: Theme): Record<string, string> {
   if (!theme?.palette) {
     throw new Error(`buildFlexlayoutVars: expected a full MUI Theme (created via createTheme), got: ${typeof theme}`);
   }
+  if (!theme.palette.neutral) {
+    throw new Error("buildFlexlayoutVars: theme.palette.neutral is missing");
+  }
   if (!Array.isArray(theme.palette.neutral) && typeof theme.palette.neutral !== "object") {
     throw new Error("buildFlexlayoutVars: theme.palette.neutral is missing");
   }

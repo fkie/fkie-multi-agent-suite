@@ -1,3 +1,4 @@
+import { BUILTIN_THEME_IDS } from "./builtinThemes";
 import {
   APP_THEME_VERSION,
   AppTheme,
@@ -32,9 +33,9 @@ export function parseThemeText(fileName: string, text: string): AppTheme {
       throw new ThemeValidationError("Invalid JSON");
     }
     const wrapped = typeof json === "object" && json !== null && "_meta" in json && "theme" in json;
-    return validateAppTheme(wrapped ? (json as { theme: unknown }).theme : json);
+    return validateAppTheme(wrapped ? (json as { theme: unknown }).theme : json, BUILTIN_THEME_IDS);
   }
-  return parseCosmicTheme(fileName, text);
+  return parseCosmicTheme(fileName, text, BUILTIN_THEME_IDS);
 }
 
 /* ======================== Export =========================== */

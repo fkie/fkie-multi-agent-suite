@@ -70,6 +70,7 @@ export interface ISettingsParam {
   group?: string;
   min?: number;
   max?: number;
+  step?: number;
   /** If set, GuiPanel renders this param with a custom component instead of the generic input */
   renderer?: SettingsRendererId;
   /** Additional search terms for the filter (useful for custom renderers) */
@@ -201,7 +202,14 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
   },
   timeDiffThreshold: { label: "Time Diff Threshold [ms]", type: "numberX", default: 500, min: 0 },
   namespaceSystemNodes: { label: "Namespace for system nodes", type: "none", default: "/{SYSTEM}" },
-  tooltipEnterDelay: { label: "Tooltip enter delay (ms)", type: "number", default: 500, group: "Appearance" },
+  tooltipEnterDelay: {
+    label: "Tooltip enter delay (ms)",
+    type: "number",
+    default: 500,
+    min: 100,
+    step: 100,
+    group: "Appearance",
+  },
   actionOnChangeLaunch: {
     label: "Action on launch file change",
     type: "string",

@@ -2,7 +2,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import TypeSpecimenIcon from "@mui/icons-material/TypeSpecimen";
 import { Alert, AlertTitle, Box, IconButton, Stack, ToggleButton, Tooltip } from "@mui/material";
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { ParameterRootTree } from "@/renderer/components/ParameterTreeView";
 import SearchBar from "@/renderer/components/UI/SearchBar";
@@ -49,7 +49,7 @@ export default function ParameterPanel(props: ParameterPanelProps): React.JSX.El
   const [showParameterType, setShowParameterType] = useSetting<boolean>("showParameterType");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
-  async function deleteSelectedParameters(): Promise<void> {
+  const deleteSelectedParameters = useCallback(async (): Promise<void> => {
     if (selectedParameter) {
       if (!selectedParameter.provider.deleteParameters) {
         logCtx.error(
@@ -90,7 +90,7 @@ export default function ParameterPanel(props: ParameterPanelProps): React.JSX.El
     // TODO: update only involved provider / nodes
     setSelectedParameter(undefined);
     setForceReload();
-  }
+  }, [selectedParameter, logCtx]);
 
   useEffect(() => {
     if (!rosCtx.initialized) return;
@@ -204,7 +204,7 @@ export default function ParameterPanel(props: ParameterPanelProps): React.JSX.El
         )}
       </Stack>
     );
-  }, [selectedParameter, showParameterType, setShowParameterType]);
+  }, [selectedParameter, showParameterType, setShowParameterType, deleteSelectedParameters]);
 
   return (
     <Box sx={{ height: "100%" }}>

@@ -32,6 +32,7 @@ import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import { JSONValue } from "@/types";
+import NumberField from "../UI/NumberField";
 import SearchBar from "../UI/SearchBar";
 import { SelectStatesDialog } from "./SelectStatesDialog";
 import ThemeSettings from "./ThemeSettings";
@@ -730,19 +731,14 @@ export default function GuiPanel(): React.JSX.Element {
                           >
                             <Typography sx={{ fontWeight: "bold" }}>{param.label}</Typography>
                             <FormControlLabel
+                              key={`number-${param.label}`}
                               control={
-                                <TextField
-                                  type="number"
-                                  key={`number-${param.label}`}
-                                  // label={param.label}
-                                  size="small"
-                                  variant="outlined"
-                                  slotProps={{ htmlInput: { min: param.min, max: param.max } }}
-                                  fullWidth={false}
-                                  onChange={(e) => settingsCtx.set(name, Number(`${e.target.value}`))}
-                                  value={settingsCtx.get(name)}
-                                  sx={{ margin: 0, marginRight: "0.5em" }}
-                                  // helperText={param.description}
+                                <NumberField
+                                  value={settingsCtx.get(name) as number}
+                                  min={param.min}
+                                  max={param.max}
+                                  step={param.step}
+                                  onChange={(v) => settingsCtx.set(name, v)}
                                 />
                               }
                               sx={{ margin: 0 }}

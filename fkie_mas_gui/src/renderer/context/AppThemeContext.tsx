@@ -36,7 +36,7 @@ function parseUserThemes(entries: Record<string, JSONValue>): AppTheme[] {
   const result: AppTheme[] = [];
   for (const [key, raw] of Object.entries(entries)) {
     try {
-      const theme = validateAppTheme(raw);
+      const theme = validateAppTheme(raw, BUILTIN_THEME_IDS);
       if (theme.id !== key) throw new ThemeValidationError(`theme.id: does not match key '${key}'`);
       // Built-in themes always win over stored ones
       if (BUILTIN_THEME_IDS.has(theme.id)) continue;
@@ -76,7 +76,7 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }): R
 
   const addTheme = useCallback(
     (theme: AppTheme): "added" | "replaced" | "unchanged" => {
-      const valid = validateAppTheme(theme);
+      const valid = validateAppTheme(theme, BUILTIN_THEME_IDS);
       if (BUILTIN_THEME_IDS.has(valid.id)) {
         throw new ThemeValidationError(`theme.id: '${valid.id}' is reserved for a built-in theme`);
       }

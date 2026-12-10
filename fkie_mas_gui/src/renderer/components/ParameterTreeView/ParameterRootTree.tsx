@@ -64,15 +64,18 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): React.
     setSearched(filterText);
   }, [filterText]);
 
-  function filterParameters(searchTerm: string, parameters: RosParameter[] | undefined): RosParameter[] | undefined {
-    if (searchTerm.length < EXPAND_ON_SEARCH_MIN_CHARS) {
-      return parameters;
-    }
-    return parameters?.filter((p) => {
-      const isMatch = findIn(searched, [p.name, JSON.stringify(p.value), p.type]);
-      return isMatch;
-    });
-  }
+  const filterParameters = useCallback(
+    (searchTerm: string, parameters: RosParameter[] | undefined): RosParameter[] | undefined => {
+      if (searchTerm.length < EXPAND_ON_SEARCH_MIN_CHARS) {
+        return parameters;
+      }
+      return parameters?.filter((p) => {
+        const isMatch = findIn(searched, [p.name, JSON.stringify(p.value), p.type]);
+        return isMatch;
+      });
+    },
+    [searched]
+  );
 
   // debounced search callback
   // search in the origin parameter list and create a new one
@@ -119,7 +122,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): React.
       setRequestError(paramResult.errors.join(";\n"));
     }
     setRequesting(false);
-  }, [provider, rosNode, searched, setRosParameters, setRosParametersFiltered, filterParameters]);
+  }, [provider, rosNode, searched, filterParameters, logCtx]);
 
   useEffect(() => {
     if (
@@ -293,7 +296,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): React.
         })}
       </ParameterGroupTreeItem>
     );
-  }, [tree, requesting, requestError, avoidGroupWithOneItem]);
+  }, [itemId, provider, rosNode, rosParameters, avoidGroupWithOneItem, tree, requesting, requestError]);
 
   return (
     <Box>

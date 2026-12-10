@@ -47,7 +47,7 @@ function scrollbarColors(t: Theme): { track: string; thumb: string; active: stri
 
 export function buildMuiTheme(theme: AppTheme, { fontSize, tooltipDelay }: MuiThemeParams): Theme {
   const c = theme.colors;
-  if (c.neutral.length < NEUTRAL_COUNT) {
+  if (c.neutral.length !== NEUTRAL_COUNT) {
     throw new Error(`Theme '${theme.id}': expected ${NEUTRAL_COUNT} neutral colors, got ${c.neutral.length}`);
   }
   const size = Number.isFinite(fontSize) && fontSize > 0 ? fontSize : DEFAULT_FONT_SIZE;
@@ -104,7 +104,9 @@ export function buildMuiTheme(theme: AppTheme, { fontSize, tooltipDelay }: MuiTh
       MuiFormControl: { defaultProps: { margin: "dense" } },
       MuiFormHelperText: { defaultProps: { margin: "dense" } },
       MuiIconButton: { defaultProps: { size: "small" } },
-      MuiInputBase: { defaultProps: { margin: "dense" } },
+      MuiInputBase: {
+        defaultProps: { margin: "dense" },
+      },
       MuiInputLabel: { defaultProps: { margin: "dense" } },
       MuiListItem: { defaultProps: { dense: true } },
       MuiOutlinedInput: { defaultProps: { margin: "dense" } },
