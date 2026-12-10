@@ -22,23 +22,87 @@ const tagsArray = [
   "\\?xml",
 ];
 
+const tagNames = [...tagsArray].sort((a, b) => b.length - a.length).join("|");
+
+type Rules = languages.IMonarchLanguageRule[];
+
+// handling for all attributes
+function attributeRules(attrs: string): Rules {
+  return [
+    [
+      new RegExp(`(${attrs})(\\s*=\\s*)(")`),
+      ["attribute.name", "delimiter", { token: "attribute.value", bracket: "@open", next: "@value" }],
+    ],
+    [
+      new RegExp(`(${attrs})(\\s*=\\s*)(')`),
+      ["attribute.name", "delimiter", { token: "attribute.value", bracket: "@open", next: "@value_sq" }],
+    ],
+    // Fallback: unknown attributes
+    [
+      /([\w:.-]+)(\s*=\s*)(")/,
+      ["attribute.name.unknown", "delimiter", { token: "attribute.value", bracket: "@open", next: "@value" }],
+    ],
+    [
+      /([\w:.-]+)(\s*=\s*)(')/,
+      ["attribute.name.unknown", "delimiter", { token: "attribute.value", bracket: "@open", next: "@value_sq" }],
+    ],
+  ];
+}
+
+// Substitutions-States, for "..." and for '...'-attributes
+function substStates(suffix: string, quote: '"' | "'"): Record<string, Rules> {
+  const inner = quote === '"' ? "'" : '"'; // allowed quote-sign
+  const str = new RegExp(`${inner}(?:[^${inner}\\\\]|\\\\.)*${inner}`);
+  const text = new RegExp(`[^()$${quote}${inner}]+`);
+
+  const common: Rules = [
+    [/\$\(/, { token: "delimiter.start", bracket: "@open", next: `@subst${suffix}` }], // nested
+    [str, "subst.arg"],
+    [text, "subst.arg"],
+    [/\$/, "subst.arg"],
+    // Recovery when substitution is not closed: End of attribute detected
+    [new RegExp(quote), { token: "attribute.value", next: "@popall" }],
+  ];
+
+  return {
+    [`subst${suffix}`]: [
+      [/\s+/, ""],
+      [/(@qualifiedSubs)/, { token: "subst.key", switchTo: `@substArgs${suffix}` }],
+      [/[^\s()$'"]+/, { token: "subst.key.unknown", switchTo: `@substArgs${suffix}` }],
+      [/\)/, { token: "delimiter.end", bracket: "@close", next: "@pop" }], // $()
+      ...common,
+    ],
+    [`substArgs${suffix}`]: [
+      [/\(/, { token: "subst.arg", next: `@substParen${suffix}` }],
+      [/\)/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
+      ...common,
+    ],
+    [`substParen${suffix}`]: [
+      [/\(/, { token: "subst.arg", next: `@substParen${suffix}` }],
+      [/\)/, { token: "subst.arg", next: "@pop" }],
+      ...common,
+    ],
+  };
+}
+
 export const Ros2XmlLanguage: languages.IMonarchLanguage = {
   defaultToken: "",
   ignoreCase: false,
 
-  qualifiedTags: new RegExp(`${tagsArray.join("|")}`),
+  qualifiedTags: new RegExp(`(?:${tagNames})(?![\\w-])`),
+  qualifiedSubs: /(?:find-pkg-prefix|find-pkg-share|find-exec|exec-in-package|var|env|eval|dirname|command)(?![\w-])/,
 
-  qualified_launch_attrs: /if|unless/,
+  qualified_launch_attrs: /version/,
   qualified_include_attrs: /if|unless|file/,
   qualified_arg_attrs: /if|unless|name|value|default|description/,
   qualified_let_attrs: /if|unless|name|value/,
-  qualified_executable_attrs: /if|unless|cmd|cwd|name|ros_args|args|namespace|launch-prefix|output|shell/,
-  qualified_node_attrs: /if|unless|pkg|exec|name|args|respawn|required|namespace|output|cwd|launch-prefix/,
+  qualified_executable_attrs: /if|unless|cmd|cwd|name|args|launch-prefix|output|shell|sigkill_timeout|sigterm_timeout/,
+  qualified_node_attrs: /if|unless|pkg|exec|name|args|respawn|required|ros_args|namespace|output|cwd|launch-prefix/,
   qualified_node_container_attrs: /if|unless|pkg|exec|name|args|respawn|required|namespace|output|cwd|launch-prefix/,
-  qualified_param_attrs: /if|unless|name|value|type|sep|from|allow_substs|value-sep/,
+  qualified_param_attrs: /name|value|from|allow_substs|value-sep/,
   qualified_extra_arg_attrs: /if|unless|name|value/,
-  qualified_remap_attrs: /if|unless|from|to/,
-  qualified_env_attrs: /if|unless|name|value/,
+  qualified_remap_attrs: /from|to/,
+  qualified_env_attrs: /name|value/,
   qualified_set_env_attrs: /if|unless|name|value/,
   qualified_group_attrs: /if|unless|scoped/,
   qualified_unset_env_attrs: /if|unless|name/,
@@ -46,37 +110,24 @@ export const Ros2XmlLanguage: languages.IMonarchLanguage = {
   qualified_timer_attrs: /period/,
   qualified_load_composable_node_attrs: /if|unless|target/,
   qualified_composable_node_attrs: /if|unless|name|namespace|pkg|plugin/,
-  qualified_xml_attrs: /version/,
-
-  qualifiedSubs: /find-pkg-prefix|find-pkg-share|find-exec|exec-in-package|var|env|eval|dirname|command/,
+  qualified_xml_attrs: /version|encoding/,
 
   // The main tokenizer for our languages
   tokenizer: {
     root: [
       // Opening tags with their corresponding attribute options
       // for each attribute in 'tagsArray' you have to define a 'qualified_{attribute}_attrs'
-      ...tagsArray.map((attr) => {
-        const attr_normalized = attr.replace("\\?", "");
+      // just: opening tags, closing tags, comments, unknown tags
+      ...tagsArray.map((tag) => {
+        const state = tag.replace("\\?", "");
         return [
-          new RegExp(`(<)(${attr})`),
+          new RegExp(`(<)(${tag})(?![\\w-])`),
           [
             { token: "delimiter.start", bracket: "@open" },
-            { token: "tag", bracket: "@open", next: `@${attr_normalized}` },
+            { token: "tag", bracket: "@open", next: `@${state}` },
           ],
         ] as languages.IMonarchLanguageRule;
       }),
-
-      // Standard opening tag
-      // For tags without any attributes: (none)
-      [
-        /(<)(@qualifiedTags)/,
-        [
-          { token: "delimiter.start", bracket: "@open" },
-          { token: "tag", bracket: "@open", next: "@tag" },
-        ],
-      ],
-
-      // Standard closing tag
       [
         /(<)(\/)(@qualifiedTags)(\s*)(>)/,
         [
@@ -87,58 +138,20 @@ export const Ros2XmlLanguage: languages.IMonarchLanguage = {
           { token: "delimiter.end", bracket: "@close" },
         ],
       ],
-
-      // trailing slash for single line tags
-      [
-        /(\/)(>)/,
-        [
-          { token: "tag", bracket: "@close" },
-          { token: "delimiter.end", bracket: "@close", next: "@pop" },
-        ],
-      ],
-      [/(@qualifiedTags)(\s*)(>)/, [{ token: "delimiter.end", bracket: "@close" }]],
       [/<!--/, "comment", "@comment"],
-      // unknown tags
-      [
-        /<[^>]+\/>/, // self-closing unknown tags
-        { token: "tag.unknown" },
-      ],
-      [
-        /<[^>]+>/, // unknown tags
-        { token: "tag.unknown" },
-      ],
+      [/<[^>]+\/>/, { token: "tag.unknown" }],
+      [/<[^>]+>/, { token: "tag.unknown" }],
     ],
 
-    // Standard tag
-    tag: [
-      [/\s+/, ""],
-      [
-        /(\/)(>)/,
-        [
-          { token: "tag", bracket: "@close" },
-          { token: "delimiter.end", bracket: "@close", next: "@pop" },
-        ],
-      ],
-      [/>/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
-      [/\?>/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
-    ],
-
-    // Qualified_{attribute}_attr
+    // one state with its attributes per day
     ...Object.assign(
       {},
-      ...tagsArray.map((attr) => {
-        const attr_normalized = attr.replace("\\?", "");
+      ...tagsArray.map((tag) => {
+        const state = tag.replace("\\?", "");
         return {
-          [attr_normalized]: [
+          [state]: [
             [/\s+/, ""],
-            [
-              new RegExp(`(@qualified_${attr_normalized}_attrs)(\\s*=\\s*)(")`),
-              ["attribute.name", "", { token: "", bracket: "@open", next: "@value" }],
-            ],
-            [
-              new RegExp(`(@qualified_${attr_normalized}_attrs)(\\s*=\\s*)(')`),
-              ["attribute.name", "attribute.name", { token: "attribute.value", bracket: "@open", next: "@value_sq" }],
-            ],
+            ...attributeRules(`@qualified_${state}_attrs`),
             [
               /(\/)(>)/,
               [
@@ -146,26 +159,21 @@ export const Ros2XmlLanguage: languages.IMonarchLanguage = {
                 { token: "delimiter.end", bracket: "@close", next: "@pop" },
               ],
             ],
-            [/>/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
             [/\?>/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
+            [/>/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
           ],
-        } as languages.IMonarchLanguageRule;
+        };
       })
     ),
-
     // special attributes
     value: [
-      [/([^"^$]*)(\$\()/, ["attribute.value", { token: "delimiter.start", bracket: "@open", next: "@subst" }]],
-      [/(false|true)(")/, ["error-token", { token: "", bracket: "@close", next: "@pop" }]],
-      [/([^"]*)(")/, ["attribute.value", { token: "", bracket: "@close", next: "@pop" }]],
-    ],
-    subst: [
-      [/(@qualifiedSubs)(\s*)([^)]*)/, ["subst.key", "", "subst.arg"]],
-      [/(\))/, { token: "delimiter.end", bracket: "@close", next: "@pop" }],
+      [/([^"$]*)(\$\()/, ["attribute.value", { token: "delimiter.start", bracket: "@open", next: "@subst" }]],
+      [/(false|true)(")/, ["error-token", { token: "attribute.value", bracket: "@close", next: "@pop" }]],
+      [/([^"]*)(")/, ["attribute.value", { token: "attribute.value", bracket: "@close", next: "@pop" }]],
     ],
     value_sq: [
-      [/([^'^$]*)(\$\()/, ["attribute.value", { token: "delimiter.start", bracket: "@open", next: "@subst" }]],
-      [/([^']*)(')/, ["attribute.value", { token: "", bracket: "@close", next: "@pop" }]],
+      [/([^'$]*)(\$\()/, ["attribute.value", { token: "delimiter.start", bracket: "@open", next: "@substSq" }]],
+      [/([^']*)(')/, ["attribute.value", { token: "attribute.value", bracket: "@close", next: "@pop" }]],
     ],
     cdata: [
       [/[^\]]+/, ""],
@@ -176,6 +184,9 @@ export const Ros2XmlLanguage: languages.IMonarchLanguage = {
       [/\s+/, ""],
       [/<!--/, { token: "comment", bracket: "@open", next: "@comment" }],
     ],
+
+    ...substStates("", '"'),
+    ...substStates("Sq", "'"),
 
     comment: [
       [/[^<-]+/, "comment.content"],
