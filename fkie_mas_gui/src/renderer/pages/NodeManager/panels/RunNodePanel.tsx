@@ -294,7 +294,7 @@ export default function RunNodePanel(props: RunNodePanelProps): React.JSX.Elemen
   function createHistoryButton(entry: TRunNodeHistoryEntry): React.JSX.Element {
     const title = `${entry.packageName}/${entry.binary}${entry.namespace ? ` ns:/${entry.namespace}` : ""}`;
     return (
-      <Tooltip key={`run-history-button-${entry.id}`} title={title} placement="bottom" disableInteractive>
+      <Tooltip key={`run-history-button-${entry.id}`} title={title} placement="right" disableInteractive>
         <Button
           onClick={(event) => {
             fromHistory(entry);
@@ -302,8 +302,12 @@ export default function RunNodePanel(props: RunNodePanelProps): React.JSX.Elemen
           }}
           startIcon={<StorageOutlinedIcon />}
           size="small"
+          sx={{ justifyContent: "flex-start", textTransform: "none" }}
         >
-          {entry.label || entry.nodeName}
+          {/* Ellipsis only works on a block-like child, not on the raw text node */}
+          <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {entry.label || entry.nodeName}
+          </Box>
         </Button>
       </Tooltip>
     );
@@ -477,7 +481,12 @@ export default function RunNodePanel(props: RunNodePanelProps): React.JSX.Elemen
           <>
             <Divider />
             <Stack direction="column" spacing={1}>
-              <ButtonGroup sx={{ maxHeight: "24px" }}>
+              <ButtonGroup
+                orientation="vertical"
+                fullWidth
+                size="small"
+                sx={{ maxHeight: "30vh", overflowY: "auto", flexWrap: "nowrap" }}
+              >
                 <Tooltip title="edit history" enterDelay={500}>
                   <Button
                     color="primary"
@@ -490,7 +499,7 @@ export default function RunNodePanel(props: RunNodePanelProps): React.JSX.Elemen
                     <EditNoteIcon />
                   </Button>
                 </Tooltip>
-                {history.map((entry) => createHistoryButton(entry))}
+                {!historyEditMode && history.map((entry) => createHistoryButton(entry))}
               </ButtonGroup>
               {historyEditMode && (
                 <Stack direction="column">
