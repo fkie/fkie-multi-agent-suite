@@ -67,8 +67,6 @@ export interface ISettingsParam {
   min?: number;
   max?: number;
   step?: number;
-  /** If set, GuiPanel renders this param with a custom component instead of the generic input */
-  renderer?: SettingsRendererId;
   /** Additional search terms for the filter (useful for custom renderers) */
   keywords?: string[];
   cb?: (get: (attr: string) => JSONValue | undefined, set: (attr: string, val: JSONValue) => void) => void;
@@ -83,7 +81,6 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
     default: "", // "" = automatic (prefers-color-scheme)
     description: "",
     group: "Appearance",
-    renderer: "theme", // rendered by ThemeSettings
   },
   themeFolder: {
     label: "Theme folder",
@@ -92,7 +89,6 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
     default: "~/.local/share/themes/mas",
     description: "Folder that is scanned for COSMIC theme files (.ron).",
     group: "Appearance",
-    renderer: "themeFolder", // rendered by ThemeSettingsFolder
   },
   windowFrameless: {
     label: "Frameless window",
@@ -234,46 +230,6 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
     description: "",
     group: "Window behavior",
   },
-  editorOpenLocation: {
-    label: "Editor tab location",
-    type: "string",
-    default: "CENTER",
-    options: ["BORDER_TOP", "CENTER", "BORDER_BOTTOM"],
-    description: "",
-    group: "Window behavior",
-  },
-  nodeLoggerOpenLocation: {
-    label: "Log level tab location",
-    type: "string",
-    default: "BORDER_RIGHT",
-    options: ["BORDER_RIGHT", "CENTER", "BORDER_BOTTOM"],
-    description: "",
-    group: "Window behavior",
-  },
-  nodeParamOpenLocation: {
-    label: "Node parameter tab location",
-    type: "string",
-    default: "BORDER_RIGHT",
-    options: ["BORDER_RIGHT", "CENTER", "BORDER_BOTTOM"],
-    description: "",
-    group: "Window behavior",
-  },
-  publisherOpenLocation: {
-    label: "Publisher tab location",
-    type: "string",
-    default: "BORDER_RIGHT",
-    options: ["BORDER_RIGHT", "BORDER_LEFT", "CENTER", "BORDER_BOTTOM"],
-    description: "",
-    group: "Window behavior",
-  },
-  subscriberOpenLocation: {
-    label: "Subscriber tab location",
-    type: "string",
-    default: "BORDER_RIGHT",
-    options: ["BORDER_RIGHT", "BORDER_LEFT", "CENTER", "BORDER_BOTTOM"],
-    description: "",
-    group: "Window behavior",
-  },
   avoidGroupWithOneItem: { label: "Avoid groups with one item", default: true, type: "boolean", description: "" },
   tabFullName: { label: "Show tab names with namespace", default: true, type: "boolean", description: "" },
   showLaunchFileIndicatorForNodes: {
@@ -374,46 +330,75 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
     default: ["ntp.ubuntu.com"],
     options: ["ntp.ubuntu.com"],
   },
+  editorOpenLocation: {
+    label: "Editor tab location",
+    type: "string",
+    default: "CENTER",
+    options: ["BORDER_TOP", "CENTER", "BORDER_BOTTOM"],
+    group: "Window behavior",
+  },
+  nodeLoggerOpenLocation: {
+    label: "Log level tab location",
+    type: "string",
+    default: "BORDER_RIGHT",
+    options: ["BORDER_RIGHT", "CENTER", "BORDER_BOTTOM"],
+    group: "Window behavior",
+  },
+  nodeParamOpenLocation: {
+    label: "Node parameter tab location",
+    type: "string",
+    default: "BORDER_RIGHT",
+    options: ["BORDER_RIGHT", "CENTER", "BORDER_BOTTOM"],
+    group: "Window behavior",
+  },
+  publisherOpenLocation: {
+    label: "Publisher tab location",
+    type: "string",
+    default: "BORDER_RIGHT",
+    options: ["BORDER_RIGHT", "BORDER_LEFT", "CENTER", "BORDER_BOTTOM"],
+    group: "Window behavior",
+  },
+  subscriberOpenLocation: {
+    label: "Subscriber tab location",
+    type: "string",
+    default: "BORDER_RIGHT",
+    options: ["BORDER_RIGHT", "BORDER_LEFT", "CENTER", "BORDER_BOTTOM"],
+    group: "Window behavior",
+  },
   editorOpenExternal: {
     label: "Open editor externally",
-    default: false,
     type: "boolean",
-    description: "",
+    default: false,
     group: "Window behavior",
   },
   logOpenExternal: {
     label: "Open logs externally",
-    default: false,
     type: "boolean",
-    description: "",
+    default: false,
     group: "Window behavior",
   },
   screenOpenExternal: {
     label: "Open screen externally",
-    default: false,
     type: "boolean",
-    description: "",
+    default: false,
     group: "Window behavior",
   },
   publisherOpenExternal: {
     label: "Open publisher externally",
-    default: false,
     type: "boolean",
-    description: "",
+    default: false,
     group: "Window behavior",
   },
   subscriberOpenExternal: {
     label: "Open subscriber externally",
-    default: false,
     type: "boolean",
-    description: "",
+    default: false,
     group: "Window behavior",
   },
   serviceOpenExternal: {
     label: "Open service externally",
-    default: false,
     type: "boolean",
-    description: "",
+    default: false,
     group: "Window behavior",
   },
   showParameterType: {
