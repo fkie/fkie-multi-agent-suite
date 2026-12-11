@@ -90,6 +90,13 @@
     "type": "string",
     "hint": "Network interface of the headless server, e.g. 127.0.0.1. Empty: all interfaces"
   },
+  "no-detach": {
+    "default": false,
+    "fromEnv": "",
+    "switch": true,
+    "type": "boolean",
+    "hint": "Stay attached to the terminal. By default the GUI detaches when started from a terminal"
+  },
   "help": {
     "default": false,
     "fromEnv": "",

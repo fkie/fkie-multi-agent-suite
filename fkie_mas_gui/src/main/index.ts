@@ -2,11 +2,9 @@
  * This module executes inside of electron's main process. You can start
  * electron renderer process from here and communicate with the other processes
  * through IPC.
- *
- * When running `npm run build` or `npm run build:main`, this file is compiled to
- * `./src/main.js` using webpack. This gives us some performance wins.
  */
 
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path, { join } from "node:path";
@@ -64,6 +62,37 @@ if (process.env.NODE_ENV === "production") {
 //     forceDownload
 //   ).catch(console.log)
 // }
+
+/**
+ * Restart detached from the terminal (like "code .") and exit the original process.
+ * Only for the packaged Linux app that was started from a terminal.
+ */
+function detachFromTerminal(): void {
+  const args = process.argv.slice(1);
+  // modes that need the terminal (output, Ctrl+C) or were explicitly requested to stay
+  const foregroundArgs = ["--no-detach", "--help", "--headless", "--update-debs", "--update-debs-prerelease"];
+  const fromTerminal = Boolean(process.stdout.isTTY || process.stderr.isTTY);
+
+  if (process.platform !== "linux" || !app.isPackaged || !fromTerminal) return;
+  if (process.env.MAS_DETACHED || process.env.APPIMAGE) return; // already detached / AppImage mount would vanish
+  if (args.some((arg) => foregroundArgs.includes(arg))) return;
+
+  const child = spawn(process.execPath, args, {
+    detached: true,
+    stdio: "ignore",
+    env: { ...process.env, MAS_DETACHED: "1" },
+  });
+  // without this handler an async spawn error would be thrown as uncaught exception
+  child.on("error", (error) => log.error("Failed to start detached:", error));
+  if (child.pid === undefined) {
+    log.error("Failed to start detached, continue in foreground");
+    return;
+  }
+  child.unref();
+  process.exit(0);
+}
+
+detachFromTerminal();
 
 const startServer = async (): Promise<void> => {
   let dirPrefix: string;
