@@ -726,7 +726,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           position: "sticky",
           top: 0,
           zIndex: 10,
-          backgroundColor: "background.paper",
+          backgroundColor: (theme) => theme.palette.background.default,
           alignItems: "center",
           pt: 1,
           pb: 1,
@@ -1527,14 +1527,21 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                 }}
               >
                 <AccordionSummary
-                  // disabled={!startSystemNodes}
-                  expandIcon={<ExpandMoreIcon />}
+                  // no expandIcon: the chevron on the left is the only indicator
                   aria-controls="start-commands"
                   id="start-commands"
                   sx={{ pl: 0, paddingBottom: 0 }}
                 >
                   <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center" }}>
-                    <ChevronRightIcon fontSize="inherit" />
+                    <ChevronRightIcon
+                      fontSize="inherit"
+                      sx={{
+                        // rotate 90° when expanded (right = closed, down = open)
+                        transform: startCmdInfoExpanded ? "rotate(90deg)" : "rotate(0deg)",
+                        transition: (theme) =>
+                          theme.transitions.create("transform", { duration: theme.transitions.duration.shortest }),
+                      }}
+                    />
                     <Typography variant="subtitle1">Start commands:</Typography>
                   </Stack>
                 </AccordionSummary>

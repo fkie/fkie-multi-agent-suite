@@ -18,7 +18,7 @@ import {
 } from "@mui/material";
 import MuiAccordion, { AccordionProps } from "@mui/material/Accordion";
 import MuiAccordionDetails from "@mui/material/AccordionDetails";
-import MuiAccordionSummary from "@mui/material/AccordionSummary";
+import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/AccordionSummary";
 import { styled } from "@mui/material/styles";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +36,7 @@ import { ProviderLaunchConfiguration } from "@/renderer/models";
 import { RmwSelection, TProviderLaunchParams, ZenohEnvSelection } from "@/renderer/models/ProviderLaunchConfiguration";
 import { EVENT_PROVIDER_STATE } from "@/renderer/providers/eventTypes";
 import Provider, { generateProviderId } from "@/renderer/providers/Provider";
+import { getChromeColor } from "@/renderer/themes/buildMuiTheme";
 import { isElectron } from "@/renderer/utils/popout";
 import { emitOpenComponent } from "../../../components/layout/events";
 import ProviderPanelRow from "./ProviderPanelRow";
@@ -52,12 +53,12 @@ const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutt
   })
 );
 
-const AccordionSummary = styled(MuiAccordionSummary)(() => ({
+const AccordionSummary = styled((props: AccordionSummaryProps) => <MuiAccordionSummary {...props} />)(({ theme }) => ({
   paddingTop: 0,
   margin: 0,
   minHeight: 26,
-  borderTop: "1px solid rgba(0, 0, 0, .125)",
-  backgroundColor: "rgba(0, 0, 0, .15)",
+  // borderTop: "1px solid rgba(0, 0, 0, .125)",
+  backgroundColor: getChromeColor(theme, theme.palette.background.default),
 }));
 
 const AccordionDetails = styled(MuiAccordionDetails)(() => ({

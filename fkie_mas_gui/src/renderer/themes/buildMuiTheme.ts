@@ -1,5 +1,5 @@
 import darkScrollbar from "@mui/material/darkScrollbar";
-import { alpha, createTheme, Theme, ThemeOptions } from "@mui/material/styles";
+import { alpha, createTheme, darken, lighten, Theme, ThemeOptions } from "@mui/material/styles";
 import { blend } from "./colorUtils";
 import { AppTheme, AppThemeHues, AppThemeRadii, NEUTRAL_COUNT } from "./cosmicTheme";
 import { buildFlexlayoutVars } from "./flexlayoutVars";
@@ -34,6 +34,9 @@ export interface MuiThemeParams {
 
 const DEFAULT_TOOLTIP_DELAY = 500;
 const DEFAULT_FONT_SIZE = 14;
+
+export const getChromeColor = (theme: Theme, color: string): string =>
+  theme.palette.mode === "dark" ? lighten(color, 0.08) : darken(color, 0.06);
 
 /** Scrollbar colors: neutral steps for dark, blends of background/text for light. */
 function scrollbarColors(t: Theme): { track: string; thumb: string; active: string } {

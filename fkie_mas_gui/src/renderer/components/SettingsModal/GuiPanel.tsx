@@ -31,6 +31,7 @@ import { BUTTON_LOCATIONS, ISettingsParam, SettingsRendererId } from "@/renderer
 import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
 import { useSetting } from "@/renderer/hooks/useSetting";
 import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
+import { getChromeColor } from "@/renderer/themes/buildMuiTheme";
 import { JSONValue } from "@/types";
 import NumberField from "../UI/NumberField";
 import SearchBar from "../UI/SearchBar";
@@ -56,7 +57,7 @@ const Accordion = styled((props: AccordionProps) => <MuiAccordion disableGutters
 const AccordionSummary = styled((props: AccordionSummaryProps) => (
   <MuiAccordionSummary expandIcon={<ArrowForwardIosSharpIcon sx={{ fontSize: "0.9rem" }} />} {...props} />
 ))(({ theme }) => ({
-  backgroundColor: "rgba(0, 0, 0, .15)",
+  backgroundColor: getChromeColor(theme, theme.palette.background.default),
   flexDirection: "row-reverse",
   "& .MuiAccordionSummary-expandIconWrapper.Mui-expanded": {
     transform: "rotate(90deg)",
@@ -67,14 +68,10 @@ const AccordionSummary = styled((props: AccordionSummaryProps) => (
   "&:hover": {
     fontWeight: "bolder",
   },
-  // ...theme.applyStyles("dark", {
-  //   backgroundColor: "rgba(255, 255, 255, .05)",
-  // }),
 }));
 
 const AccordionDetails = styled(MuiAccordionDetails)(({ theme }) => ({
-  padding: theme.spacing(2),
-  borderTop: "1px solid rgba(0, 0, 0, .125)",
+  padding: theme.spacing(1),
 }));
 
 /** Registry of custom renderers referenced by ISettingsParam.renderer */

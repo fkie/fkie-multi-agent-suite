@@ -1,12 +1,11 @@
-import { blend } from "./colorUtils";
 import {
   APP_THEME_VERSION,
   AppTheme,
   AppThemeColors,
   AppThemeRadii,
+  buildNeutralScale,
   DEFAULT_RADII,
   DEFAULT_SPACING,
-  NEUTRAL_COUNT,
   ThemeMode,
 } from "./cosmicTheme";
 
@@ -106,11 +105,6 @@ export const MAS_LIGHT_THEME: AppTheme = {
 
 type BaseColors = Omit<AppThemeColors, "windowHint" | "neutralTint" | "neutral">;
 
-/** Creates neutral_0 (background) ... neutral_10 (text) by linear blending. */
-function neutralScale(background: string, text: string): string[] {
-  return Array.from({ length: NEUTRAL_COUNT }, (_, i) => blend(background, text, i / (NEUTRAL_COUNT - 1)));
-}
-
 /** Builds a built-in theme from a compact color definition. */
 function makeBuiltinTheme(
   id: string,
@@ -119,7 +113,7 @@ function makeBuiltinTheme(
   base: BaseColors,
   radii: Readonly<AppThemeRadii> = BUILTIN_RADII
 ): AppTheme {
-  const neutral = neutralScale(base.background, base.text);
+  const neutral = buildNeutralScale(base.background, base.text);
   return {
     id,
     name,

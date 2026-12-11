@@ -6,7 +6,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import packageJson from "../../package.json";
 import ThemeFolderScan from "./components/SettingsModal/ThemeFolderScan";
-import TitleBar, { getChromeColor } from "./components/TitleBar/TitleBar";
+import TitleBar from "./components/TitleBar/TitleBar";
 import WindowPrefsSync from "./components/TitleBar/WindowPrefsSync";
 import { ElectronProvider } from "./context/ElectronContext";
 import { LoggingProvider } from "./context/LoggingContext";
@@ -15,6 +15,7 @@ import { RosProviderReact } from "./context/RosContext";
 import { useAppMuiTheme } from "./hooks/useAppMuiTheme";
 import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
+import { getChromeColor } from "./themes/buildMuiTheme";
 
 // Width of the frame around the content (px)
 const FRAME_WIDTH = 4;
@@ -66,7 +67,7 @@ export default function ProviderStack({
           height: "100vh",
           width: "100vw",
           overflow: "hidden",
-          bgcolor: getChromeColor,
+          bgcolor: (theme) => getChromeColor(theme, theme.palette.background.paper),
         }}
       >
         <TitleBar state={windowState} icon={icon} />

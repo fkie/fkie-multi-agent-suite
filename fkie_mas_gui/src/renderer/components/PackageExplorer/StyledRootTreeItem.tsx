@@ -12,10 +12,10 @@ const StyledRootTreeItem = styled(TreeItem)(({ theme }) => ({
     "&.Mui-expanded": {
       fontWeight: theme.typography.fontWeightRegular,
     },
-    "&:hover": {
-      // backgroundColor: theme.palette.action.hover,
-      backgroundColor: "transparent",
-    },
+    // "&:hover": {
+    //   // backgroundColor: theme.palette.action.hover,
+    //   // backgroundColor: "transparent",
+    // },
     "&.Mui-selected": {
       backgroundColor: `var(--tree-view-bg-color, ${theme.palette.action.selected})`,
       color: "var(--tree-view-color)",

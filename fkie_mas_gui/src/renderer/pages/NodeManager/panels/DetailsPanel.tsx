@@ -838,10 +838,10 @@ export default function DetailsPanel(): React.JSX.Element {
           )}
           <Typography
             variant="subtitle1"
-            style={{
+            sx={{
               // cursor: "pointer",
               color: "#fff",
-              backgroundColor: "#2196f3",
+              backgroundColor: (theme) => theme.palette.windowHint,
               flexGrow: 1,
             }}
             align="center"

@@ -8,6 +8,15 @@ import { isRonStruct, isRonVariant, parseRon, RonParseError, RonStruct, RonValue
 export const APP_THEME_VERSION = 1;
 export const MAX_THEME_FILE_SIZE = 256 * 1024; // characters
 export const NEUTRAL_COUNT = 11;
+/** Exponent of the neutral scale. Values > 1 keep the first steps close to the background. */
+const NEUTRAL_CURVE = 1.5;
+
+/** Creates neutral_0 (background) ... neutral_10 (text) with a non-linear blend. */
+export function buildNeutralScale(background: string, text: string): string[] {
+  return Array.from({ length: NEUTRAL_COUNT }, (_, i) =>
+    blend(background, text, (i / (NEUTRAL_COUNT - 1)) ** NEUTRAL_CURVE)
+  );
+}
 
 export type ThemeMode = "dark" | "light";
 
@@ -220,10 +229,7 @@ export function cosmicToAppTheme(fileName: string, root: RonValue, reservedIds: 
   const background = bgFromFile ?? (light ? fileNeutral[0] : fileNeutral[2]);
 
   // A custom background does not match the pure gray neutrals -> derive the scale like built-in themes
-  const neutral = bgFromFile
-    ? Array.from({ length: NEUTRAL_COUNT }, (_, i) => blend(background, text, i / (NEUTRAL_COUNT - 1)))
-    : fileNeutral;
-
+  const neutral = bgFromFile ? buildNeutralScale(background, text) : fileNeutral;
   // Dark fallbacks use the file neutrals, light fallbacks are blended from background/text
   const surface =
     optionalColor(root, "primary_container_bg") ?? (light ? blend(background, text, 0.04) : fileNeutral[3]);
