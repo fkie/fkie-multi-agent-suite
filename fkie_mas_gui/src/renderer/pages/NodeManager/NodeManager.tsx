@@ -76,6 +76,7 @@ import {
   collapseBorderOnLastTab,
   ensureBorderTabVisible,
   resolveDockTarget,
+  selectTabNoToggle,
 } from "@/renderer/components/layout/LayoutTargets";
 import {
   PanelMount,
@@ -140,7 +141,7 @@ export default function NodeManager(): React.JSX.Element {
   const navCtx = useNavigationContext();
   const theme = useTheme();
 
-  const { setLayoutModel } = navCtx; // useState setter -> stable reference
+  const { registerLayoutModel } = navCtx; // useState setter -> stable reference
 
   const [tabFullName] = useSetting<boolean>("tabFullName");
   const useDarkMode = useTheme().palette.mode === "dark";
@@ -241,8 +242,9 @@ export default function NodeManager(): React.JSX.Element {
   );
 
   useEffect(() => {
-    setLayoutModel(model);
-  }, [model, setLayoutModel]);
+    if (!model) return undefined;
+    return registerLayoutModel("main", model);
+  }, [model, registerLayoutModel]);
 
   // layout reset
   useEffect(() => {
@@ -253,7 +255,7 @@ export default function NodeManager(): React.JSX.Element {
       setResetLayout(false);
       logCtx.success("Layout reset!", "", "layout reset");
     }
-  }, [resetLayout, layoutJson, replaceLayout, setResetLayout, logCtx]);
+  }, [resetLayout, layoutJson, replaceLayout, setResetLayout, clearLayoutState, logCtx]);
 
   /** Hide bottom panel when last terminal is closed and handle editor tabs with unsaved changes */
   const deleteTab = useCallback(
@@ -332,68 +334,73 @@ export default function NodeManager(): React.JSX.Element {
     setTimeout(() => reemit(data), 100); // wait until the sub-layout is mounted
   }, []);
 
+  /** Activate an existing tab. Border tabs are never toggled (collapsed) by a repeated select. */
+  const activateExistingTab = useCallback((tabId: string): void => {
+    const m = modelRef.current;
+    const node = m.getNodeById(tabId);
+    if (!node) return;
+
+    const parent = node.getParent();
+    if (parent?.getType() === "border") {
+      const selectedNode = (parent as BorderNode).getSelectedNode();
+      // HOSTS tab is selected -> keep it
+      if (selectedNode?.getId() === LAYOUT_TABS.HOSTS) return;
+      // logging tab: activate only if the border shows nothing
+      if (tabId === LAYOUT_TABS.LOGGING && selectedNode?.isVisible()) return;
+      // already selected is handled by selectTabNoToggle
+      selectTabNoToggle(m, tabId);
+      return;
+    }
+
+    // domain tabs are selected by their own logic
+    if (tabId.startsWith(`${LAYOUT_TABS.DOMAIN}-`)) return;
+    selectTabNoToggle(m, tabId);
+  }, []);
+
   useCustomEventListener(
     EVENT_OPEN_COMPONENT,
     (data: TEventOpenComponent) => {
-      // tabs with insideDomainLayout are handled by DomainFlexLayout
-      if (data.config?.insideDomainLayout) {
+      const node = modelRef.current.getNodeById(data.id);
+
+      // tabs with insideDomainLayout are handled by DomainFlexLayout, unless they live in the main layout
+      if (data.config?.insideDomainLayout && !node) {
         revealDomainTab(data, emitOpenComponent);
         return;
       }
-      const node = modelRef.current.getNodeById(data.id);
+
       if (node) {
-        if (node.getParent()?.getType() === "border") {
-          const selectedNode = (node.getParent() as BorderNode)?.getSelectedNode();
-          if (selectedNode?.getId() === node.getId()) {
-            // already selected -> nothing to do
-          } else if (selectedNode?.getId() === LAYOUT_TABS.HOSTS) {
-            // HOSTS tab is selected -> keep it
-          } else if (node.getId() === LAYOUT_TABS.LOGGING) {
-            // activate logging tab if not visible
-            if (!selectedNode?.isVisible()) {
-              modelRef.current.doAction(Actions.selectTab(data.id));
-            }
-          } else if (selectedNode?.isVisible()) {
-            // activate existing tab if border is visible
-            modelRef.current.doAction(Actions.selectTab(data.id));
-          } else {
-            modelRef.current.doAction(Actions.selectTab(data.id));
-          }
-        } else if (!node.getId().startsWith(`${LAYOUT_TABS.DOMAIN}-`)) {
-          // normal tab: just select it
-          modelRef.current.doAction(Actions.selectTab(data.id));
-        }
+        activateExistingTab(data.id);
         if (data.toNodeId === LAYOUT_TAB_SETS.CENTER && data.id.startsWith(LAYOUT_TABS.DOMAIN)) {
           // hide info tab if domain tab was added
-          deleteTab(LAYOUT_TABS.NO_RUNNING_DAEMONS);
+          deleteTabRef.current?.(LAYOUT_TABS.NO_RUNNING_DAEMONS);
         }
-      } else {
-        console.log(` -> create component: ${data.component} with id: ${data.id}`);
-        // create a new tab
-        const tab: ITabAttributesExt = {
-          id: data.id,
-          type: "tab",
-          name: data.title,
-          component: data.component,
-          toNodeId: data.toNodeId,
-          enableClose: data.closable,
-          enablePopout: false,
-          config: data.config,
-        };
-        // store react node and return it in factory()
-        if (data.config?.reactNode) {
-          layoutComponentsRef.current[data.id] = data.config.reactNode;
-        }
-        // store tab in state; will be added in a later effect
-        setAddToLayout((prev) => [tab, ...prev]);
+        return;
       }
+
+      // create a new tab
+      const tab: ITabAttributesExt = {
+        id: data.id,
+        type: "tab",
+        name: data.title,
+        component: data.component,
+        toNodeId: data.toNodeId,
+        enableClose: data.closable,
+        enablePopout: false,
+        config: data.config,
+      };
+      // store react node and return it in factory()
+      if (data.config?.reactNode) {
+        layoutComponentsRef.current[data.id] = data.config.reactNode;
+      }
+      // store tab in state; will be added in a later effect
+      setAddToLayout((prev) => [tab, ...prev]);
     },
-    []
+    [revealDomainTab, activateExistingTab]
   );
 
   useCustomEventListener(EVENT_SELECT_TAB, (data: TEventSelectTab) => {
     if (!data.forSubLayoutOnly) {
-      model?.doAction(Actions.selectTab(data.tabId));
+      selectTabNoToggle(model, data.tabId);
     }
   });
 
@@ -409,15 +416,15 @@ export default function NodeManager(): React.JSX.Element {
   useCustomEventListener(
     EVENT_TOGGLE_COMPONENT,
     (data: TEventOpenComponent) => {
-      if (data.config?.insideDomainLayout) {
+      // tabs moved to the main layout must be toggled here, not in the domain layout
+      if (data.config?.insideDomainLayout && !modelRef.current.getNodeById(data.id)) {
         revealDomainTab(data, emitToggleComponent);
         return;
       }
-      console.log(`toggle component: ${data.component} with id: ${data.id}`);
       const tab = modelRef.current.getNodeById(data.id);
       const createTab = tab === undefined;
       if (tab && !(tab as TabNode)?.isVisible()) {
-        modelRef.current.doAction(Actions.selectTab(data.id));
+        selectTabNoToggle(modelRef.current, data.id);
         return;
       }
       deleteTab(data.id);

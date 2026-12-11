@@ -102,8 +102,6 @@ export interface INavigationContext {
   setSelected: (triggerId: string, nodes: string[], addToHistory?: boolean) => void;
   history: TNavSelection[];
   setSelectedFromHistory: (triggerId: string) => TNavSelection;
-  layoutModel: Model | null;
-  setLayoutModel: (model: Model | null) => void;
   openEditor: (args: TOpenEditor) => void;
   openEditorForParameter: (args: TOpenEditorForParameter) => Promise<void>;
   startPublisher: (args: TStartPublisher) => void;
@@ -113,6 +111,8 @@ export interface INavigationContext {
   openActionSendGoal: (args: TServiceCallerProps) => void;
   openActionIntrospection: (args: TServiceCallerProps) => void;
   openTerminal: (args: TOpenTerminal) => Promise<void>;
+  registerLayoutModel: (key: string, model: Model) => () => void;
+  hasLayoutTab: (id: string) => boolean;
 }
 
 export const NavigationContext = createContext<INavigationContext | null>(null);
@@ -140,7 +140,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
   const selectionRef = useRef<TNavSelection>(NO_SELECTION);
 
   const [history, setHistory] = useState<TNavSelection[]>([]);
-  const [layoutModel, setLayoutModel] = useState<Model | null>(null);
+  const layoutModelsRef = useRef<Map<string, Model>>(new Map());
 
   const isProviderId = useCallback(
     (id: string) => {
@@ -148,6 +148,25 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
     },
     [rosCtx]
   );
+
+  /** Register a layout model (main or domain). Returns an unregister function. */
+  const registerLayoutModel = useCallback((key: string, m: Model): (() => void) => {
+    layoutModelsRef.current.set(key, m);
+    return () => {
+      // only remove if the entry was not replaced in the meantime
+      if (layoutModelsRef.current.get(key) === m) {
+        layoutModelsRef.current.delete(key);
+      }
+    };
+  }, []);
+
+  /** True if a tab with this id exists in any registered layout. */
+  const hasLayoutTab = useCallback((id: string): boolean => {
+    for (const m of layoutModelsRef.current.values()) {
+      if (m.getNodeById(id)) return true;
+    }
+    return false;
+  }, []);
 
   // useCallback keeps stable function references for context consumers
   const setSelected = useCallback(
@@ -216,7 +235,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       if (!provider) return;
 
       const id = createEditorId(rootLaunch, provider.id);
-      const openExternal = xor(editorOpenExternal, externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(editorOpenExternal, externalKeyModifier) && !hasLayoutTab(id);
 
       const hasExtEditor = await window.editorManager?.has(id);
       if (hasExtEditor) {
@@ -266,7 +285,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, editorOpenExternal, editorOpenLocation, layoutModel, openAsPopout, contentIdFor]
+    [rosCtx, editorOpenExternal, editorOpenLocation, hasLayoutTab, openAsPopout, contentIdFor]
   );
 
   /** open the launch file of a node and select/insert one of its parameters */
@@ -325,7 +344,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       const topic = topicName || "";
       const type = topicType || "";
       const id = `pub-${provider.connection.host}-${provider.connection.port}-${topic}`;
-      const openExternal = xor(publisherOpenExternal, externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(publisherOpenExternal, externalKeyModifier) && !hasLayoutTab(id);
 
       if (forceOpenTerminal) {
         try {
@@ -378,7 +397,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, publisherOpenExternal, publisherOpenLocation, layoutModel, logCtx, openAsPopout, contentIdFor]
+    [rosCtx, publisherOpenExternal, publisherOpenLocation, hasLayoutTab, logCtx, openAsPopout, contentIdFor]
   );
 
   const openSubscriber = useCallback(
@@ -395,7 +414,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       if (!provider) return;
 
       const id = `echo-${provider.connection.host}-${provider.connection.port}-${topic}`;
-      const openExternal = xor(subscriberOpenExternal, externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(subscriberOpenExternal, externalKeyModifier) && !hasLayoutTab(id);
 
       if (forceOpenTerminal) {
         try {
@@ -449,7 +468,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, subscriberOpenExternal, subscriberOpenLocation, layoutModel, logCtx, openAsPopout, contentIdFor]
+    [rosCtx, subscriberOpenExternal, subscriberOpenLocation, hasLayoutTab, logCtx, openAsPopout, contentIdFor]
   );
 
   const openServiceCaller = useCallback(
@@ -460,7 +479,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       const topic = args.serviceName || "";
       const type = args.serviceType || "";
       const id = `service-call-${provider.connection.host}-${provider.connection.port}-${topic}`;
-      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !hasLayoutTab(id);
 
       // if (forceOpenTerminal) {
       //   try {
@@ -514,7 +533,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
+    [rosCtx, serviceOpenExternal, hasLayoutTab, openAsPopout, contentIdFor]
   );
 
   const openServiceIntrospection = useCallback(
@@ -525,7 +544,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       const topic = args.serviceName || "";
       const type = args.serviceType || "";
       const id = `service-introspection-${provider.connection.host}-${provider.connection.port}-${topic}`;
-      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !hasLayoutTab(id);
 
       const serviceProps: TServiceConfig = {
         id,
@@ -560,7 +579,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
+    [rosCtx, serviceOpenExternal, hasLayoutTab, openAsPopout, contentIdFor]
   );
 
   const openActionSendGoal = useCallback(
@@ -571,7 +590,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       const topic = args.serviceName || "";
       const type = args.serviceType || "";
       const id = `action-get-goal-${provider.connection.host}-${provider.connection.port}-${topic}`;
-      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !hasLayoutTab(id);
 
       const serviceProps: TServiceConfig = {
         id,
@@ -606,7 +625,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
+    [rosCtx, serviceOpenExternal, hasLayoutTab, openAsPopout, contentIdFor]
   );
 
   const openActionIntrospection = useCallback(
@@ -617,7 +636,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       const topic = args.serviceName || "";
       const type = args.serviceType || "";
       const id = `action-introspection-${provider.connection.host}-${provider.connection.port}-${topic}`;
-      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !layoutModel?.getNodeById(id);
+      const openExternal = xor(serviceOpenExternal, args.externalKeyModifier) && !hasLayoutTab(id);
 
       const serviceProps: TServiceConfig = {
         id,
@@ -652,7 +671,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, serviceOpenExternal, layoutModel, openAsPopout, contentIdFor]
+    [rosCtx, serviceOpenExternal, hasLayoutTab, openAsPopout, contentIdFor]
   );
 
   const openTerminal = useCallback(
@@ -674,10 +693,12 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       if (!provider) return;
 
       const id = `terminal-${type}-${provider.connection.host}-${provider.connection.port}-${screen || node || (anonymous ? generateUniqueId() : "")}`;
+      console.log(`ID: ${id}`);
+      console.log(`exists: ${hasLayoutTab(id)}`);
       const openExternal =
         (type === CmdTypes.SCREEN
           ? xor(screenOpenExternal, externalKeyModifier)
-          : xor(logOpenExternal, externalKeyModifier)) && !layoutModel?.getNodeById(id);
+          : xor(logOpenExternal, externalKeyModifier)) && !hasLayoutTab(id);
 
       logCtx.debug(`openExternal ${openExternal}`);
       const env = provider.createRosEnv();
@@ -742,7 +763,7 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
         },
       });
     },
-    [rosCtx, layoutModel, logCtx, logOpenExternal, screenOpenExternal, openAsPopout, contentIdFor]
+    [rosCtx, hasLayoutTab, logCtx, logOpenExternal, screenOpenExternal, openAsPopout, contentIdFor]
   );
 
   const value = useMemo<INavigationContext>(
@@ -751,8 +772,6 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       setSelected,
       history,
       setSelectedFromHistory,
-      layoutModel,
-      setLayoutModel,
       openEditor,
       openEditorForParameter,
       openSubscriber,
@@ -762,13 +781,14 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       openActionIntrospection,
       openTerminal,
       startPublisher,
+      registerLayoutModel,
+      hasLayoutTab,
     }),
     [
       selection,
       setSelected,
       history,
       setSelectedFromHistory,
-      layoutModel,
       openEditor,
       openEditorForParameter,
       openSubscriber,
@@ -778,6 +798,8 @@ export function NavigationProvider({ children }: INavigationProvider): React.JSX
       openActionIntrospection,
       openTerminal,
       startPublisher,
+      registerLayoutModel,
+      hasLayoutTab,
     ]
   );
 

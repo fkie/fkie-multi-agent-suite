@@ -19,6 +19,7 @@ import {
 import { pAddTabStickyButton } from "@/renderer/components/layout/helpers";
 import { contentToId, matchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import { useDirtyEditorGuard } from "@/renderer/context/DirtyEditorGuard";
+import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { usePersistentLayout } from "@/renderer/hooks/usePersistentLayout";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { DOMAIN_LAYOUT_COMPONENTS, LAYOUT_TABS } from "./LayoutDefines";
@@ -29,6 +30,7 @@ import {
   deleteTabAndSelectNodes,
   ensureBorderTabVisible,
   resolveDockTarget,
+  selectTabNoToggle,
 } from "./LayoutTargets";
 import { persistentPanelStore } from "./PersistentPanels";
 
@@ -84,6 +86,7 @@ export function DomainFlexLayout(props: DomainFlexLayoutProps): React.JSX.Elemen
   const [tabMenu, setTabMenu] = useState<{ tabId: string; left: number; top: number } | null>(null);
 
   const rosCtx = useRosContext();
+  const { registerLayoutModel, hasLayoutTab } = useNavigationContext();
 
   const nodesTabId = `${LAYOUT_TABS.NODES}-${contentToId(contentId)}`;
   const defaultLayout = useMemo(() => createDefaultDomainLayout(contentId), [contentId]);
@@ -127,6 +130,11 @@ export function DomainFlexLayout(props: DomainFlexLayoutProps): React.JSX.Elemen
   useEffect(() => {
     model?.doAction(FlexLayout.Actions.selectTab(nodesTabId));
   }, [model, nodesTabId]);
+
+  useEffect(() => {
+    if (!model) return undefined;
+    return registerLayoutModel(`domain-${contentToId(contentId)}`, model);
+  }, [model, contentId, registerLayoutModel]);
 
   const nodeFactory = useCallback(
     (tabNode: FlexLayout.TabNode): React.JSX.Element => factory(tabNode, contentId),
@@ -230,12 +238,15 @@ export function DomainFlexLayout(props: DomainFlexLayoutProps): React.JSX.Elemen
       if (!matchesContentId(data.config.contentId, contentId)) return;
 
       if (model.getNodeById(data.id)) {
-        model.doAction(FlexLayout.Actions.selectTab(data.id));
+        // do not use Actions.selectTab directly: it collapses an already selected border tab
+        selectTabNoToggle(model, data.id);
         return;
       }
+      // tab was moved to another layout (e.g. main) -> that layout handles the event
+      if (hasLayoutTab(data.id)) return;
       addTab(data);
     },
-    [model, contentId, addTab]
+    [model, contentId, addTab, hasLayoutTab]
   );
 
   useCustomEventListener(
@@ -246,16 +257,19 @@ export function DomainFlexLayout(props: DomainFlexLayoutProps): React.JSX.Elemen
 
       const tab = model.getNodeById(data.id) as FlexLayout.TabNode | undefined;
       if (!tab) {
+        // tab lives in another layout -> do not create a duplicate
+        if (hasLayoutTab(data.id)) return;
         addTab(data);
         return;
       }
       if (!tab.isVisible()) {
-        model.doAction(FlexLayout.Actions.selectTab(data.id));
+        // do not use Actions.selectTab directly: it collapses an already selected border tab
+        selectTabNoToggle(model, data.id);
         return;
       }
       deleteTab(data.id);
     },
-    [model, contentId, addTab, deleteTab]
+    [model, contentId, addTab, deleteTab, hasLayoutTab]
   );
 
   /** Close tabs on signals from the tab itself (e.g. ctrl+d) */
