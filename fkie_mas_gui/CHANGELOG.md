@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.15.0 - 11.12.2026
+
+- refactor(settings): replace per-param renderers with declarative widgets
+- docs(readme): environment variables and config files
+- feat(storage): replace IndexedDB with file-based settings and state
+- fix(layout): detect open tabs across all layouts and avoid border toggle
+- feat(run-node): show history entries vertically
+- feat(renderer): style custom title bar and add window frame
+- refactor(main): detach from terminal
+- feat(renderer): show app icon in custom title bar
+- fix(main): single instance lock
+- feat(titlebar): added frameless mode with own titlebar
+- fix: update tooltip of variable in open launch files editor after reload
+- feat: added tab run node without launch files
+- fix(editor): tooltip for values of variables in xml launch files
+- refactor: improved xml proposals/highlighter for ros2
+- feat: added path proposals
+- [fkie_mas_daemon] feat: added proposals for executables
+- style: updated number input in parameter panel
+- style: improve theme styling and appearance
+
 ## 5.14.0 - 09.12.2026
 
 - refactor: centralize status colors in the MUI theme

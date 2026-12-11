@@ -119,13 +119,6 @@
     "link": "git+https://github.com/megahertz/electron-log.git"
   },
   {
-    "name": "electron-settings",
-    "licenseType": "MIT",
-    "installedVersion": "4.0.4",
-    "author": "Nathan Buchar hello@nathanbuchar.com https://www.nathanbuchar.com",
-    "link": "git+https://github.com/nathanbuchar/electron-settings.git"
-  },
-  {
     "name": "electron-updater",
     "licenseType": "MIT",
     "installedVersion": "6.8.11",
@@ -362,5 +355,12 @@
     "installedVersion": "8.4.1",
     "author": "Evan You",
     "link": "git+https://github.com/vitejs/vite.git"
+  },
+  {
+    "name": "vitest",
+    "licenseType": "MIT",
+    "installedVersion": "5.1.2",
+    "author": "Anthony Fu <anthonyfu117@hotmail.com>",
+    "link": "git+https://github.com/vitest-dev/vitest.git"
   }
 ]

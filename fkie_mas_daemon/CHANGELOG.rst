@@ -2,6 +2,10 @@
 Changelog for package fkie_mas_daemon
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.13.0 (11.12.2026)
+-------------------
+* feat: added proposals for executables
+
 5.12.0 (09.12.2026)
 -------------------
 * feat(launch): report current arguments of already loaded launch files
