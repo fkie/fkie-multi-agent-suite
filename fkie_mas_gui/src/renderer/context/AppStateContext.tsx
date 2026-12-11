@@ -178,20 +178,26 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     let cancelled = false;
 
     (async () => {
-      await requestPersistentStorage();
-      const db = await initDB();
-      if (cancelled) return;
-      dbRef.current = db;
-
-      // Run any migrations that were passed as props (initialMigrations)
-      await runPendingMigrations();
-
-      // Load all state into memory
-      const all = await dbGetAll(db, STORE.STATE, txRef.current);
       const loaded: StateMap = {};
-      for (const rec of all) {
-        if (rec.key.startsWith("__meta:")) continue;
-        loaded[rec.key] = { value: rec.value, version: rec.version };
+      try {
+        await requestPersistentStorage();
+        const db = await initDB();
+        if (cancelled) return;
+        dbRef.current = db;
+
+        // Run any migrations that were passed as props (initialMigrations)
+        await runPendingMigrations();
+
+        // Load all state into memory
+        const all = await dbGetAll(db, STORE.STATE, txRef.current);
+        for (const rec of all) {
+          if (rec.key.startsWith("__meta:")) continue;
+          loaded[rec.key] = { value: rec.value, version: rec.version };
+        }
+      } catch (error) {
+        // Do not block the UI: continue with an empty state (changes are not persisted)
+        console.error("[AppStateContext] Initialization failed, using empty state:", error);
+        dbRef.current = null;
       }
 
       if (!cancelled) {

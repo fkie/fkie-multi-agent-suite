@@ -49,28 +49,47 @@ export const identityTransformer: ITransformer = {
 
 /* ================ Persistence Guarantee ================ */
 
-export async function requestPersistentStorage(): Promise<boolean> {
+export async function requestPersistentStorage(timeoutMs = 3000): Promise<boolean> {
   if (!navigator.storage?.persist) {
     console.warn("[AppDB] navigator.storage.persist() not available.");
     return false;
   }
 
-  const persisted = await navigator.storage.persisted();
-  if (persisted) return true;
+  // persist() may never resolve (e.g. no permission handler) -> do not block the startup
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      console.warn(`[AppDB] navigator.storage.persist() timed out after ${timeoutMs} ms.`);
+      resolve(false);
+    }, timeoutMs);
+  });
 
-  const granted = await navigator.storage.persist();
-  console.info(`[AppDB] Persistent storage ${granted ? "granted" : "denied"}.`);
-  return granted;
+  const request = (async (): Promise<boolean> => {
+    if (await navigator.storage.persisted()) return true;
+    const granted = await navigator.storage.persist();
+    console.info(`[AppDB] Persistent storage ${granted ? "granted" : "denied"}.`);
+    return granted;
+  })();
+
+  try {
+    return await Promise.race([request, timeout]);
+  } catch (error) {
+    console.warn("[AppDB] Persistent storage request failed:", error);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /* ================ DB Singleton ================ */
 
-let dbInstance: IDBPDatabase<AppDBSchema> | null = null;
+// Cache the promise (not the db): parallel callers share one open request
+let dbPromise: Promise<IDBPDatabase<AppDBSchema>> | null = null;
 
-export async function initDB(): Promise<IDBPDatabase<AppDBSchema>> {
-  if (dbInstance) return dbInstance;
+export function initDB(): Promise<IDBPDatabase<AppDBSchema>> {
+  if (dbPromise) return dbPromise;
 
-  dbInstance = await openDB<AppDBSchema>(DB_NAME, DB_VERSION, {
+  dbPromise = openDB<AppDBSchema>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion) {
       if (oldVersion < 1) {
         db.createObjectStore(STORE.SETTINGS, { keyPath: "key" });
@@ -78,9 +97,23 @@ export async function initDB(): Promise<IDBPDatabase<AppDBSchema>> {
         stateStore.createIndex("by-namespace", "namespace");
       }
     },
+    blocked() {
+      console.warn("[AppDB] Opening the database is blocked by another connection.");
+    },
+    blocking() {
+      console.warn("[AppDB] This connection blocks a newer database version.");
+    },
+    terminated() {
+      console.error("[AppDB] Database connection was terminated unexpectedly.");
+      dbPromise = null;
+    },
+  }).catch((error) => {
+    // allow a retry after a failed open
+    dbPromise = null;
+    throw error;
   });
 
-  return dbInstance;
+  return dbPromise;
 }
 
 /* ================ Generic CRUD ================ */

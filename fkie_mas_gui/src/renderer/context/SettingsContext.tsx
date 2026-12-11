@@ -540,40 +540,46 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
     let cancelled = false;
 
     (async () => {
-      await requestPersistentStorage();
-      const db = await initDB();
-      if (cancelled) return;
-      dbRef.current = db;
-
-      // Auto-migrate localStorage
-      const meta = await dbGet(db, STORE.SETTINGS, "__meta:migrated");
-      if (!meta) {
-        const rawEntry = window.localStorage.getItem("SettingsContext:config");
-        if (rawEntry) {
-          const parsed = defaultMigrationParser(rawEntry);
-          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-            const bulk = parsed as JSONObject;
-            const records: StoreRecord[] = [];
-            for (const [k, v] of Object.entries(bulk)) {
-              if (!(k in SETTINGS_DEF) || v === null || v === undefined) continue;
-              const validated = validateValue(v, SETTINGS_DEF[k]);
-              if (validated === undefined || isDefault(k, validated)) continue;
-              records.push({ key: k, value: validated, version: SETTINGS_VERSION, updatedAt: Date.now() });
-            }
-            if (records.length > 0) await dbPutMany(db, STORE.SETTINGS, records, txRef.current);
-            window.localStorage.removeItem("SettingsContext:config");
-          }
-        }
-        await dbPut(db, STORE.SETTINGS, { key: "__meta:migrated", value: Date.now(), updatedAt: Date.now() });
-      }
-
-      // Load into memory
-      const all = await dbGetAll(db, STORE.SETTINGS, txRef.current);
       const loaded: JSONObject = {};
-      for (const rec of all) {
-        if (rec.key.startsWith("__meta:")) continue;
-        if (!(rec.key in SETTINGS_DEF)) continue;
-        loaded[rec.key] = rec.value;
+      try {
+        await requestPersistentStorage();
+        const db = await initDB();
+        if (cancelled) return;
+        dbRef.current = db;
+
+        // Auto-migrate localStorage
+        const meta = await dbGet(db, STORE.SETTINGS, "__meta:migrated");
+        if (!meta) {
+          const rawEntry = window.localStorage.getItem("SettingsContext:config");
+          if (rawEntry) {
+            const parsed = defaultMigrationParser(rawEntry);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+              const bulk = parsed as JSONObject;
+              const records: StoreRecord[] = [];
+              for (const [k, v] of Object.entries(bulk)) {
+                if (!(k in SETTINGS_DEF) || v === null || v === undefined) continue;
+                const validated = validateValue(v, SETTINGS_DEF[k]);
+                if (validated === undefined || isDefault(k, validated)) continue;
+                records.push({ key: k, value: validated, version: SETTINGS_VERSION, updatedAt: Date.now() });
+              }
+              if (records.length > 0) await dbPutMany(db, STORE.SETTINGS, records, txRef.current);
+              window.localStorage.removeItem("SettingsContext:config");
+            }
+          }
+          await dbPut(db, STORE.SETTINGS, { key: "__meta:migrated", value: Date.now(), updatedAt: Date.now() });
+        }
+
+        // Load into memory
+        const all = await dbGetAll(db, STORE.SETTINGS, txRef.current);
+        for (const rec of all) {
+          if (rec.key.startsWith("__meta:")) continue;
+          if (!(rec.key in SETTINGS_DEF)) continue;
+          loaded[rec.key] = rec.value;
+        }
+      } catch (error) {
+        // Do not block the UI: continue with defaults (changes are not persisted)
+        console.error("[SettingsContext] Initialization failed, using defaults:", error);
+        dbRef.current = null;
       }
 
       if (!cancelled) {
