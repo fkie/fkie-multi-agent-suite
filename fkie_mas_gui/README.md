@@ -76,6 +76,89 @@ npm run server:ns
 
 Then open in browser <http://localhost:6274>
 
+## Environment variables
+
+| Variable | Description |
+|----------|-------------|
+| `ROS_VERSION` | Default for `--ros-version`. |
+| `ROS_DOMAIN_ID` | Default for `--ros-domain-id`. |
+| `MAS_CONFIG_DIR` | Default for `--config-dir`: directory of the settings files. |
+| `MAS_API_TOKEN` | Default for `--headless-server-token`. Preferred over the command line argument, because arguments are visible in the process list (`ps`). |
+| `START_MINIMIZED` | If set, the GUI window starts minimized. |
+| `ELECTRON_GET_USE_PROXY`, `GLOBAL_AGENT_HTTPS_PROXY` | Proxy for downloading the electron packages, see [Known Issues](#known-issues). |
+| `NODE_OPTIONS=--use-env-proxy` | Proxy for npm, e.g. for updating the licenses. |
+
+Set internally, do not set them manually: `MAS_DETACHED` (marks the detached GUI process), `ELECTRON_RENDERER_URL` (set by the development server).
+
+## Configuration files
+
+Settings and the application state (layout, provider configurations, themes, ...) are stored in two JSON files:
+
+| File | Content |
+|------|---------|
+| `mas-settings.json` | Values of the settings that differ from the defaults. |
+| `mas-state.json` | Application state, grouped by namespace. |
+
+Location, in this order:
+
+1. `--config-dir <path>`
+2. `MAS_CONFIG_DIR`
+3. the user data directory of the app, e.g. `~/.config/fkie-mas-gui` (headless mode: the subdirectory `headless`)
+
+The same files are used by the Electron GUI and by browsers connected to the headless server, so settings and themes are shared. To pre-configure a system, copy the files into the configuration directory **while the app is not running**. Changes of the files while the app is running are not detected and will be overwritten.
+
+Example of a hand-written `mas-settings.json` (`namespace`, `version` and `updatedAt` are optional):
+
+```json
+{
+  "records": {
+    "activeTheme": { "value": "my-theme" },
+    "fontSize": { "value": 16 }
+  }
+}
+```
+
+Safety of the files:
+
+- Files are written atomically (temporary file and rename). A backup `*.bak` is created at most once per minute.
+- A file with an unknown format or invalid JSON is **never overwritten**. It is renamed to `*.invalid-<timestamp>`, the backup or an empty configuration is used instead.
+- Settings can still be exported and imported with the buttons in the settings panel.
+- Early versions stored the data in the IndexedDB of the browser. The Electron GUI copies this data once into the files. Existing keys in the files take precedence. Browsers connected to a headless server do not migrate automatically, use export/import instead.
+
+## Headless mode
+
+Starts a web server instead of the GUI. The default port is 6275.
+
+```bash
+mas-gui --headless
+mas-gui --headless --headless-server-port 8080 --headless-server-host 127.0.0.1
+```
+
+Then open <http://localhost:6275> in a browser.
+
+For development:
+
+```bash
+npm run server:ns
+```
+
+### Security of the headless server
+
+By default **no token is required**. Everyone who can reach the server can read and change the settings. Choose one of the following:
+
+- Listen only on the local machine: `--headless-server-host 127.0.0.1`. The server then only accepts requests with a loopback host name (protection against DNS rebinding).
+- Set an access token:
+
+```bash
+MAS_API_TOKEN=my-long-secret-token mas-gui.appimage --headless
+```
+
+With a token, the browser asks for it once and remembers it. Alternatively open `http://host:6275/?token=my-long-secret-token`; the token is removed from the address bar afterwards. A token should have at least 8 characters.
+
+Write requests from other origins are always rejected (CSRF protection). The token is not part of the response of `/api/cliArgs`. The token only protects the storage API. For access over untrusted networks use a reverse proxy with TLS, which must pass the `Host` header unchanged.
+
+In the development server (Vite) the path `/api/storage` must be proxied to the backend, like `/api/cliArgs`.
+
 ## Additional Tools
 
 - To package the client component into an AppImage, run:
