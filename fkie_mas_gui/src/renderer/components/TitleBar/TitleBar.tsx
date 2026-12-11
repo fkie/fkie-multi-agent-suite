@@ -4,7 +4,7 @@ import FilterNoneIcon from "@mui/icons-material/FilterNone";
 import MinimizeIcon from "@mui/icons-material/Minimize";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import { Box, darken, IconButton, lighten, Paper, type Theme, Tooltip, Typography } from "@mui/material";
 import React from "react";
 
 import { useDocumentTitle } from "@/renderer/hooks/useDocumentTitle";
@@ -13,9 +13,15 @@ import type { TWindowState } from "@/types";
 const DRAG = { WebkitAppRegion: "drag" } as React.CSSProperties;
 const NO_DRAG = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
 
+export const getChromeColor = (theme: Theme): string =>
+  theme.palette.mode === "dark"
+    ? lighten(theme.palette.background.paper, 0.08)
+    : darken(theme.palette.background.paper, 0.06);
+
 export default function TitleBar({ state, icon }: { state: TWindowState; icon: string }): React.JSX.Element {
   const api = window.windowControls;
   const title = useDocumentTitle();
+  /** Slightly lighter (dark theme) or darker (light theme) than the paper background */
 
   return (
     <Paper
@@ -30,6 +36,7 @@ export default function TitleBar({ state, icon }: { state: TWindowState; icon: s
         height: 28,
         flexShrink: 0,
         userSelect: "none",
+        bgcolor: getChromeColor,
       }}
     >
       {/* App icon on the left */}

@@ -6,7 +6,7 @@ import { BrowserRouter } from "react-router-dom";
 
 import packageJson from "../../package.json";
 import ThemeFolderScan from "./components/SettingsModal/ThemeFolderScan";
-import TitleBar from "./components/TitleBar/TitleBar";
+import TitleBar, { getChromeColor } from "./components/TitleBar/TitleBar";
 import WindowPrefsSync from "./components/TitleBar/WindowPrefsSync";
 import { ElectronProvider } from "./context/ElectronContext";
 import { LoggingProvider } from "./context/LoggingContext";
@@ -15,6 +15,9 @@ import { RosProviderReact } from "./context/RosContext";
 import { useAppMuiTheme } from "./hooks/useAppMuiTheme";
 import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
+
+// Width of the frame around the content (px)
+const FRAME_WIDTH = 4;
 
 // Set synchronously: child effects run before parent effects and may already need the version
 window.APP_VERSION = packageJson.version;
@@ -55,10 +58,31 @@ export default function ProviderStack({
 
   // Custom title bar
   const content =
-    windowState && !windowState?.frame ? (
-      <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", width: "100vw", overflow: "hidden" }}>
+    windowState && !windowState.frame ? (
+      <Box
+        sx={{
+          display: "flex",
+          flexDirection: "column",
+          height: "100vh",
+          width: "100vw",
+          overflow: "hidden",
+          bgcolor: getChromeColor,
+        }}
+      >
         <TitleBar state={windowState} icon={icon} />
-        <Box sx={{ flex: 1, minHeight: 0, position: "relative" }}>{children}</Box>
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            position: "relative",
+            overflow: "hidden",
+            bgcolor: "background.default",
+            mx: `${FRAME_WIDTH}px`,
+            mb: `${FRAME_WIDTH}px`,
+          }}
+        >
+          {children}
+        </Box>
       </Box>
     ) : (
       children
