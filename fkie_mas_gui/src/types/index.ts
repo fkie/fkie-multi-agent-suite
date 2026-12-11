@@ -52,6 +52,8 @@ import { TSystemInfo } from "./TSystemInfo";
 import { TTag } from "./TTag";
 import { TWindowControlsApi, TWindowState, WindowControlEvents } from "./TWindowControlApi";
 
+export * from "./Storage";
+
 export type {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,

@@ -1,39 +1,15 @@
-import { DBSchema, IDBPDatabase, openDB } from "idb";
-import { JSONValue } from "@/types";
+import { JSONValue, STORE, StoreName, StoreRecord } from "@/types";
+import { migrateFromIndexedDb } from "./legacyMigration";
+import { createStorageBackend, IStorageBackend } from "./storageBackend";
 
-/* ======================== Types =========================== */
+export type { StoreName, StoreRecord };
+export { STORE };
 
-const DB_NAME = "AppDB";
-const DB_VERSION = 1;
+/* ================ Handle ================ */
 
-export const STORE = {
-  SETTINGS: "settings",
-  STATE: "state",
-} as const;
-
-export type StoreName = (typeof STORE)[keyof typeof STORE];
-
-export interface StoreRecord {
-  key: string;
-  value: JSONValue;
-  namespace?: string;
-  version?: number | string;
-  updatedAt: number;
+export interface AppDB {
+  readonly backend: IStorageBackend;
 }
-
-interface AppDBSchema extends DBSchema {
-  settings: {
-    key: string;
-    value: StoreRecord;
-  };
-  state: {
-    key: string;
-    value: StoreRecord;
-    indexes: { "by-namespace": string };
-  };
-}
-
-export type { AppDBSchema };
 
 /* ================ Transformer (Encryption-ready) ================ */
 
@@ -47,161 +23,96 @@ export const identityTransformer: ITransformer = {
   deserialize: (v) => v,
 };
 
-/* ================ Persistence Guarantee ================ */
+/* ================ Singleton ================ */
 
-export async function requestPersistentStorage(timeoutMs = 3000): Promise<boolean> {
-  if (!navigator.storage?.persist) {
-    console.warn("[AppDB] navigator.storage.persist() not available.");
-    return false;
+// Cache the promise: parallel callers share one backend and one migration run
+let dbPromise: Promise<AppDB> | null = null;
+
+export function initDB(): Promise<AppDB> {
+  if (!dbPromise) {
+    const backend = createStorageBackend();
+    dbPromise = migrateFromIndexedDb(backend).then(() => ({ backend }));
   }
-
-  // persist() may never resolve (e.g. no permission handler) -> do not block the startup
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => {
-      console.warn(`[AppDB] navigator.storage.persist() timed out after ${timeoutMs} ms.`);
-      resolve(false);
-    }, timeoutMs);
-  });
-
-  const request = (async (): Promise<boolean> => {
-    if (await navigator.storage.persisted()) return true;
-    const granted = await navigator.storage.persist();
-    console.info(`[AppDB] Persistent storage ${granted ? "granted" : "denied"}.`);
-    return granted;
-  })();
-
-  try {
-    return await Promise.race([request, timeout]);
-  } catch (error) {
-    console.warn("[AppDB] Persistent storage request failed:", error);
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/* ================ DB Singleton ================ */
-
-// Cache the promise (not the db): parallel callers share one open request
-let dbPromise: Promise<IDBPDatabase<AppDBSchema>> | null = null;
-
-export function initDB(): Promise<IDBPDatabase<AppDBSchema>> {
-  if (dbPromise) return dbPromise;
-
-  dbPromise = openDB<AppDBSchema>(DB_NAME, DB_VERSION, {
-    upgrade(db, oldVersion) {
-      if (oldVersion < 1) {
-        db.createObjectStore(STORE.SETTINGS, { keyPath: "key" });
-        const stateStore = db.createObjectStore(STORE.STATE, { keyPath: "key" });
-        stateStore.createIndex("by-namespace", "namespace");
-      }
-    },
-    blocked() {
-      console.warn("[AppDB] Opening the database is blocked by another connection.");
-    },
-    blocking() {
-      console.warn("[AppDB] This connection blocks a newer database version.");
-    },
-    terminated() {
-      console.error("[AppDB] Database connection was terminated unexpectedly.");
-      dbPromise = null;
-    },
-  }).catch((error) => {
-    // allow a retry after a failed open
-    dbPromise = null;
-    throw error;
-  });
-
   return dbPromise;
 }
 
 /* ================ Generic CRUD ================ */
 
 export async function dbGetAll(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   store: StoreName,
   transformer: ITransformer = identityTransformer
 ): Promise<StoreRecord[]> {
-  const raw = await db.getAll(store);
-  const results: StoreRecord[] = [];
-  for (const record of raw) {
-    results.push({ ...record, value: (await transformer.deserialize(record.value)) as JSONValue });
-  }
-  return results;
+  const raw = await db.backend.getAll(store);
+  return Promise.all(
+    raw.map(async (record) => ({ ...record, value: (await transformer.deserialize(record.value)) as JSONValue }))
+  );
 }
 
 export async function dbGet(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   store: StoreName,
   key: string,
   transformer: ITransformer = identityTransformer
 ): Promise<StoreRecord | undefined> {
-  const record = await db.get(store, key);
+  const record = (await db.backend.getAll(store)).find((r) => r.key === key);
   if (!record) return undefined;
   return { ...record, value: (await transformer.deserialize(record.value)) as JSONValue };
 }
 
-export async function dbPut(
-  db: IDBPDatabase<AppDBSchema>,
-  store: StoreName,
-  record: StoreRecord,
-  transformer: ITransformer = identityTransformer
-): Promise<void> {
-  await db.put(store, { ...record, value: (await transformer.serialize(record.value)) as JSONValue });
-}
-
 export async function dbPutMany(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   store: StoreName,
   records: StoreRecord[],
   transformer: ITransformer = identityTransformer
 ): Promise<void> {
-  const tx = db.transaction(store, "readwrite");
-  for (const record of records) {
-    await tx.store.put({ ...record, value: (await transformer.serialize(record.value)) as JSONValue });
-  }
-  await tx.done;
+  if (records.length === 0) return;
+  const serialized = await Promise.all(
+    records.map(async (record) => ({ ...record, value: (await transformer.serialize(record.value)) as JSONValue }))
+  );
+  await db.backend.putMany(store, serialized);
 }
 
-export async function dbDelete(db: IDBPDatabase<AppDBSchema>, store: StoreName, key: string): Promise<void> {
-  await db.delete(store, key);
+export async function dbPut(
+  db: AppDB,
+  store: StoreName,
+  record: StoreRecord,
+  transformer: ITransformer = identityTransformer
+): Promise<void> {
+  await dbPutMany(db, store, [record], transformer);
 }
 
-export async function dbDeleteMany(db: IDBPDatabase<AppDBSchema>, store: StoreName, keys: string[]): Promise<void> {
-  const tx = db.transaction(store, "readwrite");
-  for (const key of keys) {
-    await tx.store.delete(key);
-  }
-  await tx.done;
+export async function dbDeleteMany(db: AppDB, store: StoreName, keys: string[]): Promise<void> {
+  if (keys.length > 0) await db.backend.deleteMany(store, keys);
 }
 
-export async function dbClear(db: IDBPDatabase<AppDBSchema>, store: StoreName): Promise<void> {
-  await db.clear(store);
+export async function dbDelete(db: AppDB, store: StoreName, key: string): Promise<void> {
+  await dbDeleteMany(db, store, [key]);
+}
+
+/** Removes all records except internal "__meta:" records. */
+export async function dbClear(db: AppDB, store: StoreName): Promise<void> {
+  await db.backend.clear(store);
 }
 
 /* ================ Namespace Queries (state store only) ================ */
 
 export async function dbGetByNamespace(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   namespace: string,
   transformer: ITransformer = identityTransformer
 ): Promise<StoreRecord[]> {
-  const raw = await db.getAllFromIndex(STORE.STATE, "by-namespace", namespace);
-  const results: StoreRecord[] = [];
-  for (const record of raw) {
-    results.push({ ...record, value: (await transformer.deserialize(record.value)) as JSONValue });
-  }
-  return results;
+  return (await dbGetAll(db, STORE.STATE, transformer)).filter((r) => r.namespace === namespace);
 }
 
-export async function dbDeleteByNamespace(db: IDBPDatabase<AppDBSchema>, namespace: string): Promise<void> {
-  const tx = db.transaction(STORE.STATE, "readwrite");
-  const index = tx.store.index("by-namespace");
-  let cursor = await index.openCursor(namespace);
-  while (cursor) {
-    await cursor.delete();
-    cursor = await cursor.continue();
-  }
-  await tx.done;
+export async function dbDeleteByNamespace(db: AppDB, namespace: string): Promise<void> {
+  await db.backend.deleteByNamespace(namespace);
+}
+
+/* ================ Change notifications (other windows / clients) ================ */
+
+export function dbSubscribe(db: AppDB, store: StoreName, listener: () => void): () => void {
+  return db.backend.subscribe((event) => {
+    if (event.store === store) listener();
+  });
 }

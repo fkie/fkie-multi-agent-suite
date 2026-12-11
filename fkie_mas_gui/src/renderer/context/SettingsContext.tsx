@@ -1,23 +1,20 @@
-import { IDBPDatabase } from "idb";
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AppDBSchema,
+  AppDB,
   dbDelete,
   dbDeleteMany,
   dbGet,
   dbGetAll,
   dbPut,
   dbPutMany,
+  dbSubscribe,
   ITransformer,
   identityTransformer,
   initDB,
-  requestPersistentStorage,
   STORE,
   StoreRecord,
 } from "@/renderer/db/appDB";
 import {
-  broadcast,
-  createBroadcastChannel,
   DebounceManager,
   defaultMigrationParser,
   exportFromStore,
@@ -31,7 +28,6 @@ import CliArgs from "../assets/cliArgs.json";
 /* ======================== Constants =========================== */
 
 export const SETTINGS_VERSION = 1;
-const BROADCAST_NAME = "settings-sync";
 
 /* ======================== Settings Definitions =========================== */
 
@@ -488,6 +484,15 @@ function isDefault(key: string, value: JSONValue): boolean {
 
 /* ======================== Provider =========================== */
 
+async function loadConfig(db: AppDB, tx: ITransformer): Promise<JSONObject> {
+  const loaded: JSONObject = {};
+  for (const rec of await dbGetAll(db, STORE.SETTINGS, tx)) {
+    if (rec.key.startsWith("__meta:") || !(rec.key in SETTINGS_DEF)) continue;
+    loaded[rec.key] = rec.value;
+  }
+  return loaded;
+}
+
 export const SettingsContext = createContext<ISettingsContext | null>(null);
 
 interface Props {
@@ -506,43 +511,18 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
   const [changed, setChanged] = useState(0);
   const forceUpdate = useCallback(() => setChanged((c) => c + 1), []);
 
-  const dbRef = useRef<IDBPDatabase<AppDBSchema> | null>(null);
+  const dbRef = useRef<AppDB | null>(null);
   const debouncer = useRef(new DebounceManager());
-  const channelRef = useRef<BroadcastChannel | null>(null);
-
-  /* ================ Broadcast ================ */
-
-  useEffect(() => {
-    const ch = createBroadcastChannel(BROADCAST_NAME, (msg) => {
-      if (msg.store !== STORE.SETTINGS) return;
-      if (msg.type === "changed" && msg.snapshot) {
-        setConfig(msg.snapshot as JSONObject);
-        forceUpdate();
-      } else if (msg.type === "cleared") {
-        setConfig({});
-        forceUpdate();
-      }
-    });
-    channelRef.current = ch;
-    return () => {
-      ch.close();
-      channelRef.current = null;
-    };
-  }, [forceUpdate]);
-
-  function notify(snapshot: JSONObject): void {
-    broadcast(channelRef.current, { type: "changed", store: STORE.SETTINGS, snapshot });
-  }
 
   /* ================ Init ================ */
 
   useEffect(() => {
     let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
     (async () => {
-      const loaded: JSONObject = {};
+      let loaded: JSONObject = {};
       try {
-        await requestPersistentStorage();
         const db = await initDB();
         if (cancelled) return;
         dbRef.current = db;
@@ -569,13 +549,19 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
           await dbPut(db, STORE.SETTINGS, { key: "__meta:migrated", value: Date.now(), updatedAt: Date.now() });
         }
 
-        // Load into memory
-        const all = await dbGetAll(db, STORE.SETTINGS, txRef.current);
-        for (const rec of all) {
-          if (rec.key.startsWith("__meta:")) continue;
-          if (!(rec.key in SETTINGS_DEF)) continue;
-          loaded[rec.key] = rec.value;
-        }
+        loaded = await loadConfig(db, txRef.current);
+        if (cancelled) return;
+
+        // changes made by other windows / browser clients
+        unsubscribe = dbSubscribe(db, STORE.SETTINGS, () => {
+          loadConfig(db, txRef.current)
+            .then((config) => {
+              if (cancelled) return;
+              setConfig(config);
+              forceUpdate();
+            })
+            .catch((error) => console.error("[SettingsContext] Reload failed:", error));
+        });
       } catch (error) {
         // Do not block the UI: continue with defaults (changes are not persisted)
         console.error("[SettingsContext] Initialization failed, using defaults:", error);
@@ -590,8 +576,9 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
 
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
-  }, []);
+  }, [forceUpdate]);
 
   /* ================ Persist helpers ================ */
 
@@ -601,7 +588,6 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
 
     const toPut: StoreRecord[] = [];
     const toDelete: string[] = [];
-
     for (const key of changedKeys) {
       if (key in newConfig) {
         toPut.push({ key, value: newConfig[key], version: SETTINGS_VERSION, updatedAt: Date.now() });
@@ -610,8 +596,12 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
       }
     }
 
-    if (toPut.length > 0) await dbPutMany(db, STORE.SETTINGS, toPut, txRef.current);
-    if (toDelete.length > 0) await dbDeleteMany(db, STORE.SETTINGS, toDelete);
+    try {
+      await dbPutMany(db, STORE.SETTINGS, toPut, txRef.current);
+      await dbDeleteMany(db, STORE.SETTINGS, toDelete);
+    } catch (error) {
+      console.error("[SettingsContext] Persisting settings failed:", error);
+    }
   }
 
   function computeChanges(prev: JSONObject, next: JSONObject): string[] {
@@ -666,7 +656,6 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
       setConfig(next);
       forceUpdate();
       void persist(next, changed);
-      notify(next);
     },
     [config, forceUpdate]
   );
@@ -678,7 +667,6 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
       setConfig((prev) => {
         const next = { ...prev, [key]: value };
         if (isDefault(key, value)) delete next[key];
-        notify(next);
         return next;
       });
       forceUpdate();
@@ -688,16 +676,15 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
         () => {
           const db = dbRef.current;
           if (!db) return;
-          if (isDefault(key, value)) {
-            void dbDelete(db, STORE.SETTINGS, key);
-          } else {
-            void dbPut(
-              db,
-              STORE.SETTINGS,
-              { key, value, version: SETTINGS_VERSION, updatedAt: Date.now() },
-              txRef.current
-            );
-          }
+          const write = isDefault(key, value)
+            ? dbDelete(db, STORE.SETTINGS, key)
+            : dbPut(
+                db,
+                STORE.SETTINGS,
+                { key, value, version: SETTINGS_VERSION, updatedAt: Date.now() },
+                txRef.current
+              );
+          write.catch((error) => console.error("[SettingsContext] Persisting setting failed:", error));
         },
         delayMs
       );
@@ -725,7 +712,6 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
       setConfig(next);
       forceUpdate();
       void persist(next, changed);
-      notify(next);
     },
     [config, forceUpdate]
   );
@@ -739,7 +725,6 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
     }
     setConfig({});
     forceUpdate();
-    broadcast(channelRef.current, { type: "cleared", store: STORE.SETTINGS });
   }, [forceUpdate]);
 
   const exportSettings = useCallback(async (): Promise<string> => {
@@ -783,16 +768,10 @@ export function SettingsProvider({ children, transformer }: Props): React.ReactE
       });
 
       // Reload
-      const all = await dbGetAll(dbRef.current, STORE.SETTINGS, txRef.current);
-      const loaded: JSONObject = {};
-      for (const rec of all) {
-        if (rec.key.startsWith("__meta:")) continue;
-        if (!(rec.key in SETTINGS_DEF)) continue;
-        loaded[rec.key] = rec.value;
-      }
+      // Reload
+      const loaded = await loadConfig(dbRef.current, txRef.current);
       setConfig(loaded);
       forceUpdate();
-      notify(loaded);
 
       return result;
     },

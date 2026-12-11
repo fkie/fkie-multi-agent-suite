@@ -21,6 +21,10 @@ import {
   ServiceCloseCallback,
   ServiceManagerEvents,
   ShutdownManagerEvents,
+  StorageChangeEvent,
+  StorageEvents,
+  StoreName,
+  StoreRecord,
   SubscriberCloseCallback,
   SubscriberManagerEvents,
   TAutoUpdateManager,
@@ -40,6 +44,7 @@ import {
   TRosInfo,
   TServiceManager,
   TShutdownManager,
+  TStorageApi,
   TSubscriberConfig,
   TSubscriberManager,
   TSystemInfo,
@@ -277,6 +282,17 @@ if (process.contextIsolated) {
         };
       },
     } as TWindowControlsApi);
+    contextBridge.exposeInMainWorld("storageApi", {
+      getAll: (store: StoreName) => ipcRenderer.invoke(StorageEvents.getAll, store),
+      putMany: (store: StoreName, records: StoreRecord[], originId: string) =>
+        ipcRenderer.invoke(StorageEvents.putMany, store, records, originId),
+      deleteMany: (store: StoreName, keys: string[], originId: string) =>
+        ipcRenderer.invoke(StorageEvents.deleteMany, store, keys, originId),
+      deleteByNamespace: (namespace: string, originId: string) =>
+        ipcRenderer.invoke(StorageEvents.deleteByNamespace, namespace, originId),
+      clear: (store: StoreName, originId: string) => ipcRenderer.invoke(StorageEvents.clear, store, originId),
+      onChanged: (callback: (event: StorageChangeEvent) => void) => subscribe(StorageEvents.onChanged, callback),
+    } satisfies TStorageApi);
   } catch (error) {
     console.error(error);
   }

@@ -1,6 +1,5 @@
-import { IDBPDatabase } from "idb";
 import {
-  AppDBSchema,
+  AppDB,
   dbClear,
   dbDeleteByNamespace,
   dbGetAll,
@@ -46,30 +45,33 @@ export function broadcast(channel: BroadcastChannel | null, payload: Omit<Broadc
 /* ======================== Debounce Manager =========================== */
 
 export class DebounceManager {
-  private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private pending = new Map<string, { timer: ReturnType<typeof setTimeout>; fn: () => void }>();
 
   schedule(key: string, fn: () => void, delayMs: number): void {
     this.cancel(key);
     const timer = setTimeout(() => {
-      this.timers.delete(key);
+      this.pending.delete(key);
       fn();
     }, delayMs);
-    this.timers.set(key, timer);
+    this.pending.set(key, { timer, fn });
   }
 
   cancel(key: string): void {
-    const existing = this.timers.get(key);
-    if (existing) {
-      clearTimeout(existing);
-      this.timers.delete(key);
+    const entry = this.pending.get(key);
+    if (entry) {
+      clearTimeout(entry.timer);
+      this.pending.delete(key);
     }
   }
 
+  /** Run all pending writes immediately. */
   flush(): void {
-    for (const timer of this.timers.values()) {
+    const entries = [...this.pending.values()];
+    this.pending.clear();
+    for (const { timer, fn } of entries) {
       clearTimeout(timer);
+      fn();
     }
-    this.timers.clear();
   }
 }
 
@@ -105,7 +107,7 @@ export function defaultMigrationParser(raw: string): JSONValue | undefined {
 }
 
 export async function migrateLocalStorageEntries(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   store: StoreName,
   entries: MigrationEntry[],
   transformer: ITransformer = identityTransformer
@@ -114,11 +116,12 @@ export async function migrateLocalStorageEntries(
   const skipped: string[] = [];
   const failed: string[] = [];
 
+  const existingKeys = new Set((await db.backend.getAll(store)).map((r) => r.key));
+
   for (const entry of entries) {
     try {
-      // Skip if DB already has an entry for this key
-      const existing = await db.get(store, entry.dbKey);
-      if (existing) {
+      // Skip if the store already has an entry for this key
+      if (existingKeys.has(entry.dbKey)) {
         skipped.push(entry.localStorageKey);
         continue;
       }
@@ -146,6 +149,7 @@ export async function migrateLocalStorageEntries(
       };
 
       await dbPut(db, store, record, transformer);
+      existingKeys.add(entry.dbKey);
       window.localStorage.removeItem(entry.localStorageKey);
       migrated.push(entry.localStorageKey);
     } catch (error) {
@@ -171,7 +175,7 @@ export interface ExportPayload {
 }
 
 export async function exportFromStore(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   store: StoreName,
   version: number | string,
   transformer: ITransformer = identityTransformer,
@@ -219,7 +223,7 @@ export interface ImportResult {
  * - `replace: true` clears the entire store
  */
 export async function importToStore(
-  db: IDBPDatabase<AppDBSchema>,
+  db: AppDB,
   store: StoreName,
   json: string,
   options: {

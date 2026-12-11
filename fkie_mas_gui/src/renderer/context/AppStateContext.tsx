@@ -1,21 +1,18 @@
-import { IDBPDatabase } from "idb";
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AppDBSchema,
+  AppDB,
   dbClear,
   dbDelete,
   dbDeleteByNamespace,
   dbGetAll,
   dbPut,
+  dbSubscribe,
   ITransformer,
   identityTransformer,
   initDB,
-  requestPersistentStorage,
   STORE,
 } from "@/renderer/db/appDB";
 import {
-  broadcast,
-  createBroadcastChannel,
   DebounceManager,
   exportFromStore,
   ImportResult,
@@ -28,7 +25,6 @@ import { JSONValue } from "@/types";
 /* ======================== Constants =========================== */
 
 export const APP_STATE_VERSION = 1;
-const BROADCAST_NAME = "app-state-sync";
 
 /* ======================== Types =========================== */
 
@@ -56,6 +52,8 @@ export interface IAppStateContext {
 
 /* ======================== Helpers =========================== */
 
+type StateMap = Record<string, AppStateEntry>;
+
 function compositeKey(namespace: string, key: string): string {
   return `${namespace}:${key}`;
 }
@@ -65,9 +63,19 @@ function parseCompositeKey(ck: string): { namespace: string; key: string } {
   return i === -1 ? { namespace: "", key: ck } : { namespace: ck.slice(0, i), key: ck.slice(i + 1) };
 }
 
-/* ======================== Internal State =========================== */
+async function loadState(db: AppDB, tx: ITransformer): Promise<StateMap> {
+  const loaded: StateMap = {};
+  for (const rec of await dbGetAll(db, STORE.STATE, tx)) {
+    if (rec.key.startsWith("__meta:")) continue;
+    loaded[rec.key] = { value: rec.value, version: rec.version };
+  }
+  return loaded;
+}
 
-type StateMap = Record<string, AppStateEntry>;
+/** Run a persistence task in the background and log failures instead of losing them. */
+function background(task: Promise<unknown>, what: string): void {
+  task.catch((error) => console.error(`[AppStateContext] ${what} failed:`, error));
+}
 
 /* ======================== Provider =========================== */
 
@@ -89,48 +97,17 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
   const [, setTick] = useState(0);
   const forceUpdate = useCallback(() => setTick((t) => t + 1), []);
 
-  const dbRef = useRef<IDBPDatabase<AppDBSchema> | null>(null);
+  const dbRef = useRef<AppDB | null>(null);
   const debouncer = useRef(new DebounceManager());
-  const channelRef = useRef<BroadcastChannel | null>(null);
   const migrationEntries = useRef<MigrationEntry[]>(initialMigrations ?? []);
 
   // Track which localStorage keys have been migrated (prevents re-migration)
   const migratedKeys = useRef<Set<string>>(new Set());
 
-  /* ================ Broadcast ================ */
-
-  useEffect(() => {
-    const ch = createBroadcastChannel(BROADCAST_NAME, (msg) => {
-      if (msg.store !== STORE.STATE) return;
-      if (msg.type === "changed" && msg.snapshot) {
-        setStateMap(msg.snapshot as unknown as StateMap);
-        forceUpdate();
-      } else if (msg.type === "cleared") {
-        setStateMap({});
-        forceUpdate();
-      }
-    });
-    channelRef.current = ch;
-    return () => {
-      ch.close();
-      channelRef.current = null;
-    };
-  }, [forceUpdate]);
-
-  function notifyAll(snapshot: StateMap): void {
-    broadcast(channelRef.current, {
-      type: "changed",
-      store: STORE.STATE,
-      snapshot: snapshot as unknown as Record<string, JSONValue>,
-    });
-  }
-
   /* ================ Pending Migrations Runner ================ */
 
   /**
-   * Runs migration for all registered entries that haven't been processed yet.
-   * - Skips entries where DB already has data for that key.
-   * - Removes processed entries from the registry (one-shot).
+   * Runs the migration for all registered entries that have not been processed yet (one-shot).
    * Safe to call multiple times.
    */
   async function runPendingMigrations(): Promise<boolean> {
@@ -138,62 +115,55 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     if (!db) return false;
 
     const pending = migrationEntries.current.filter((entry) => !migratedKeys.current.has(entry.localStorageKey));
-
     if (pending.length === 0) return false;
 
     const { migrated, skipped, failed } = await migrateLocalStorageEntries(db, STORE.STATE, pending, txRef.current);
-
     if (migrated.length > 0 || failed.length > 0) {
       console.info("[AppStateContext] Migration results:", { migrated, skipped, failed });
     }
 
     // Mark all pending entries as processed (migrated, skipped, or failed)
-    for (const entry of pending) {
-      migratedKeys.current.add(entry.localStorageKey);
-    }
-
-    // Remove processed entries from registry (they are one-shot)
+    for (const entry of pending) migratedKeys.current.add(entry.localStorageKey);
     const processedKeys = new Set(pending.map((e) => e.localStorageKey));
     migrationEntries.current = migrationEntries.current.filter((entry) => !processedKeys.has(entry.localStorageKey));
 
-    // If anything was actually written to DB, reload into memory
     if (migrated.length > 0) {
-      const all = await dbGetAll(db, STORE.STATE, txRef.current);
-      const loaded: StateMap = {};
-      for (const rec of all) {
-        if (rec.key.startsWith("__meta:")) continue;
-        loaded[rec.key] = { value: rec.value, version: rec.version };
-      }
-      setStateMap(loaded);
+      setStateMap(await loadState(db, txRef.current));
       forceUpdate();
-      notifyAll(loaded);
       return true;
     }
-
     return false;
   }
+
   /* ================ Init ================ */
 
   useEffect(() => {
     let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
     (async () => {
-      const loaded: StateMap = {};
+      let loaded: StateMap = {};
       try {
-        await requestPersistentStorage();
         const db = await initDB();
         if (cancelled) return;
         dbRef.current = db;
 
-        // Run any migrations that were passed as props (initialMigrations)
+        // Run any migrations that were passed as props
         await runPendingMigrations();
 
-        // Load all state into memory
-        const all = await dbGetAll(db, STORE.STATE, txRef.current);
-        for (const rec of all) {
-          if (rec.key.startsWith("__meta:")) continue;
-          loaded[rec.key] = { value: rec.value, version: rec.version };
-        }
+        loaded = await loadState(db, txRef.current);
+        if (cancelled) return;
+
+        // changes made by other windows / browser clients
+        unsubscribe = dbSubscribe(db, STORE.STATE, () => {
+          loadState(db, txRef.current)
+            .then((state) => {
+              if (cancelled) return;
+              setStateMap(state);
+              forceUpdate();
+            })
+            .catch((error) => console.error("[AppStateContext] Reload failed:", error));
+        });
       } catch (error) {
         // Do not block the UI: continue with an empty state (changes are not persisted)
         console.error("[AppStateContext] Initialization failed, using empty state:", error);
@@ -208,22 +178,19 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
 
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
   }, []);
 
   /* ================ API ================ */
 
   const get = useCallback(
-    (namespace: string, key: string): JSONValue | undefined => {
-      return stateMap[compositeKey(namespace, key)]?.value;
-    },
+    (namespace: string, key: string): JSONValue | undefined => stateMap[compositeKey(namespace, key)]?.value,
     [stateMap]
   );
 
   const getRecord = useCallback(
-    (namespace: string, key: string): AppStateEntry | undefined => {
-      return stateMap[compositeKey(namespace, key)];
-    },
+    (namespace: string, key: string): AppStateEntry | undefined => stateMap[compositeKey(namespace, key)],
     [stateMap]
   );
 
@@ -252,19 +219,18 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     (namespace: string, key: string, value: JSONValue, version?: number | string): void => {
       const ck = compositeKey(namespace, key);
       const v = version ?? APP_STATE_VERSION;
-      setStateMap((prev) => {
-        const n = { ...prev, [ck]: { value, version: v } };
-        notifyAll(n);
-        return n;
-      });
+      setStateMap((prev) => ({ ...prev, [ck]: { value, version: v } }));
       forceUpdate();
 
       if (dbRef.current) {
-        void dbPut(
-          dbRef.current,
-          STORE.STATE,
-          { key: ck, namespace, value, version: v, updatedAt: Date.now() },
-          txRef.current
+        background(
+          dbPut(
+            dbRef.current,
+            STORE.STATE,
+            { key: ck, namespace, value, version: v, updatedAt: Date.now() },
+            txRef.current
+          ),
+          "Persisting state"
         );
       }
     },
@@ -274,22 +240,21 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
   const setDebounced = useCallback(
     (namespace: string, key: string, value: JSONValue, delayMs = 300): void => {
       const ck = compositeKey(namespace, key);
-      setStateMap((prev) => {
-        const n = { ...prev, [ck]: { value, version: APP_STATE_VERSION } };
-        notifyAll(n);
-        return n;
-      });
+      setStateMap((prev) => ({ ...prev, [ck]: { value, version: APP_STATE_VERSION } }));
       forceUpdate();
 
       debouncer.current.schedule(
         ck,
         () => {
           if (!dbRef.current) return;
-          void dbPut(
-            dbRef.current,
-            STORE.STATE,
-            { key: ck, namespace, value, version: APP_STATE_VERSION, updatedAt: Date.now() },
-            txRef.current
+          background(
+            dbPut(
+              dbRef.current,
+              STORE.STATE,
+              { key: ck, namespace, value, version: APP_STATE_VERSION, updatedAt: Date.now() },
+              txRef.current
+            ),
+            "Persisting state"
           );
         },
         delayMs
@@ -302,13 +267,12 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     (namespace: string, key: string): void => {
       const ck = compositeKey(namespace, key);
       setStateMap((prev) => {
-        const n = { ...prev };
-        delete n[ck];
-        notifyAll(n);
-        return n;
+        const next = { ...prev };
+        delete next[ck];
+        return next;
       });
       forceUpdate();
-      if (dbRef.current) void dbDelete(dbRef.current, STORE.STATE, ck);
+      if (dbRef.current) background(dbDelete(dbRef.current, STORE.STATE, ck), "Removing state");
     },
     [forceUpdate]
   );
@@ -317,12 +281,11 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     async (namespace: string): Promise<void> => {
       const prefix = `${namespace}:`;
       setStateMap((prev) => {
-        const n: StateMap = {};
+        const next: StateMap = {};
         for (const [k, v] of Object.entries(prev)) {
-          if (!k.startsWith(prefix)) n[k] = v;
+          if (!k.startsWith(prefix)) next[k] = v;
         }
-        notifyAll(n);
-        return n;
+        return next;
       });
       forceUpdate();
       if (dbRef.current) await dbDeleteByNamespace(dbRef.current, namespace);
@@ -334,7 +297,6 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     setStateMap({});
     forceUpdate();
     if (dbRef.current) await dbClear(dbRef.current, STORE.STATE);
-    broadcast(channelRef.current, { type: "cleared", store: STORE.STATE });
   }, [forceUpdate]);
 
   const exportState = useCallback(
@@ -369,7 +331,7 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
 
   const importState = useCallback(
     async (json: string, options?: { replace?: boolean; namespace?: string }): Promise<ImportResult> => {
-      if (!dbRef.current) throw new Error("DB not ready");
+      if (!dbRef.current) throw new Error("Storage not ready");
 
       const result = await importToStore(dbRef.current, STORE.STATE, json, {
         replace: options?.replace,
@@ -378,16 +340,8 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
         transformer: txRef.current,
       });
 
-      // Reload
-      const all = await dbGetAll(dbRef.current, STORE.STATE, txRef.current);
-      const loaded: StateMap = {};
-      for (const rec of all) {
-        if (!rec.key.startsWith("__meta:")) loaded[rec.key] = { value: rec.value, version: rec.version };
-      }
-      setStateMap(loaded);
+      setStateMap(await loadState(dbRef.current, txRef.current));
       forceUpdate();
-      notifyAll(loaded);
-
       return result;
     },
     [forceUpdate]
@@ -396,23 +350,19 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
   /* ================ Register Migrations (runtime) ================ */
 
   const registerMigrations = useCallback((entries: MigrationEntry[]): void => {
-    // Filter out already-processed entries
     const newEntries = entries.filter((e) => !migratedKeys.current.has(e.localStorageKey));
     if (newEntries.length === 0) return;
 
-    // Add to registry
     migrationEntries.current = [...migrationEntries.current, ...newEntries];
 
     // Immediately run migration for newly registered entries
-    if (dbRef.current) {
-      void runPendingMigrations();
-    }
+    if (dbRef.current) background(runPendingMigrations(), "Migration");
   }, []);
 
   /* ================ Manual Migration Trigger ================ */
 
   const migrateFromLocalStorage = useCallback(async (): Promise<{ migrated: string[]; failed: string[] }> => {
-    if (!dbRef.current) return { migrated: [], failed: ["DB not initialized"] };
+    if (!dbRef.current) return { migrated: [], failed: ["Storage not initialized"] };
 
     // Reset tracking to force re-attempt
     migratedKeys.current.clear();
@@ -423,20 +373,10 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
       migrationEntries.current,
       txRef.current
     );
+    for (const entry of migrationEntries.current) migratedKeys.current.add(entry.localStorageKey);
 
-    // Mark all as done
-    for (const entry of migrationEntries.current) {
-      migratedKeys.current.add(entry.localStorageKey);
-    }
-
-    const all = await dbGetAll(dbRef.current, STORE.STATE, txRef.current);
-    const loaded: StateMap = {};
-    for (const rec of all) {
-      if (!rec.key.startsWith("__meta:")) loaded[rec.key] = { value: rec.value, version: rec.version };
-    }
-    setStateMap(loaded);
+    setStateMap(await loadState(dbRef.current, txRef.current));
     forceUpdate();
-
     return result;
   }, [forceUpdate]);
 

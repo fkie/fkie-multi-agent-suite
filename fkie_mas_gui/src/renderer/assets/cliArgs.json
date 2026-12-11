@@ -97,6 +97,20 @@
     "type": "boolean",
     "hint": "Stay attached to the terminal. By default the GUI detaches when started from a terminal"
   },
+    "headless-server-token": {
+    "default": "",
+    "fromEnv": "MAS_API_TOKEN",
+    "switch": false,
+    "type": "string",
+    "hint": "Access token for the storage API of the headless server. Empty: no token required. Prefer the environment variable MAS_API_TOKEN, command line arguments are visible in the process list"
+  },
+  "config-dir": {
+    "default": "",
+    "fromEnv": "MAS_CONFIG_DIR",
+    "switch": false,
+    "type": "string",
+    "hint": "Directory of the settings files (mas-settings.json, mas-state.json). Empty: user data directory"
+  },
   "help": {
     "default": false,
     "fromEnv": "",

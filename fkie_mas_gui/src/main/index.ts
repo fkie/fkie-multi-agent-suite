@@ -19,6 +19,8 @@ import { AutoUpdateManager, DialogManager, registerHandlers, ShutdownManager } f
 import { createAppWindow } from "./IPC/appWindow";
 import CommandExecutor, { updateDebianPackages } from "./IPC/CommandExecutor";
 import CommandLine from "./IPC/CommandLine";
+import { registerStorageHandlers, resolveConfigDir, StorageManager } from "./IPC/StorageManager";
+import { createStorageRouter, isLoopbackHost, resolveApiToken } from "./IPC/storageRoutes";
 import { getStartupWindowPrefs, registerWindowControls } from "./IPC/windowControls";
 import MenuBuilder from "./menu";
 
@@ -35,6 +37,11 @@ const installPrerelease = commandLine.getArg("update-debs-prerelease") as boolea
 const headless = commandLine.getArg("headless") as boolean;
 const headlessServerPort = commandLine.getArg("headless-server-port") as number;
 const headlessServerHost = (commandLine.getArg("headless-server-host") as string) || undefined;
+const headlessServerToken = (commandLine.getArg("headless-server-token") as string) || undefined;
+
+type TArgsWithMeta = ReturnType<CommandLine["getArgsWithMeta"]>;
+
+const SECRET_ARGS = ["headless-server-token"];
 
 // Disable security warnings and set react app path on dev env
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
@@ -94,6 +101,15 @@ function detachFromTerminal(): void {
 
 detachFromTerminal();
 
+/** Keep the entries (the renderer expects all keys), but never send secret values to a browser. */
+function withoutSecrets(meta: TArgsWithMeta): TArgsWithMeta {
+  const result: TArgsWithMeta = { ...meta };
+  for (const name of SECRET_ARGS) {
+    if (result[name]) result[name] = { ...result[name], default: "" };
+  }
+  return result;
+}
+
 const startServer = async (): Promise<void> => {
   let dirPrefix: string;
 
@@ -146,6 +162,11 @@ const startServer = async (): Promise<void> => {
 
   const serverApp = express();
 
+  // storage API: own rate limit and its own POST handling, must be registered before the GET-only guard
+  const apiToken = resolveApiToken(headlessServerToken);
+  const loopbackOnly = isLoopbackHost(headlessServerHost);
+  serverApp.use("/api/storage", createStorageRouter(storageManager, apiToken.token, loopbackOnly));
+
   // rate limiter: maximum of 1000 requests per 15 minutes per client
   serverApp.use(
     RateLimit({
@@ -160,7 +181,7 @@ const startServer = async (): Promise<void> => {
       return;
     }
     if (req.path.endsWith("/api/cliArgs")) {
-      res.json(commandLine.getArgsWithMeta());
+      res.json(withoutSecrets(commandLine.getArgsWithMeta()));
       return;
     }
     next();
@@ -187,6 +208,14 @@ const startServer = async (): Promise<void> => {
     log.info("");
     log.info(`API server listening on ${headlessServerHost ?? "all interfaces"}:${headlessServerPort}`);
     log.info(`Open: http://${headlessServerHost ?? (os.hostname() || "localhost")}:${headlessServerPort}`);
+    log.info("");
+    log.info(`Config directory: ${configDir}`);
+    if (apiToken.token) {
+      log.info("Access token required (the browser asks once, or append ?token=... to the URL)");
+    } else if (!loopbackOnly) {
+      log.warn("No access token set: everyone who can reach this server can read and change the settings.");
+      log.warn("Set one with --headless-server-token or MAS_API_TOKEN, or use --headless-server-host 127.0.0.1");
+    }
     log.info("");
   });
 
@@ -215,6 +244,10 @@ if (headless) {
     });
   }
 }
+
+// file based persistence for settings and state (IPC for Electron, HTTP for browser clients)
+const configDir = resolveConfigDir();
+const storageManager = new StorageManager(configDir);
 
 // Only one instance per profile: a second instance quits and focuses the first one
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -350,6 +383,7 @@ if (gotSingleInstanceLock) {
       });
 
       // register IPC callbacks
+      registerStorageHandlers(storageManager);
       registerHandlers();
       registerWindowControls();
       // createWindow() is async, so errors must not be lost
