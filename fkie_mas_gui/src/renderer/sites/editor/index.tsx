@@ -1,6 +1,7 @@
 // Add polyfills for backward compatibility with older browsers
 import "react-app-polyfill/ie11";
 import "react-app-polyfill/stable";
+import editorIcon from "@/renderer/assets/google_edit_document.png";
 import { bootstrap } from "@/renderer/bootstrap";
 import { MonacoProvider } from "@/renderer/context/MonacoContext";
 import { MonacoInitProvider } from "@/renderer/context/MonacoInitContext";
@@ -15,4 +16,4 @@ const EditorRoot = () => (
   </MonacoProvider>
 );
 
-bootstrap(EditorRoot, { loadingMessage: "Loading settings..." });
+bootstrap(EditorRoot, { loadingMessage: "Loading settings...", icon: editorIcon });

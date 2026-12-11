@@ -4,7 +4,7 @@ import FilterNoneIcon from "@mui/icons-material/FilterNone";
 import MinimizeIcon from "@mui/icons-material/Minimize";
 import PushPinIcon from "@mui/icons-material/PushPin";
 import PushPinOutlinedIcon from "@mui/icons-material/PushPinOutlined";
-import { IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import React from "react";
 
 import { useDocumentTitle } from "@/renderer/hooks/useDocumentTitle";
@@ -13,7 +13,7 @@ import type { TWindowState } from "@/types";
 const DRAG = { WebkitAppRegion: "drag" } as React.CSSProperties;
 const NO_DRAG = { WebkitAppRegion: "no-drag" } as React.CSSProperties;
 
-export default function TitleBar({ state }: { state: TWindowState }): React.JSX.Element {
+export default function TitleBar({ state, icon }: { state: TWindowState; icon: string }): React.JSX.Element {
   const api = window.windowControls;
   const title = useDocumentTitle();
 
@@ -32,6 +32,15 @@ export default function TitleBar({ state }: { state: TWindowState }): React.JSX.
         userSelect: "none",
       }}
     >
+      {/* App icon on the left */}
+      <Box
+        component="img"
+        src={icon}
+        alt=""
+        draggable={false}
+        sx={{ position: "absolute", left: 8, width: 16, height: 16, pointerEvents: "none" }}
+      />
+
       {/* Centered title: absolute, so the width of the buttons does not shift it */}
       <Typography
         variant="caption"

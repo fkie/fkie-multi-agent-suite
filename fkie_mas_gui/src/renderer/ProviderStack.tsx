@@ -33,7 +33,13 @@ const handleWindowError = (e: ErrorEvent): void => {
 };
 
 /** Must be rendered inside SettingsProvider, AppStateProvider and AppThemeProvider. */
-export default function ProviderStack({ children }: { children: React.ReactNode }): React.JSX.Element {
+export default function ProviderStack({
+  children,
+  icon,
+}: {
+  children: React.ReactNode /** Icon URL for the custom title bar */;
+  icon: string;
+}): React.JSX.Element {
   const muiTheme = useAppMuiTheme();
   const windowState = useWindowState();
 
@@ -51,7 +57,7 @@ export default function ProviderStack({ children }: { children: React.ReactNode 
   const content =
     windowState && !windowState?.frame ? (
       <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", width: "100vw", overflow: "hidden" }}>
-        <TitleBar state={windowState} />
+        <TitleBar state={windowState} icon={icon} />
         <Box sx={{ flex: 1, minHeight: 0, position: "relative" }}>{children}</Box>
       </Box>
     ) : (

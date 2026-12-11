@@ -1,10 +1,9 @@
-// src/renderer/bootstrap.tsx
-
 // Polyfills must be imported first
 import "react-app-polyfill/ie11";
 import "react-app-polyfill/stable";
 import type { ComponentType, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import appIcon from "@/renderer/assets/mas.png";
 import { BootThemeProvider } from "@/renderer/components/loading/BootThemeProvider";
 import { LoadingScreen } from "@/renderer/components/loading/LoadingScreen";
 import { PersistenceGate } from "@/renderer/components/loading/PersistenceGate";
@@ -20,13 +19,20 @@ export interface BootstrapOptions {
   loadingMessage?: string;
   /** Optional outermost provider, e.g. CliArgsProvider */
   wrapper?: ComponentType<{ children: ReactNode }>;
+  /** Icon URL shown in the custom title bar (default: assets/mas.png) */
+  icon?: string;
 }
 
 const Passthrough = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 export function bootstrap(
   App: ComponentType,
-  { rootId = "root", loadingMessage = "Loading settings...", wrapper: Wrapper = Passthrough }: BootstrapOptions = {}
+  {
+    rootId = "root",
+    loadingMessage = "Loading settings...",
+    wrapper: Wrapper = Passthrough,
+    icon = appIcon,
+  }: BootstrapOptions = {}
 ): void {
   const container = document.getElementById(rootId);
 
@@ -48,7 +54,7 @@ export function bootstrap(
             }
           >
             <AppThemeProvider>
-              <ProviderStack>
+              <ProviderStack icon={icon}>
                 <App />
               </ProviderStack>
             </AppThemeProvider>
