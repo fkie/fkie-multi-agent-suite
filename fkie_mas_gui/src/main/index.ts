@@ -177,6 +177,36 @@ const startServer = async (): Promise<void> => {
 };
 
 if (headless) {
+  app.setPath("userData", join(app.getPath("userData"), "headless"));
+  // headless mode has no window and no ShutdownManager -> quit on signals
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => {
+      log.info(`Received ${signal}, quitting...`);
+      app.quit();
+    });
+  }
+}
+
+// Only one instance per profile: a second instance quits and focuses the first one
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  log.warn("Another instance is already running, quitting this one.");
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!mainWindow) {
+      log.info("Second instance started (no window to focus).");
+      return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  });
+}
+
+// Start the headless server only in the primary instance
+if (headless && gotSingleInstanceLock) {
   log.info("");
   log.info("run in headless mode!");
   startServer().catch((error) => log.error("Failed to start headless server:", error));
@@ -276,40 +306,31 @@ app.on("window-all-closed", () => {
 
 // start app
 
-if (headless) {
-  app.setPath("userData", join(app.getPath("userData"), "headless"));
-  // headless mode has no window and no ShutdownManager -> quit on signals
-  for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.on(signal, () => {
-      log.info(`Received ${signal}, quitting...`);
-      app.quit();
-    });
-  }
+if (gotSingleInstanceLock) {
+  app
+    .whenReady()
+    .then(() => {
+      // Set app user model id for windows
+      electronApp.setAppUserModelId("fkie.cms");
+
+      // Default open or close DevTools by F12 in development
+      // and ignore CommandOrControl + R in production.
+      // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
+      app.on("browser-window-created", (_, window) => {
+        optimizer.watchWindowShortcuts(window);
+      });
+
+      // register IPC callbacks
+      registerHandlers();
+      registerWindowControls();
+      // createWindow() is async, so errors must not be lost
+      createWindow().catch((error) => log.error("Failed to create window:", error));
+
+      app.on("activate", () => {
+        // On macOS it's common to re-create a window in the app when the
+        // dock icon is clicked and there are no other windows open.
+        if (mainWindow === null) createWindow().catch((error) => log.error("Failed to create window:", error));
+      });
+    })
+    .catch((error) => log.error("App startup failed:", error));
 }
-
-app
-  .whenReady()
-  .then(() => {
-    // Set app user model id for windows
-    electronApp.setAppUserModelId("fkie.cms");
-
-    // Default open or close DevTools by F12 in development
-    // and ignore CommandOrControl + R in production.
-    // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
-    app.on("browser-window-created", (_, window) => {
-      optimizer.watchWindowShortcuts(window);
-    });
-
-    // register IPC callbacks
-    registerHandlers();
-    registerWindowControls();
-    // createWindow() is async, so errors must not be lost
-    createWindow().catch((error) => log.error("Failed to create window:", error));
-
-    app.on("activate", () => {
-      // On macOS it's common to re-create a window in the app when the
-      // dock icon is clicked and there are no other windows open.
-      if (mainWindow === null) createWindow().catch((error) => log.error("Failed to create window:", error));
-    });
-  })
-  .catch((error) => log.error("App startup failed:", error));
