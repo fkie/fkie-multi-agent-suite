@@ -29,6 +29,20 @@ type ArgsWithMetaObject = Record<
 
 const typedCliArgs = CliArgs as CliArgsDefinitionMap;
 
+const TRUE_VALUES = ["true", "1", "yes", "on"];
+const FALSE_VALUES = ["false", "0", "no", "off", ""];
+
+/**
+ * Convert a string (e.g. from an environment variable) to a boolean.
+ * Returns undefined if the value is not a known boolean representation.
+ */
+function parseBoolean(value: string): boolean | undefined {
+  const normalized = value.trim().toLowerCase();
+  if (TRUE_VALUES.includes(normalized)) return true;
+  if (FALSE_VALUES.includes(normalized)) return false;
+  return undefined;
+}
+
 /**
  * Handler for renderer requests
  */
@@ -68,9 +82,10 @@ export default class CommandLine implements TCommandLine {
             break;
           }
         } else {
-          const splits = arg.split("=");
-          if (splits.length === 2 && splits[0] === `--${name}`) {
-            this.parsedArguments[name] = splits[1];
+          // split at the first "=", the value itself may contain further "="
+          const idx = arg.indexOf("=");
+          if (idx > 0 && arg.slice(0, idx) === `--${name}`) {
+            this.parsedArguments[name] = arg.slice(idx + 1);
             found = true;
             source = "cli";
             break;
@@ -93,6 +108,19 @@ export default class CommandLine implements TCommandLine {
         if (!fromEnv) {
           this.parsedArguments[name] = value.default;
           source = "default";
+        }
+      }
+
+      // convert boolean strings (env or "--name=value") to real booleans
+      const rawValue = this.parsedArguments[name];
+      if ((value.switch || value.type === "boolean") && typeof rawValue === "string") {
+        const parsed = parseBoolean(rawValue);
+        if (parsed === undefined) {
+          log.warn(`${name}: invalid boolean value "${rawValue}" (source: ${source}), using default: ${value.default}`);
+          this.parsedArguments[name] = value.default;
+          source = "default";
+        } else {
+          this.parsedArguments[name] = parsed;
         }
       }
 
@@ -127,7 +155,7 @@ export default class CommandLine implements TCommandLine {
     }
 
     if (showHelp) {
-      console.log("Exiting due to help request!");
+      log.info("Exiting due to help request!");
       app.exit(0);
     }
   }

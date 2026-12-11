@@ -1,4 +1,4 @@
-import { CssBaseline } from "@mui/material";
+import { Box, CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { SnackbarProvider } from "notistack";
 import React, { useEffect } from "react";
@@ -6,12 +6,18 @@ import { BrowserRouter } from "react-router-dom";
 
 import packageJson from "../../package.json";
 import ThemeFolderScan from "./components/SettingsModal/ThemeFolderScan";
+import TitleBar from "./components/TitleBar/TitleBar";
+import WindowPrefsSync from "./components/TitleBar/WindowPrefsSync";
 import { ElectronProvider } from "./context/ElectronContext";
 import { LoggingProvider } from "./context/LoggingContext";
 import { NavigationProvider } from "./context/NavigationContext";
 import { RosProviderReact } from "./context/RosContext";
 import { useAppMuiTheme } from "./hooks/useAppMuiTheme";
+import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
+
+// Set synchronously: child effects run before parent effects and may already need the version
+window.APP_VERSION = packageJson.version;
 
 const RESIZE_OBSERVER_MESSAGES = [
   "ResizeObserver loop limit exceeded",
@@ -29,10 +35,10 @@ const handleWindowError = (e: ErrorEvent): void => {
 /** Must be rendered inside SettingsProvider, AppStateProvider and AppThemeProvider. */
 export default function ProviderStack({ children }: { children: React.ReactNode }): React.JSX.Element {
   const muiTheme = useAppMuiTheme();
+  const windowState = useWindowState();
 
   useEffect(() => {
     // Anything in here is fired on component mount.
-    window.APP_VERSION = packageJson.version;
     window.addEventListener("error", handleWindowError);
     setupEditorWindowBridge();
     return (): void => {
@@ -41,25 +47,34 @@ export default function ProviderStack({ children }: { children: React.ReactNode 
     };
   }, []);
 
+  // Custom title bar
+  const content =
+    windowState && !windowState?.frame ? (
+      <Box sx={{ display: "flex", flexDirection: "column", height: "100vh", width: "100vw", overflow: "hidden" }}>
+        <TitleBar state={windowState} />
+        <Box sx={{ flex: 1, minHeight: 0, position: "relative" }}>{children}</Box>
+      </Box>
+    ) : (
+      children
+    );
+
   return (
     <ThemeProvider theme={muiTheme}>
       <CssBaseline />
       <SnackbarProvider
         maxSnack={4}
         autoHideDuration={5000}
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "right",
-        }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         dense
         // preventDuplicate <= Do not use here: this causes the editor to lose focus. Use in enqueueSnackbar instead.
       >
+        <WindowPrefsSync />
         <LoggingProvider>
           <ThemeFolderScan />
           <ElectronProvider>
             <RosProviderReact>
               <NavigationProvider>
-                <BrowserRouter>{children}</BrowserRouter>
+                <BrowserRouter>{content}</BrowserRouter>
               </NavigationProvider>
             </RosProviderReact>
           </ElectronProvider>

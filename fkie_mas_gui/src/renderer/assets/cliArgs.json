@@ -83,6 +83,13 @@
     "switch": false,
     "hint": "Daemons to connect to on startup. Format: comma-separated list of HOST:PORT. Example: localhost:12345"
   },
+  "headless-server-host": {
+    "default": "",
+    "fromEnv": "",
+    "switch": false,
+    "type": "string",
+    "hint": "Network interface of the headless server, e.g. 127.0.0.1. Empty: all interfaces"
+  },
   "help": {
     "default": false,
     "fromEnv": "",

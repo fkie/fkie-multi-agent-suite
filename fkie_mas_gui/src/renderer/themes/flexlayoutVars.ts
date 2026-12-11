@@ -21,6 +21,8 @@ export function buildFlexlayoutVars(theme: Theme): Record<string, string> {
   const dark = palette.mode === "dark";
   const accent = palette.primary.main;
   const text = palette.text.primary;
+  const bgAlpha = 1.0;
+  const surface = (color: string): string => (bgAlpha < 1 ? alpha(color, bgAlpha) : color);
 
   const vars: Record<string, string> = {
     "--color-text": text,
@@ -36,14 +38,17 @@ export function buildFlexlayoutVars(theme: Theme): Record<string, string> {
     "--color-overflow": "var(--color-5)",
     "--color-icon": "var(--color-5)",
 
-    "--color-tabset-background": "var(--color-1)",
-    "--color-tabset-background-selected": "var(--color-1)",
-    "--color-tabset-background-maximized": "var(--color-1)",
-    "--color-tabset-divider-line": "var(--color-2)",
+    // translucent surfaces (derived from the neutral scale)
+    "--color-bg-1": surface(theme.palette.neutral[FLEX_NEUTRAL_INDEX[0]]),
 
-    "--color-border-tab-content": "var(--color-1)",
-    "--color-border-background": "var(--color-1)",
-    "--color-border-divider-line": "var(--color-2)",
+    "--color-tabset-background": "var(--color-bg-1)",
+    "--color-tabset-background-selected": "var(--color-bg-1)",
+    "--color-tabset-background-maximized": "var(--color-bg-1)",
+
+    "--color-border-tab-content": "var(--color-bg-1)",
+    "--color-border-background": "var(--color-bg-1)",
+
+    // keep text input and popups opaque for readability
 
     "--color-tab-content": "var(--color-background)",
     "--color-tab-selected": accent,
@@ -51,14 +56,14 @@ export function buildFlexlayoutVars(theme: Theme): Record<string, string> {
     "--color-tab-unselected": "var(--color-5)",
     "--color-tab-unselected-background": "transparent",
     "--color-tab-textbox": "var(--color-text)",
-    "--color-tab-textbox-background": "var(--color-background)",
+    "--color-tab-textbox-background": "var(--color-1)",
 
     "--color-border-tab-selected": accent,
     "--color-border-tab-selected-background": "var(--color-background)",
     "--color-border-tab-unselected": "var(--color-5)",
-    "--color-border-tab-unselected-background": "var(--color-1)",
+    "--color-border-tab-unselected-background": "var(--color-bg-1)",
 
-    "--color-splitter": "var(--color-1)",
+    "--color-splitter": bgAlpha < 1 ? surface(theme.palette.neutral[FLEX_NEUTRAL_INDEX[0]]) : "var(--color-1)",
     "--color-splitter-hover": dark ? "var(--color-3)" : "var(--color-4)",
     "--color-splitter-drag": "var(--color-4)",
     "--color-splitter-handle": "var(--color-3)",
@@ -69,9 +74,9 @@ export function buildFlexlayoutVars(theme: Theme): Record<string, string> {
 
     "--color-popup-border": "var(--color-2)",
     "--color-popup-unselected": "var(--color-text)",
-    "--color-popup-unselected-background": "var(--color-background)",
+    "--color-popup-unselected-background": "var(--color-1)",
     "--color-popup-selected": accent,
-    "--color-popup-selected-background": "var(--color-1)",
+    "--color-popup-selected-background": "var(--color-2)",
 
     "--color-edge-marker": "var(--color-3)",
     "--color-edge-icon": dark ? "var(--color-5)" : "var(--color-6)",
@@ -91,6 +96,11 @@ export function buildFlexlayoutVars(theme: Theme): Record<string, string> {
     "--tab-button-padding": dark ? "1px 6px" : "1px 12px",
     "--fl-color-icon": "var(--color-icon)",
   };
+  if (bgAlpha < 1) {
+    vars["--color-tab-content"] = "transparent";
+    vars["--color-tab-selected-background"] = "var(--color-bg-1)";
+    vars["--color-border-tab-selected-background"] = "var(--color-bg-1)";
+  }
 
   // Use the neutral scale of the theme (as documented), instead of re-blending text/background
   FLEX_NEUTRAL_INDEX.forEach((index, i) => {

@@ -50,6 +50,7 @@ import { TRosInfo } from "./TRosInfo";
 import { TRosMessageStruct } from "./TRosMessageStruct";
 import { TSystemInfo } from "./TSystemInfo";
 import { TTag } from "./TTag";
+import { TWindowControlsApi, TWindowState, WindowControlEvents } from "./TWindowControlApi";
 
 export type {
   AuCheckingForUpdateCallback,
@@ -98,6 +99,8 @@ export type {
   TTag,
   TTerminalManager,
   TTextFileResult,
+  TWindowControlsApi,
+  TWindowState,
 };
 export {
   AutoUpdateManagerEvents,
@@ -115,4 +118,5 @@ export {
   ShutdownManagerEvents,
   SubscriberManagerEvents,
   TerminalManagerEvents,
+  WindowControlEvents,
 };

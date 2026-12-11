@@ -18,10 +18,11 @@ import express from "express";
 import RateLimit from "express-rate-limit";
 import * as sourceMap from "source-map-support";
 import { AutoUpdateManager, DialogManager, registerHandlers, ShutdownManager } from "./IPC";
+import { createAppWindow } from "./IPC/appWindow";
 import CommandExecutor, { updateDebianPackages } from "./IPC/CommandExecutor";
 import CommandLine from "./IPC/CommandLine";
+import { getStartupWindowPrefs, registerWindowControls } from "./IPC/windowControls";
 import MenuBuilder from "./menu";
-import windowStateKeeper from "./windowStateKeeper";
 
 let mainWindow: BrowserWindow | null = null;
 let autoUpdateManager: AutoUpdateManager | null = null;
@@ -35,6 +36,7 @@ const installUpdates = commandLine.getArg("update-debs") as boolean;
 const installPrerelease = commandLine.getArg("update-debs-prerelease") as boolean;
 const headless = commandLine.getArg("headless") as boolean;
 const headlessServerPort = commandLine.getArg("headless-server-port") as number;
+const headlessServerHost = (commandLine.getArg("headless-server-host") as string) || undefined;
 
 // Disable security warnings and set react app path on dev env
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
@@ -64,81 +66,120 @@ if (process.env.NODE_ENV === "production") {
 // }
 
 const startServer = async (): Promise<void> => {
-  let dirPrefix = "/";
+  let dirPrefix: string;
 
   if (__dirname.indexOf("/app.asar/") > 0) {
     dirPrefix = path.join(__dirname, "../renderer");
   } else if (is.dev && process.env.ELECTRON_RENDERER_URL) {
-    // Dev mode: serve nothing, Vite handles renderer
+    // Dev mode: Vite serves the renderer, this server only provides the API
     dirPrefix = path.join(__dirname, "../../out/renderer");
   } else {
     dirPrefix = path.join(__dirname, "../../dist/linux-unpacked/resources/app.asar/out/renderer");
   }
 
-  // fs.readFileSync('/opt/mas-gui/resources/app.asar/file.txt')
+  // Resolve symlinks once. null if the directory does not exist (API-only mode).
+  const rootDir: string | null = await fs.promises.realpath(dirPrefix).catch(() => null);
+  if (!rootDir) {
+    if (is.dev && process.env.ELECTRON_RENDERER_URL) {
+      log.info(`Static files are served by Vite (${dirPrefix} not found), only the API is available here`);
+    } else {
+      log.warn(`Renderer directory not found: ${dirPrefix}, only the API is available`);
+    }
+  }
+
+  /**
+   * Map a request path to a real file inside rootDir.
+   * Returns null if the path is invalid, outside of rootDir or does not exist.
+   */
+  const resolveInsideRoot = async (requestPath: string): Promise<string | null> => {
+    if (!rootDir) return null;
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(requestPath);
+    } catch {
+      return null; // malformed percent-encoding
+    }
+    if (decoded.includes("\0")) return null;
+
+    const relPath = decoded === "/" ? "index.html" : decoded;
+    try {
+      const realPath = await fs.promises.realpath(path.join(rootDir, relPath));
+      // compare with path.sep, otherwise "/renderer-evil" would match "/renderer"
+      if (realPath !== rootDir && !realPath.startsWith(rootDir + path.sep)) {
+        log.warn(`Blocked request outside of root: ${requestPath}`);
+        return null;
+      }
+      return realPath;
+    } catch {
+      return null; // file does not exist or is not accessible
+    }
+  };
+
   const serverApp = express();
 
-  log.info("");
-  log.info(`Listening on: http://${os.hostname() ? os.hostname() : "localhost"}:${headlessServerPort}`);
-  log.info("");
+  // rate limiter: maximum of 1000 requests per 15 minutes per client
+  serverApp.use(
+    RateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 1000,
+    })
+  );
 
-  // set up rate limiter: maximum of five requests per minute
-  const limiter = RateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 1000, // max 1000 requests per windowMs
-  });
-
-  // apply rate limiter to all requests
-  serverApp.use(limiter);
-
-  serverApp.listen(headlessServerPort);
-
-  // serverApp.use((req, _res, next) => {
-  //   console.log(`${new Date().toISOString()} ${req.method} ${req.url} from ${req.ip}`);
-  //   next();
-  // });
-
-  serverApp.get("/", async (_req, res) => {
-    const filePath = `${dirPrefix}/index.html`;
-    const realPath = fs.realpathSync(path.resolve(filePath));
-    if (!realPath.startsWith(dirPrefix)) {
-      res.statusCode = 403;
-      res.end();
+  serverApp.use((req, res, next) => {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.sendStatus(405);
       return;
     }
-    res.sendFile(realPath);
-  });
-
-  serverApp.use(async (req, res, next) => {
-    const url = req.path;
-    if (url.includes("/api/cliArgs")) {
+    if (req.path.endsWith("/api/cliArgs")) {
       res.json(commandLine.getArgsWithMeta());
       return;
     }
     next();
   });
 
+  // serves "/" (index.html) and all other static files
   serverApp.use(async (req, res) => {
-    const filePath = `${dirPrefix}/${req.path}`;
-    try {
-      const realPath = fs.realpathSync(path.resolve(filePath));
-      if (!realPath.startsWith(dirPrefix)) {
-        res.statusCode = 403;
-        res.end();
-        return;
-      }
-      res.sendFile(realPath);
-    } catch {
-      res.statusCode = 404;
-      res.end();
+    const realPath = await resolveInsideRoot(req.path);
+    if (!realPath) {
+      res.sendStatus(404);
+      return;
     }
+    res.sendFile(realPath, (error) => {
+      if (error && !res.headersSent) {
+        log.warn(`Failed to send ${realPath}:`, error);
+        res.sendStatus(404);
+      }
+    });
+  });
+
+  // register routes first, then start listening
+  const server = serverApp.listen(headlessServerPort, headlessServerHost, (error?: Error) => {
+    if (error) return; // logged by the "error" handler below
+    log.info("");
+    log.info(`API server listening on ${headlessServerHost ?? "all interfaces"}:${headlessServerPort}`);
+    log.info(`Open: http://${headlessServerHost ?? (os.hostname() || "localhost")}:${headlessServerPort}`);
+    log.info("");
+  });
+
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    if (error.code === "EADDRINUSE") {
+      log.error(`Port ${headlessServerPort} is already in use`);
+    } else {
+      log.error("Headless server error:", error);
+    }
+    // without a window the process would keep running as a zombie
+    app.exit(1);
+  });
+
+  app.on("will-quit", () => {
+    server.close();
   });
 };
 
 if (headless) {
   log.info("");
   log.info("run in headless mode!");
-  startServer();
+  startServer().catch((error) => log.error("Failed to start headless server:", error));
 }
 
 const createWindow = async (): Promise<void> => {
@@ -147,72 +188,57 @@ const createWindow = async (): Promise<void> => {
     if (installPrerelease) log.info("  -> use prerelease channel");
     await updateDebianPackages(installPrerelease);
     app.exit();
+    return; // do not continue creating a window
+  }
+
+  if (headless) {
+    log.info("headless mode: no window is created, use the browser");
+    return;
   }
 
   // if (isDebug) {
   //   await installExtensions()
   // }
 
-  const mainWindowStateKeeper = await windowStateKeeper("main");
+  // Fallback: if the shutdown dialog hangs, closing 3 times within 2 seconds forces the close
+  let closeRequests: number[] = [];
 
-  mainWindow = new BrowserWindow({
-    autoHideMenuBar: true,
-    show: false,
-    frame: true,
-    x: mainWindowStateKeeper.x,
-    y: mainWindowStateKeeper.y,
-    width: mainWindowStateKeeper.width,
-    height: mainWindowStateKeeper.height,
+  mainWindow = createAppWindow({
+    stateName: "main",
     icon: appIcon,
-    webPreferences: {
-      sandbox: false,
-      nodeIntegration: true,
-      preload: join(__dirname, "../preload/index.js"),
+    onClose: (e) => {
+      const now = Date.now();
+      closeRequests = closeRequests.filter((t) => now - t < 2000);
+      closeRequests.push(now);
+      if (closeRequests.length >= 3) {
+        log.warn("Close requested 3 times within 2 seconds, force close");
+        closeRequests = [];
+        shutdownManager?.quitGui(); // cancels the timer, destroys the window, quits the app
+        return;
+      }
+      e.preventDefault();
+      shutdownManager?.emitCloseAppRequest();
+    },
+    onClosed: () => {
+      mainWindow = null;
     },
   });
-  // mainWindow.webContents.openDevTools();
-  // Track window state
-  mainWindowStateKeeper.track(mainWindow);
+
   dialogManager = new DialogManager(mainWindow);
-
-  // Remove this if your app does not use auto updates
   autoUpdateManager = new AutoUpdateManager(mainWindow);
-
-  // Handle app shutdown.
   shutdownManager = new ShutdownManager(mainWindow, commandLine);
-
-  mainWindow.on("ready-to-show", () => {
-    if (!mainWindow) {
-      throw new Error('"mainWindow" is not defined');
-    }
-    if (!headless) {
-      if (process.env.START_MINIMIZED) {
-        mainWindow.minimize();
-      } else {
-        mainWindow.show();
-      }
-    }
-  });
-
-  mainWindow.on("close", (e) => {
-    e.preventDefault();
-    shutdownManager?.emitCloseAppRequest();
-  });
-
-  mainWindow.on("closed", () => {
-    mainWindow = null;
-  });
 
   const menuBuilder = new MenuBuilder(mainWindow);
   menuBuilder.buildMenu();
 
   // Open urls in the user's browser
+  const { frame } = getStartupWindowPrefs();
   mainWindow.webContents.setWindowOpenHandler((data) => {
     if (data.url === "about:blank") {
       return {
         action: "allow",
         overrideBrowserWindowOptions: {
-          frame: false,
+          frame: frame,
           fullscreenable: true,
           // backgroundColor: "black",
           webPreferences: {
@@ -252,6 +278,13 @@ app.on("window-all-closed", () => {
 
 if (headless) {
   app.setPath("userData", join(app.getPath("userData"), "headless"));
+  // headless mode has no window and no ShutdownManager -> quit on signals
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.on(signal, () => {
+      log.info(`Received ${signal}, quitting...`);
+      app.quit();
+    });
+  }
 }
 
 app
@@ -269,13 +302,14 @@ app
 
     // register IPC callbacks
     registerHandlers();
-
-    createWindow();
+    registerWindowControls();
+    // createWindow() is async, so errors must not be lost
+    createWindow().catch((error) => log.error("Failed to create window:", error));
 
     app.on("activate", () => {
       // On macOS it's common to re-create a window in the app when the
       // dock icon is clicked and there are no other windows open.
-      if (mainWindow === null) createWindow();
+      if (mainWindow === null) createWindow().catch((error) => log.error("Failed to create window:", error));
     });
   })
-  .catch(console.log);
+  .catch((error) => log.error("App startup failed:", error));

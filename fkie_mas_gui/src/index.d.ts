@@ -11,6 +11,7 @@ import {
   TSubscriberManager,
   TSystemInfo,
   TTerminalManager,
+  TWindowControlsApi,
 } from "@/types";
 
 declare global {
@@ -29,5 +30,6 @@ declare global {
     commandExecutor?: TCommandExecutor;
     commandLine?: TCommandLine;
     ttydApi?: { fetchToken: (url: string) => string };
+    windowControls?: TWindowControlsApi;
   }
 }

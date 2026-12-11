@@ -28,13 +28,16 @@ export default class ShutdownManager implements TShutdownManager {
   }
 
   public emitCloseAppRequest = (): void => {
-    if (this.commandLine?.getArg("headless")) this.quitGui();
-    else {
-      this.closeTimeout = setTimeout(() => {
-        this.quitGui();
-      }, 6000);
-      this.mainWindow?.webContents.send(ShutdownManagerEvents.onCloseAppRequest);
+    if (this.commandLine?.getArg("headless")) {
+      this.quitGui();
+      return;
     }
+    // avoid orphaned timers on repeated close requests
+    this.cancelCloseTimeout();
+    this.closeTimeout = setTimeout(() => {
+      this.quitGui();
+    }, 6000);
+    this.mainWindow?.webContents.send(ShutdownManagerEvents.onCloseAppRequest);
   };
 
   public cancelCloseTimeout = (): void => {
@@ -50,7 +53,7 @@ export default class ShutdownManager implements TShutdownManager {
   public quitGui = (): void => {
     if (!this.commandLine?.getArg("headless")) log.info("Quitting GUI...");
     this.cancelCloseTimeout();
-    this.mainWindow?.destroy();
+    if (this.mainWindow && !this.mainWindow.isDestroyed()) this.mainWindow.destroy();
     app.quit();
     log.info("bye!");
   };

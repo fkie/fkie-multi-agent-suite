@@ -44,9 +44,11 @@ import {
   TSubscriberManager,
   TSystemInfo,
   TTerminalManager,
-} from "@/types";
-import { TServiceConfig } from "@/types/ServiceManager";
-import { TTerminalConfig } from "@/types/TerminalManager";
+  TWindowControlsApi,
+  WindowControlEvents,
+} from "../types";
+import { TServiceConfig } from "../types/ServiceManager";
+import { TTerminalConfig } from "../types/TerminalManager";
 
 // Custom APIs for renderer
 // const api = {};
@@ -259,6 +261,22 @@ if (process.contextIsolated) {
         return ipcRenderer.invoke(DialogManagerEvents.listDirectory, dirPath, extension);
       },
     } satisfies TDialogManagerApi);
+
+    contextBridge.exposeInMainWorld("windowControls", {
+      getState: () => ipcRenderer.invoke(WindowControlEvents.getState),
+      minimize: () => ipcRenderer.invoke(WindowControlEvents.minimize),
+      toggleMaximize: () => ipcRenderer.invoke(WindowControlEvents.toggleMaximize),
+      close: () => ipcRenderer.invoke(WindowControlEvents.close),
+      setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke(WindowControlEvents.setAlwaysOnTop, flag),
+      setFrame: (flag: boolean) => ipcRenderer.invoke(WindowControlEvents.setFrame, flag),
+      onStateChanged: (cb: (state: unknown) => void) => {
+        const listener = (_e: unknown, state: unknown): void => cb(state);
+        ipcRenderer.on(WindowControlEvents.stateChanged, listener);
+        return (): void => {
+          ipcRenderer.removeListener(WindowControlEvents.stateChanged, listener);
+        };
+      },
+    } as TWindowControlsApi);
   } catch (error) {
     console.error(error);
   }

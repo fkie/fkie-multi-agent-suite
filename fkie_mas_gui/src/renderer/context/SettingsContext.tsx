@@ -98,6 +98,13 @@ export const SETTINGS_DEF: Record<string, ISettingsParam> = {
     group: "Appearance",
     renderer: "themeFolder", // rendered by ThemeSettingsFolder
   },
+  windowFrameless: {
+    label: "Frameless window",
+    type: "boolean",
+    default: true,
+    description: "Frameless window with custom title bar. Requires restart.",
+    group: "Appearance",
+  },
   colorizeHosts: {
     label: "Colorize hosts",
     default: true,
