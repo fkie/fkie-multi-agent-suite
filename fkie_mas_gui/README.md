@@ -78,15 +78,15 @@ Then open in browser <http://localhost:6274>
 
 ## Environment variables
 
-| Variable | Description |
-|----------|-------------|
-| `ROS_VERSION` | Default for `--ros-version`. |
-| `ROS_DOMAIN_ID` | Default for `--ros-domain-id`. |
-| `MAS_CONFIG_DIR` | Default for `--config-dir`: directory of the settings files. |
-| `MAS_API_TOKEN` | Default for `--headless-server-token`. Preferred over the command line argument, because arguments are visible in the process list (`ps`). |
-| `START_MINIMIZED` | If set, the GUI window starts minimized. |
-| `ELECTRON_GET_USE_PROXY`, `GLOBAL_AGENT_HTTPS_PROXY` | Proxy for downloading the electron packages, see [Known Issues](#known-issues). |
-| `NODE_OPTIONS=--use-env-proxy` | Proxy for npm, e.g. for updating the licenses. |
+| Variable                                             | Description                                                                                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ROS_VERSION`                                        | Default for `--ros-version`.                                                                                                               |
+| `ROS_DOMAIN_ID`                                      | Default for `--ros-domain-id`.                                                                                                             |
+| `MAS_CONFIG_DIR`                                     | Default for `--config-dir`: directory of the settings files.                                                                               |
+| `MAS_API_TOKEN`                                      | Default for `--headless-server-token`. Preferred over the command line argument, because arguments are visible in the process list (`ps`). |
+| `START_MINIMIZED`                                    | If set, the GUI window starts minimized.                                                                                                   |
+| `ELECTRON_GET_USE_PROXY`, `GLOBAL_AGENT_HTTPS_PROXY` | Proxy for downloading the electron packages, see [Known Issues](#known-issues).                                                            |
+| `NODE_OPTIONS=--use-env-proxy`                       | Proxy for npm, e.g. for updating the licenses.                                                                                             |
 
 Set internally, do not set them manually: `MAS_DETACHED` (marks the detached GUI process), `ELECTRON_RENDERER_URL` (set by the development server).
 
@@ -94,10 +94,10 @@ Set internally, do not set them manually: `MAS_DETACHED` (marks the detached GUI
 
 Settings and the application state (layout, provider configurations, themes, ...) are stored in two JSON files:
 
-| File | Content |
-|------|---------|
+| File                | Content                                               |
+| ------------------- | ----------------------------------------------------- |
 | `mas-settings.json` | Values of the settings that differ from the defaults. |
-| `mas-state.json` | Application state, grouped by namespace. |
+| `mas-state.json`    | Application state, grouped by namespace.              |
 
 Location, in this order:
 
