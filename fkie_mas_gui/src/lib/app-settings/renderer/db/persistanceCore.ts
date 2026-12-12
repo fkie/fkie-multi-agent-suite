@@ -57,11 +57,19 @@ export class DebounceManager {
     this.pending.set(key, { timer, fn });
   }
 
-  cancel(key: string): void {
+  /** @returns true if a pending write was cancelled */
+  cancel(key: string): boolean {
     const entry = this.pending.get(key);
-    if (entry) {
-      clearTimeout(entry.timer);
-      this.pending.delete(key);
+    if (!entry) return false;
+    clearTimeout(entry.timer);
+    this.pending.delete(key);
+    return true;
+  }
+
+  /** Cancel all pending writes whose key matches (e.g. before a bulk delete/import). */
+  cancelMatching(predicate: (key: string) => boolean): void {
+    for (const key of [...this.pending.keys()]) {
+      if (predicate(key)) this.cancel(key);
     }
   }
 

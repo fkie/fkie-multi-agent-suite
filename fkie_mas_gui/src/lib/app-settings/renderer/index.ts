@@ -1,5 +1,3 @@
-// renderer/index.ts
-
 export * from "./components/chrome";
 export { default as NumberField } from "./components/NumberField";
 export * from "./components/PersistenceGate";

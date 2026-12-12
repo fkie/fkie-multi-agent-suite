@@ -26,7 +26,7 @@ import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import semver from "semver";
-import { useSetting, useSettingsContext } from "@/lib/app-settings/renderer";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
@@ -48,6 +48,7 @@ import {
   EVENT_PROVIDER_WARNINGS,
   EVENT_SYSTEM_DIAGNOSTICS,
 } from "@/renderer/providers/eventTypes";
+import { MIN_VERSION_DAEMON } from "@/renderer/settings/definitions";
 import { CmdTypes } from "@/types";
 import { emitSelectTab } from "../../../components/layout/events";
 import { EMenuProvider } from "./OverflowMenuProvider";
@@ -122,7 +123,6 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
   const auCtx = useAutoUpdateContext();
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
-  const settingsCtx = useSettingsContext();
   const [providersActivity, setProvidersActivity] = useState(false);
   const [updated, forceUpdate] = useReducer((x) => x + 1, 0);
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
@@ -471,43 +471,43 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
       if (provider.getDaemonReleaseVersion().indexOf("unknown") > -1) {
         return true;
       }
-      return semver.gt(settingsCtx.MIN_VERSION_DAEMON, provider.getDaemonReleaseVersion());
+      return semver.gt(MIN_VERSION_DAEMON, provider.getDaemonReleaseVersion());
     } catch {
       // no output on version errors
     }
     return false;
-  }, [settingsCtx.MIN_VERSION_DAEMON, provider]);
+  }, [provider]);
 
   const isNewerVersion = useCallback((): boolean => {
     try {
-      if (semver.major(settingsCtx.MIN_VERSION_DAEMON) < semver.major(provider.getDaemonReleaseVersion())) {
+      if (semver.major(MIN_VERSION_DAEMON) < semver.major(provider.getDaemonReleaseVersion())) {
         return true;
       }
     } catch {
       // no output on version errors
     }
     return false;
-  }, [settingsCtx.MIN_VERSION_DAEMON, provider]);
+  }, [provider]);
 
   const getVersionColor = useCallback((): string => {
     try {
       if (provider.getDaemonReleaseVersion().indexOf("unknown") > -1) {
         return "grey";
       }
-      if (semver.major(settingsCtx.MIN_VERSION_DAEMON) !== semver.major(provider.getDaemonReleaseVersion())) {
+      if (semver.major(MIN_VERSION_DAEMON) !== semver.major(provider.getDaemonReleaseVersion())) {
         return "red";
       }
-      if (semver.minor(settingsCtx.MIN_VERSION_DAEMON) !== semver.minor(provider.getDaemonReleaseVersion())) {
+      if (semver.minor(MIN_VERSION_DAEMON) !== semver.minor(provider.getDaemonReleaseVersion())) {
         return "HotPink";
       }
-      if (semver.patch(settingsCtx.MIN_VERSION_DAEMON) !== semver.patch(provider.getDaemonReleaseVersion())) {
+      if (semver.patch(MIN_VERSION_DAEMON) !== semver.patch(provider.getDaemonReleaseVersion())) {
         return "orange";
       }
     } catch {
       // no output on version errors
     }
     return "grey";
-  }, [settingsCtx.MIN_VERSION_DAEMON, provider]);
+  }, [provider]);
 
   const createTableRow = useMemo(() => {
     const domainTitle = provider.rosVersion === "2" ? "ROS_DOMAIN_ID" : "Network ID";
@@ -625,7 +625,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         <TableCell style={{ padding: 0 }}>
           {isOlderVersion() && (
             <Tooltip
-              title={`daemon has older version ${provider.getDaemonReleaseVersion()}, required: ${settingsCtx.MIN_VERSION_DAEMON}, open terminal for update`}
+              title={`daemon has older version ${provider.getDaemonReleaseVersion()}, required: ${MIN_VERSION_DAEMON}, open terminal for update`}
               placement="bottom-start"
               disableInteractive
             >
@@ -649,7 +649,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
           )}
           {isNewerVersion() && (
             <Tooltip
-              title={`daemon has a newer version ${provider.getDaemonReleaseVersion()} with broken changes. This GUI requires ${settingsCtx.MIN_VERSION_DAEMON}. In case of problems, please open a terminal and downgrade the daemon version.`}
+              title={`daemon has a newer version ${provider.getDaemonReleaseVersion()} with broken changes. This GUI requires ${MIN_VERSION_DAEMON}. In case of problems, please open a terminal and downgrade the daemon version.`}
               placement="bottom-start"
               disableInteractive
             >
@@ -714,7 +714,6 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     navCtx.openTerminal,
     onProviderMenuClick,
     rosCtx.removeProvider,
-    settingsCtx.MIN_VERSION_DAEMON,
   ]);
 
   return createTableRow;

@@ -1,4 +1,3 @@
-// shared/names.ts
 export interface StorageNames {
   /** "mas" */
   slug: string;

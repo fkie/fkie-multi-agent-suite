@@ -1,4 +1,3 @@
-// preload/index.ts
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import type { StorageChangeEvent, StoreName, StoreRecord, TStorageApi } from "../shared/types";
 import { StorageEvents } from "../shared/types";

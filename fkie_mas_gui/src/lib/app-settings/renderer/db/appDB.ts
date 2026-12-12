@@ -51,6 +51,10 @@ export async function dbGetAll(
   );
 }
 
+/**
+ * Reads ONE record, but fetches the whole store first (O(n) over IPC/HTTP).
+ * Do not use in hot paths; read once with dbGetAll() and look up in memory instead.
+ */
 export async function dbGet(
   db: AppDB,
   store: StoreName,

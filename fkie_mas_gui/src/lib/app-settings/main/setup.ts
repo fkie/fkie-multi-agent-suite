@@ -1,4 +1,3 @@
-// main/setup.ts
 import { deriveNames, StorageNames } from "../shared/names";
 import { registerStorageHandlers, resolveConfigDir, StorageManager } from "./StorageManager";
 

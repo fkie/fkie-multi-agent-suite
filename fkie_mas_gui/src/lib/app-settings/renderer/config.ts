@@ -1,4 +1,3 @@
-// renderer/config.ts
 import { deriveNames, StorageNames } from "../shared/names";
 
 export interface PersistenceConfig {

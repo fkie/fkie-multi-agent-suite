@@ -389,17 +389,18 @@ export function useAppState<T>(
   const set: AppStateSetter<T> = useCallback(
     (valueOrUpdater) => {
       const newValue: T = valueOrUpdater instanceof Function ? valueOrUpdater(valueRef.current) : valueOrUpdater;
+      // Consecutive updater calls before the next render must see the latest value
+      valueRef.current = newValue;
 
       const json = serRef.current ? serRef.current.serialize(newValue) : (newValue as unknown as JSONValue);
 
       if (options?.debounce) {
-        ctx.setDebounced(namespace, key, json, options.debounceMs);
+        ctx.setDebounced(namespace, key, json, options.debounceMs, currentVersion);
       } else {
         ctx.set(namespace, key, json, currentVersion);
       }
     },
-
-    [ctx, compositeKey, options?.debounce, options?.debounceMs, currentVersion]
+    [ctx, key, namespace, options?.debounce, options?.debounceMs, currentVersion]
   );
 
   const remove = useCallback(() => ctx.remove(namespace, key), [ctx, namespace, key]);
@@ -422,7 +423,7 @@ export function useAppState<T>(
       null,
       2
     );
-  }, [value, compositeKey, currentVersion]);
+  }, [value, key, namespace, currentVersion]);
 
   /* ================ Import ================ */
 
@@ -461,7 +462,7 @@ export function useAppState<T>(
         }
 
         if (options?.debounce) {
-          ctx.setDebounced(namespace, key, rawValue, options.debounceMs);
+          ctx.setDebounced(namespace, key, rawValue, options.debounceMs, currentVersion);
         } else {
           ctx.set(namespace, key, rawValue, currentVersion);
         }

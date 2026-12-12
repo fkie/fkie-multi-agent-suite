@@ -39,7 +39,7 @@ export interface IAppStateContext {
   get: (namespace: string, key: string) => JSONValue | undefined;
   getRecord: (namespace: string, key: string) => AppStateEntry | undefined;
   set: (namespace: string, key: string, value: JSONValue, version?: number | string) => void;
-  setDebounced: (namespace: string, key: string, value: JSONValue, delayMs?: number) => void;
+  setDebounced: (namespace: string, key: string, value: JSONValue, delayMs?: number, version?: number | string) => void;
   remove: (namespace: string, key: string) => void;
   removeNamespace: (namespace: string) => Promise<void>;
   clearAll: () => Promise<void>;
@@ -220,6 +220,8 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     (namespace: string, key: string, value: JSONValue, version?: number | string): void => {
       const ck = compositeKey(namespace, key);
       const v = version ?? APP_STATE_VERSION;
+      // A pending debounced write must not overwrite this value later
+      debouncer.current.cancel(ck);
       setStateMap((prev) => ({ ...prev, [ck]: { value, version: v } }));
       forceUpdate();
 
@@ -239,9 +241,11 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
   );
 
   const setDebounced = useCallback(
-    (namespace: string, key: string, value: JSONValue, delayMs = 300): void => {
+    (namespace: string, key: string, value: JSONValue, delayMs = 300, version?: number | string): void => {
       const ck = compositeKey(namespace, key);
-      setStateMap((prev) => ({ ...prev, [ck]: { value, version: APP_STATE_VERSION } }));
+      // Same version as in set(): otherwise useAppState sees a version mismatch and migrates in a loop
+      const v = version ?? APP_STATE_VERSION;
+      setStateMap((prev) => ({ ...prev, [ck]: { value, version: v } }));
       forceUpdate();
 
       debouncer.current.schedule(
@@ -252,7 +256,7 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
             dbPut(
               dbRef.current,
               STORE.STATE,
-              { key: ck, namespace, value, version: APP_STATE_VERSION, updatedAt: Date.now() },
+              { key: ck, namespace, value, version: v, updatedAt: Date.now() },
               txRef.current
             ),
             "Persisting state"
@@ -267,6 +271,7 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
   const remove = useCallback(
     (namespace: string, key: string): void => {
       const ck = compositeKey(namespace, key);
+      debouncer.current.cancel(ck); // otherwise the pending write brings the entry back
       setStateMap((prev) => {
         const next = { ...prev };
         delete next[ck];
@@ -280,6 +285,7 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
 
   const removeNamespace = useCallback(
     async (namespace: string): Promise<void> => {
+      debouncer.current.cancelMatching((k) => k.startsWith(prefix));
       const prefix = `${namespace}:`;
       setStateMap((prev) => {
         const next: StateMap = {};
@@ -295,6 +301,7 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
   );
 
   const clearAll = useCallback(async (): Promise<void> => {
+    debouncer.current.cancelMatching(() => true);
     setStateMap({});
     forceUpdate();
     if (dbRef.current) await dbClear(dbRef.current, STORE.STATE);
@@ -334,6 +341,8 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
     async (json: string, options?: { replace?: boolean; namespace?: string }): Promise<ImportResult> => {
       if (!dbRef.current) throw new Error("Storage not ready");
 
+      const importPrefix = options?.namespace ? `${options.namespace}:` : "";
+      debouncer.current.cancelMatching((k) => k.startsWith(importPrefix));
       const result = await importToStore(dbRef.current, STORE.STATE, json, {
         replace: options?.replace,
         version: APP_STATE_VERSION,

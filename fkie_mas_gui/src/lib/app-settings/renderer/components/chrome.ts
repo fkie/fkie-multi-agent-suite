@@ -1,4 +1,3 @@
-// renderer/components/chrome.ts
 import type { Theme } from "@mui/material/styles";
 
 type ChromeResolver = (theme: Theme, base: string) => string;

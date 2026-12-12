@@ -1,4 +1,3 @@
-// renderer/components/widgets.tsx
 import React from "react";
 import type { ISettingsParam } from "../context/SettingsContext";
 import type { SettingsWidgetProps } from "./SettingsFields";

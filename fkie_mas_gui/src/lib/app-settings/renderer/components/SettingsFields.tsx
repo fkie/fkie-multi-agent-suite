@@ -196,6 +196,20 @@ function SelectField(props: SettingsFieldProps): React.JSX.Element {
 
 function FreeSoloField(props: SettingsFieldProps): React.JSX.Element {
   const { param, value, defaultValue, onChange } = props;
+  // Local draft: typed text is shown immediately, invalid input is marked but not persisted
+  const [draft, setDraft] = useState(String(value ?? ""));
+  useEffect(() => {
+    setDraft(String(value ?? ""));
+  }, [value]);
+
+  const invalid = param.isValid ? !param.isValid(draft) : false;
+
+  const commit = (text: string): void => {
+    if (text === "") return; // empty falls back to the default on blur
+    if (param.isValid && !param.isValid(text)) return;
+    onChange(param.validate ? param.validate(text) : text);
+  };
+
   return (
     <FieldShell param={param}>
       <Stack direction="row" sx={{ alignItems: "center" }}>
@@ -205,17 +219,38 @@ function FreeSoloField(props: SettingsFieldProps): React.JSX.Element {
           size="small"
           options={param.options as JSONValue[]}
           value={(value ?? "") as string}
+          inputValue={draft}
           getOptionLabel={(option) => String(option)}
           renderInput={(inputParams) => (
             <TextField
               {...inputParams}
               variant="outlined"
               size="small"
+              error={invalid}
               placeholder={param.placeholder ?? param.label}
             />
           )}
-          // Clearing the input falls back to the default value
-          onChange={(_event, newValue) => onChange((newValue ?? defaultValue ?? "") as string)}
+          // Only real typing is committed; "reset" (value changed from outside) and "clear" just update the draft
+          onInputChange={(_event, text, reason) => {
+            setDraft(text);
+            if (reason === "input") commit(text);
+          }}
+          // Selected option, Enter, or the clear button (null -> default)
+          onChange={(_event, newValue) => {
+            if (newValue === null || newValue === "") {
+              onChange(defaultValue ?? "");
+              return;
+            }
+            commit(String(newValue));
+          }}
+          onBlur={() => {
+            if (draft === "") {
+              setDraft(String(defaultValue ?? ""));
+              onChange(defaultValue ?? "");
+            } else if (invalid) {
+              setDraft(String(value ?? ""));
+            }
+          }}
         />
         <RestoreButton {...props} />
       </Stack>

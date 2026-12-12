@@ -5,7 +5,6 @@ import {
   AppDB,
   dbDelete,
   dbDeleteMany,
-  dbGet,
   dbGetAll,
   dbPut,
   dbPutMany,
@@ -23,6 +22,7 @@ import {
   ImportResult,
   importToStore,
 } from "../db/persistanceCore";
+import { validateValue } from "./validateValue";
 
 /* ======================== Constants =========================== */
 
@@ -56,7 +56,6 @@ export interface ISettingsParam {
 /* ======================== Context Interface =========================== */
 
 export interface ISettingsContext {
-  MIN_VERSION_DAEMON: string;
   changed: number;
   isReady: boolean;
   get: (key: string) => JSONValue | undefined;
@@ -73,37 +72,26 @@ export interface ISettingsContext {
 
 /* ======================== Validation =========================== */
 
-function validateValue(value: JSONValue, def: ISettingsParam): JSONValue | undefined {
-  switch (def.type) {
-    case "number":
-    case "numberX": {
-      const n = Number(value);
-      if (Number.isNaN(n)) return undefined;
-      if (def.min !== undefined && n < def.min) return undefined;
-      if (def.max !== undefined && n > def.max) return undefined;
-      return n;
-    }
-    case "boolean":
-      if (typeof value === "boolean") return value;
-      if (value === "true") return true;
-      if (value === "false") return false;
-      return undefined;
-    case "string":
-      if (typeof value !== "string") return undefined;
-      if (def.options && !def.freeSolo && !(def.options as JSONValue[]).includes(value)) return undefined;
-      break;
-    case "string[]":
-      if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return undefined;
-      break;
-    case "none":
-    case "button":
-      break;
-  }
+export type SettingsDefinitions = Record<string, ISettingsParam>;
 
-  let result = value;
-  if (def.validate) result = def.validate(value);
-  if (def.isValid && !def.isValid(result)) return undefined;
-  return result;
+const META_PREFIX = "__meta:";
+const META_MIGRATED = "__meta:migrated";
+
+const isDefault = (defs: SettingsDefinitions, key: string, value: JSONValue): boolean =>
+  JSON.stringify(value) === JSON.stringify(defs[key]?.default);
+
+/** Records -> config object (unknown keys and meta records are dropped). */
+function toConfig(records: StoreRecord[], defs: SettingsDefinitions): JSONObject {
+  const loaded: JSONObject = {};
+  for (const rec of records) {
+    if (rec.key.startsWith(META_PREFIX) || !(rec.key in defs)) continue;
+    loaded[rec.key] = rec.value;
+  }
+  return loaded;
+}
+
+async function loadConfig(db: AppDB, tx: ITransformer, defs: SettingsDefinitions): Promise<JSONObject> {
+  return toConfig(await dbGetAll(db, STORE.SETTINGS, tx), defs);
 }
 
 function computeChanges(prev: JSONObject, next: JSONObject): string[] {
@@ -115,30 +103,25 @@ function computeChanges(prev: JSONObject, next: JSONObject): string[] {
   return changed;
 }
 
-export type SettingsDefinitions = Record<string, ISettingsParam>;
-
-export interface SettingsProviderProps {
-  children: React.ReactNode;
-  /** App specific definitions. Must be a stable reference (module constant). */
-  definitions: SettingsDefinitions;
-  /** Format version stored with each record */
-  version?: number;
-  transformer?: ITransformer;
-}
-
-// former module functions get the definitions as parameter
-const isDefault = (defs: SettingsDefinitions, key: string, value: JSONValue): boolean =>
-  JSON.stringify(value) === JSON.stringify(defs[key]?.default);
-
-/* ======================== Provider =========================== */
-
-async function loadConfig(db: AppDB, tx: ITransformer, defs: SettingsDefinitions): Promise<JSONObject> {
-  const loaded: JSONObject = {};
-  for (const rec of await dbGetAll(db, STORE.SETTINGS, tx)) {
-    if (rec.key.startsWith("__meta:") || !(rec.key in defs)) continue;
-    loaded[rec.key] = rec.value;
+/** One-time import of the old localStorage config, then the meta flag is written. */
+async function migrateLegacyLocalStorage(db: AppDB, tx: ITransformer, defs: SettingsDefinitions): Promise<void> {
+  const lsKey = getPersistenceConfig().legacy?.localStorageSettingsKey;
+  const rawEntry = lsKey ? window.localStorage.getItem(lsKey) : null;
+  if (lsKey && rawEntry) {
+    const parsed = defaultMigrationParser(rawEntry);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const records: StoreRecord[] = [];
+      for (const [k, v] of Object.entries(parsed as JSONObject)) {
+        if (!(k in defs) || v === null || v === undefined) continue;
+        const validated = validateValue(v, defs[k]);
+        if (validated === undefined || isDefault(defs, k, validated)) continue;
+        records.push({ key: k, value: validated, version: SETTINGS_VERSION, updatedAt: Date.now() });
+      }
+      if (records.length > 0) await dbPutMany(db, STORE.SETTINGS, records, tx);
+      window.localStorage.removeItem(lsKey);
+    }
   }
-  return loaded;
+  await dbPut(db, STORE.SETTINGS, { key: META_MIGRATED, value: Date.now(), updatedAt: Date.now() });
 }
 
 export const SettingsContext = createContext<ISettingsContext | null>(null);
@@ -151,18 +134,28 @@ interface Props {
 }
 
 export function SettingsProvider({ children, definitions, transformer }: Props): React.ReactElement {
-  const MIN_VERSION_DAEMON = "5.13.0";
   const tx = transformer ?? identityTransformer;
   const txRef = useRef(tx);
   txRef.current = tx;
 
   const [config, setConfig] = useState<JSONObject>({});
+  // Always the latest config, also between two renders: consecutive set() calls in one tick must not lose updates
+  const configRef = useRef<JSONObject>({});
   const [isReady, setIsReady] = useState(false);
   const [changed, setChanged] = useState(0);
   const forceUpdate = useCallback(() => setChanged((c) => c + 1), []);
 
   const dbRef = useRef<AppDB | null>(null);
   const debouncer = useRef(new DebounceManager());
+
+  const applyConfig = useCallback(
+    (next: JSONObject): void => {
+      configRef.current = next;
+      setConfig(next);
+      forceUpdate();
+    },
+    [forceUpdate]
+  );
 
   /* ================ Init ================ */
 
@@ -177,39 +170,20 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
         if (cancelled) return;
         dbRef.current = db;
 
-        // Auto-migrate localStorage
-        const meta = await dbGet(db, STORE.SETTINGS, "__meta:migrated");
-        if (!meta) {
-          const lsKey = getPersistenceConfig().legacy?.localStorageSettingsKey;
-          const rawEntry = lsKey ? window.localStorage.getItem(lsKey) : null;
-          if (rawEntry) {
-            const parsed = defaultMigrationParser(rawEntry);
-            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-              const bulk = parsed as JSONObject;
-              const records: StoreRecord[] = [];
-              for (const [k, v] of Object.entries(bulk)) {
-                if (!(k in definitions) || v === null || v === undefined) continue;
-                const validated = validateValue(v, definitions[k]);
-                if (validated === undefined || isDefault(definitions, k, validated)) continue;
-                records.push({ key: k, value: validated, version: SETTINGS_VERSION, updatedAt: Date.now() });
-              }
-              if (records.length > 0) await dbPutMany(db, STORE.SETTINGS, records, txRef.current);
-              if (lsKey) window.localStorage.removeItem(lsKey);
-            }
-          }
-          await dbPut(db, STORE.SETTINGS, { key: "__meta:migrated", value: Date.now(), updatedAt: Date.now() });
+        // One read is enough: the records also tell whether the legacy migration was already done
+        let records = await dbGetAll(db, STORE.SETTINGS, txRef.current);
+        if (!records.some((r) => r.key === META_MIGRATED)) {
+          await migrateLegacyLocalStorage(db, txRef.current, definitions);
+          records = await dbGetAll(db, STORE.SETTINGS, txRef.current);
         }
-
-        loaded = await loadConfig(db, txRef.current, definitions);
         if (cancelled) return;
+        loaded = toConfig(records, definitions);
 
         // changes made by other windows / browser clients
         unsubscribe = dbSubscribe(db, STORE.SETTINGS, () => {
           loadConfig(db, txRef.current, definitions)
-            .then((config) => {
-              if (cancelled) return;
-              setConfig(config);
-              forceUpdate();
+            .then((reloaded) => {
+              if (!cancelled) applyConfig(reloaded);
             })
             .catch((error) => console.error("[SettingsContext] Reload failed:", error));
         });
@@ -220,7 +194,7 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
       }
 
       if (!cancelled) {
-        setConfig(loaded);
+        applyConfig(loaded);
         setIsReady(true);
       }
     })();
@@ -229,19 +203,19 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
       cancelled = true;
       unsubscribe?.();
     };
-  }, [forceUpdate, definitions]);
+  }, [definitions, applyConfig]);
 
   /* ================ Persist helpers ================ */
 
-  async function persist(newConfig: JSONObject, changedKeys: string[]): Promise<void> {
+  const persist = useCallback(async (next: JSONObject, changedKeys: string[]): Promise<void> => {
     const db = dbRef.current;
     if (!db || changedKeys.length === 0) return;
 
     const toPut: StoreRecord[] = [];
     const toDelete: string[] = [];
     for (const key of changedKeys) {
-      if (key in newConfig) {
-        toPut.push({ key, value: newConfig[key], version: SETTINGS_VERSION, updatedAt: Date.now() });
+      if (key in next) {
+        toPut.push({ key, value: next[key], version: SETTINGS_VERSION, updatedAt: Date.now() });
       } else {
         toDelete.push(key);
       }
@@ -253,7 +227,21 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
     } catch (error) {
       console.error("[SettingsContext] Persisting settings failed:", error);
     }
-  }
+  }, []);
+
+  /**
+   * Apply a new config and persist the difference.
+   * `forcedKeys`: keys that must be written even if memory is unchanged
+   * (a cancelled debounced write may not be on disk yet).
+   */
+  const commit = useCallback(
+    (prev: JSONObject, next: JSONObject, forcedKeys: string[] = []): void => {
+      const keys = [...new Set([...computeChanges(prev, next), ...forcedKeys])];
+      applyConfig(next);
+      void persist(next, keys);
+    },
+    [applyConfig, persist]
+  );
 
   /* ================ Public API ================ */
 
@@ -266,9 +254,7 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
     [config, definitions]
   );
 
-  const getChangedCount = useCallback((): number => {
-    return Object.keys(config).length;
-  }, [config]);
+  const getChangedCount = useCallback((): number => Object.keys(config).length, [config]);
 
   const getDefault = useCallback(
     (key: string): JSONValue | undefined => {
@@ -280,12 +266,24 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
 
   const set = useCallback(
     (key: string, value: JSONValue): void => {
-      if (!definitions[key]) throw new Error(`Setting "${key}" not found.`);
+      const def = definitions[key];
+      if (!def) throw new Error(`Setting "${key}" not found.`);
 
-      const next: JSONObject = { ...config, [key]: value };
+      // Central validation: widgets do not have to validate on their own
+      const validated = validateValue(value, def);
+      if (validated === undefined) {
+        console.warn(`[SettingsContext] Rejected invalid value for "${key}":`, value);
+        return;
+      }
+
+      // A pending debounced write must not overwrite this value later
+      const hadPending = debouncer.current.cancel(key);
+
+      const prev = configRef.current;
+      const next: JSONObject = { ...prev, [key]: validated };
 
       // Run side-effect callbacks
-      definitions[key].cb?.(
+      def.cb?.(
         (attr) => (attr in next ? next[attr] : definitions[attr]?.default),
         (attr, val) => {
           next[attr] = val;
@@ -297,36 +295,37 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
         if (definitions[k] && isDefault(definitions, k, v)) delete next[k];
       }
 
-      const changed = computeChanges(config, next);
-      setConfig(next);
-      forceUpdate();
-      void persist(next, changed);
+      commit(prev, next, hadPending ? [key] : []);
     },
-    [config, forceUpdate, definitions]
+    [definitions, commit]
   );
 
   const setDebounced = useCallback(
     (key: string, value: JSONValue, delayMs = 300): void => {
-      if (!definitions[key]) throw new Error(`Setting "${key}" not found.`);
+      const def = definitions[key];
+      if (!def) throw new Error(`Setting "${key}" not found.`);
 
-      setConfig((prev) => {
-        const next = { ...prev, [key]: value };
-        if (isDefault(definitions, key, value)) delete next[key];
-        return next;
-      });
-      forceUpdate();
+      const validated = validateValue(value, def);
+      if (validated === undefined) {
+        console.warn(`[SettingsContext] Rejected invalid value for "${key}":`, value);
+        return;
+      }
+
+      const next: JSONObject = { ...configRef.current, [key]: validated };
+      if (isDefault(definitions, key, validated)) delete next[key];
+      applyConfig(next);
 
       debouncer.current.schedule(
         key,
         () => {
           const db = dbRef.current;
           if (!db) return;
-          const write = isDefault(definitions, key, value)
+          const write = isDefault(definitions, key, validated)
             ? dbDelete(db, STORE.SETTINGS, key)
             : dbPut(
                 db,
                 STORE.SETTINGS,
-                { key, value, version: SETTINGS_VERSION, updatedAt: Date.now() },
+                { key, value: validated, version: SETTINGS_VERSION, updatedAt: Date.now() },
                 txRef.current
               );
           write.catch((error) => console.error("[SettingsContext] Persisting setting failed:", error));
@@ -334,18 +333,21 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
         delayMs
       );
     },
-    [forceUpdate, definitions]
+    [definitions, applyConfig]
   );
 
   const resetToDefault = useCallback(
     (key: string): void => {
-      if (!definitions[key]) throw new Error(`Setting "${key}" not found.`);
+      const def = definitions[key];
+      if (!def) throw new Error(`Setting "${key}" not found.`);
 
-      const next = { ...config };
+      const hadPending = debouncer.current.cancel(key);
+      const prev = configRef.current;
+      const next = { ...prev };
       delete next[key];
 
       // Run callback with default
-      definitions[key].cb?.(
+      def.cb?.(
         (attr) => (attr in next ? next[attr] : definitions[attr]?.default),
         (attr, val) => {
           if (!isDefault(definitions, attr, val)) next[attr] = val;
@@ -353,52 +355,53 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
         }
       );
 
-      const changed = computeChanges(config, next);
-      setConfig(next);
-      forceUpdate();
-      void persist(next, changed);
+      commit(prev, next, hadPending ? [key] : []);
     },
-    [config, forceUpdate, definitions]
+    [definitions, commit]
   );
 
   const resetAll = useCallback(async (): Promise<void> => {
+    debouncer.current.cancelMatching(() => true);
     if (dbRef.current) {
       // Keep meta keys
       const all = await dbGetAll(dbRef.current, STORE.SETTINGS);
-      const toDelete = all.filter((r) => !r.key.startsWith("__meta:")).map((r) => r.key);
+      const toDelete = all.filter((r) => !r.key.startsWith(META_PREFIX)).map((r) => r.key);
       if (toDelete.length > 0) await dbDeleteMany(dbRef.current, STORE.SETTINGS, toDelete);
     }
-    setConfig({});
-    forceUpdate();
-  }, [forceUpdate]);
+    applyConfig({});
+  }, [applyConfig]);
 
   const exportSettings = useCallback(async (): Promise<string> => {
-    if (!dbRef.current)
+    if (!dbRef.current) {
       return JSON.stringify(
         {
           _meta: {
             type: "settings",
             version: SETTINGS_VERSION,
             exportedAt: new Date().toISOString(),
-            appVersion: getPersistenceConfig().appVersion,
+            appVersion: getPersistenceConfig().appVersion ?? "unknown",
           },
-          data: config,
+          data: configRef.current,
         },
         null,
         2
       );
+    }
     return exportFromStore(
       dbRef.current,
       STORE.SETTINGS,
       SETTINGS_VERSION,
       txRef.current,
-      (r) => !r.key.startsWith("__meta:")
+      (r) => !r.key.startsWith(META_PREFIX)
     );
-  }, [config]);
+  }, []);
 
   const importSettings = useCallback(
     async (json: string): Promise<ImportResult> => {
       if (!dbRef.current) throw new Error("DB not ready");
+
+      // Pending writes would overwrite the imported values
+      debouncer.current.cancelMatching(() => true);
 
       const result = await importToStore(dbRef.current, STORE.SETTINGS, json, {
         replace: true,
@@ -412,15 +415,10 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
         },
       });
 
-      // Reload
-      // Reload
-      const loaded = await loadConfig(dbRef.current, txRef.current, definitions);
-      setConfig(loaded);
-      forceUpdate();
-
+      applyConfig(await loadConfig(dbRef.current, txRef.current, definitions));
       return result;
     },
-    [forceUpdate, definitions]
+    [definitions, applyConfig]
   );
 
   const getParamList = useCallback(
@@ -432,7 +430,6 @@ export function SettingsProvider({ children, definitions, transformer }: Props):
 
   const ctx = useMemo<ISettingsContext>(
     () => ({
-      MIN_VERSION_DAEMON,
       changed,
       isReady,
       get,
