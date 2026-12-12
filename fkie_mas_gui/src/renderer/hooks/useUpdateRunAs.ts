@@ -1,7 +1,6 @@
 import { useMemo } from "react";
-
+import { useAppState } from "@/lib/app-settings/renderer";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
-import { useAppState } from "@/renderer/hooks/useAppState";
 
 // valid unix user names, prevents shell injection in the copied command
 export const USER_NAME_REGEX = /^[a-z_][a-z0-9_-]{0,31}$/i;

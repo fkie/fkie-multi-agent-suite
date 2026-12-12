@@ -1,37 +1,8 @@
+import { claimKeys, createMatrixWidget, MatrixDef, type SettingsWidget, SliderWidget } from "@app-settings/renderer";
 import React from "react";
-import { ISettingsParam } from "@/renderer/context/SettingsContext";
-import FontSizeWidget from "./FontSizeWidget";
-import { SettingsWidgetProps } from "./SettingsFields";
-import SettingsMatrix, { MatrixDef } from "./SettingsMatrix";
+
 import ThemeSettings from "./ThemeSettings";
 import ThemeSettingsFolder from "./ThemeSettingsFolder";
-
-export interface SettingsWidget {
-  id: string;
-  /** The widget decides which params it renders */
-  claims: (name: string, param: ISettingsParam) => boolean;
-  /** Additional search terms; a match shows all params of the widget */
-  keywords?: string[];
-  component: React.ComponentType<SettingsWidgetProps>;
-}
-
-/* ======================== Helpers =========================== */
-
-function claimKeys(keys: string[]): SettingsWidget["claims"] {
-  const set = new Set(keys);
-  return (name) => set.has(name);
-}
-
-/** Widget factory: claimed keys are derived from the matrix cells */
-function createMatrixWidget(id: string, def: MatrixDef, keywords?: string[]): SettingsWidget {
-  const keys = def.rows.flatMap((row) => Object.values(row.cells));
-  return {
-    id,
-    claims: claimKeys(keys),
-    keywords,
-    component: (props) => <SettingsMatrix def={def} {...props} />,
-  };
-}
 
 /* ======================== Widgets =========================== */
 
@@ -85,11 +56,6 @@ export const SETTINGS_WIDGETS: SettingsWidget[] = [
     id: "fontSize",
     claims: claimKeys(["fontSize", "fontSizeTerminal"]),
     keywords: ["font", "text", "size"], // optional: extra search terms
-    component: FontSizeWidget,
+    component: SliderWidget,
   },
 ];
-
-/** Returns the widget responsible for a param (undefined = standard rendering) */
-export function findWidget(name: string, param: ISettingsParam): SettingsWidget | undefined {
-  return SETTINGS_WIDGETS.find((widget) => widget.claims(name, param));
-}

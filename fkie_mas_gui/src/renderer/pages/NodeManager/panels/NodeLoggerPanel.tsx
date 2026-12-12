@@ -18,9 +18,8 @@ import {
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import SearchBar from "@/renderer/components/UI/SearchBar";
+import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LoggerConfig, LogLevelType, RosNode } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_NODES } from "@/renderer/providers/eventTypes";
 import { findIn } from "@/renderer/utils/index";

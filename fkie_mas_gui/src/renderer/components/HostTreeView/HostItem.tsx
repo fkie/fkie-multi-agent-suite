@@ -19,10 +19,10 @@ import {
 } from "@mui/x-tree-view";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosNodeStatus } from "@/renderer/models";
 import { TEventDiagnostics } from "@/renderer/providers/events";
 import { EVENT_SYSTEM_DIAGNOSTICS } from "@/renderer/providers/eventTypes";

@@ -20,10 +20,10 @@ import { treeItemClasses } from "@mui/x-tree-view";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { FileIcon } from "react-file-icon";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { emitFilterNodes, emitKillNodes, emitShowScreens } from "@/renderer/components/layout/events";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import {
   DiagnosticLevel,
   getFileExtension,

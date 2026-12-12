@@ -4,16 +4,15 @@ import TypeSpecimenIcon from "@mui/icons-material/TypeSpecimen";
 import { Alert, AlertTitle, Box, IconButton, Stack, ToggleButton, Tooltip } from "@mui/material";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
+import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { ParameterRootTree } from "@/renderer/components/ParameterTreeView";
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
-import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosNodeStatus, RosParameter } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import { EventProviderRosNodes } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_ROS_NODES } from "@/renderer/providers/eventTypes";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 
 type TRootData = {
   provider: Provider;

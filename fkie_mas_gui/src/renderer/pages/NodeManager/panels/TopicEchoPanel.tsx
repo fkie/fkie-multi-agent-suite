@@ -25,13 +25,11 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { v4 as uuid } from "uuid";
+import { SearchBar, useAppState, useSetting } from "@/lib/app-settings/renderer";
 import { Tag } from "@/renderer/components/UI";
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosQos, SubscriberFilter, TSubscriberEventExt } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import { EventProviderSubscriberEvent } from "@/renderer/providers/events";

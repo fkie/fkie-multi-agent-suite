@@ -6,7 +6,9 @@
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
     "src/types/**/*.ts",
-    "src/preload/**/*.d.ts"
+    "src/preload/**/*.d.ts",
+    "src/lib/app-settings/renderer/**/*",
+    "src/lib/app-settings/shared/**/*"
   ],
   "compilerOptions": {
     "composite": true,
@@ -14,7 +16,8 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@app-settings/*": ["./src/lib/app-settings/*"]
     },
     "types": ["vite/client"],
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.web.tsbuildinfo"

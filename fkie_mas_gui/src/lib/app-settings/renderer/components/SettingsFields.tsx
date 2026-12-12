@@ -16,9 +16,9 @@ import {
   Typography,
 } from "@mui/material";
 import React, { useEffect, useState } from "react";
-import { ISettingsParam } from "@/renderer/context/SettingsContext";
-import { JSONValue } from "@/types";
-import NumberField from "../UI/NumberField";
+import { JSONValue } from "../../shared";
+import { ISettingsParam } from "../context/SettingsContext";
+import NumberField from "./NumberField";
 
 export interface SettingsEntry {
   name: string;

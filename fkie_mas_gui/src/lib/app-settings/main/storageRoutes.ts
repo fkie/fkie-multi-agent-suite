@@ -2,7 +2,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import log from "electron-log";
 import express, { type NextFunction, type Request, type Response, Router } from "express";
 import RateLimit from "express-rate-limit";
-import { StorageChangeEvent } from "@/types";
+import { StorageNames } from "../shared/names";
+import { StorageChangeEvent } from "../shared/types";
 import { StorageError, StorageManager } from "./StorageManager";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
@@ -22,9 +23,9 @@ const MIN_TOKEN_LENGTH = 8;
  * The token is optional. Priority: command line argument, then MAS_API_TOKEN.
  * Without a token the storage API is open.
  */
-export function resolveApiToken(cliToken?: string): ApiTokenInfo {
+export function resolveApiToken(names: StorageNames, cliToken?: string): ApiTokenInfo {
   const fromCli = cliToken?.trim();
-  const fromEnv = process.env.MAS_API_TOKEN?.trim();
+  const fromEnv = process.env[names.apiTokenEnv]?.trim();
   const token = fromCli || fromEnv || null;
   if (token && token.length < MIN_TOKEN_LENGTH) {
     log.warn(`The API token is very short (< ${MIN_TOKEN_LENGTH} characters), use a longer one`);
@@ -35,12 +36,17 @@ export function resolveApiToken(cliToken?: string): ApiTokenInfo {
 
 const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
 
+export interface StorageRouterOptions {
+  token: string | null;
+  loopbackOnly: boolean;
+}
+
 /**
  * @param token        Required access token, null = no token
  * @param loopbackOnly The server listens on loopback only: without a token, only loopback host
  *                     names are accepted (protects against DNS rebinding)
  */
-export function createStorageRouter(manager: StorageManager, token: string | null, loopbackOnly: boolean): Router {
+export function createStorageRouter(manager: StorageManager, { token, loopbackOnly }: StorageRouterOptions): Router {
   const router = Router();
   const expected = token ? sha256(token) : null;
   const clients = new Set<Response>();

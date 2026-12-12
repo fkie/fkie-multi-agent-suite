@@ -6,15 +6,14 @@ import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
+import { useAppState, useSetting } from "@/lib/app-settings/renderer";
 import ServiceDetailsItem from "@/renderer/components/NodeDetails/ServiceDetailsItem";
 import { default as TopicDetailsItem } from "@/renderer/components/NodeDetails/TopicDetailsItem";
 import { getDiagnosticStyle } from "@/renderer/components/UI/Colors";
 import CopyButton from "@/renderer/components/UI/CopyButton";
 import Tag from "@/renderer/components/UI/Tag";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import {
   getDiagnosticLevelName,
   getFileName,

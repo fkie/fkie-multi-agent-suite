@@ -25,11 +25,10 @@ import {
 import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import JsonView from "react18-json-view";
-import SearchBar from "@/renderer/components/UI/SearchBar";
+import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LaunchCallService, rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import InputElements from "./MessageDialogPanel/InputElements";

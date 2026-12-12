@@ -20,12 +20,11 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { IDisposable, ITerminalOptions, Terminal as XTerminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import React from "react";
-
-import { BUTTON_LOCATIONS, ISettingsContext } from "@/renderer/context/SettingsContext";
+import { ISettingsContext, SearchBar } from "@/lib/app-settings/renderer";
 import { TCmdTerminal } from "@/renderer/providers";
 import Provider from "@/renderer/providers/Provider";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 import { CmdType, CmdTypes } from "@/types";
-import SearchBar from "../UI/SearchBar";
 import { LineNumberHighlighter } from "./LineNumberHighlighter";
 
 enum Command {

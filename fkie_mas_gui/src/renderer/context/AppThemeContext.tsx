@@ -1,9 +1,8 @@
 import React, { createContext, useCallback, useContext, useMemo } from "react";
-import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { useAppStateContext, useSetting } from "@/lib/app-settings/renderer";
+import { JSONValue } from "@/lib/app-settings/shared";
 import { BUILTIN_THEME_IDS, BUILTIN_THEMES, MAS_DARK_THEME, MAS_LIGHT_THEME } from "@/renderer/themes/builtinThemes";
 import { AppTheme, ThemeValidationError, validateAppTheme } from "@/renderer/themes/cosmicTheme";
-import { JSONValue } from "@/types";
 import { usePrefersDark } from "../hooks/usePrefersDark";
 
 /* ======================== Constants =========================== */

@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useRef } from "react";
-import { AppStateContext } from "@/renderer/context/AppStateContext";
-import { MigrationEntry } from "@/renderer/db/persistanceCore";
-import { JSONValue } from "@/types";
+import { JSONValue } from "../../shared";
+import { AppStateContext } from "../context/AppStateContext";
+import { MigrationEntry } from "../db/persistanceCore";
 
 /* ======================== Types =========================== */
 

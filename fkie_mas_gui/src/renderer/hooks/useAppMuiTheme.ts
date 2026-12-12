@@ -1,6 +1,6 @@
 import { Theme } from "@mui/material/styles";
 import { useMemo } from "react";
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { buildMuiTheme } from "@/renderer/themes/buildMuiTheme";
 import { MAS_DARK_THEME } from "@/renderer/themes/builtinThemes";
 import { useAppThemeContext } from "../context/AppThemeContext";

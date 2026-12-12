@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-
+import { useSetting } from "@/lib/app-settings/renderer";
+import { JSONObject } from "@/lib/app-settings/shared";
 import { emitStateError, emitStateInfo, emitStateSuccess, emitStateWarn } from "@/renderer/components/layout/events";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
-import { JSONObject, TResult } from "@/types";
-import { useSetting } from "../hooks/useSetting";
+import { TResult } from "@/types";
 
 const MAX_LOGS = 500;
 const FLUSH_INTERVAL_MS = 100;

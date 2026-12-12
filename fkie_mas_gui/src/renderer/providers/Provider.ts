@@ -1,10 +1,11 @@
 import { emitCustomEvent } from "react-custom-events";
+import { ISettingsContext } from "@/lib/app-settings/renderer";
+import { JSONObject } from "@/lib/app-settings/shared";
 import {
   CmdType,
   CmdTypes,
   envEntryToExportStr,
   envEntryToStr,
-  JSONObject,
   TEnvEntry,
   TResult,
   TResultData,
@@ -13,7 +14,6 @@ import {
 } from "@/types";
 import { TResultParam } from "@/types/TResultParam";
 import { DEFAULT_BUG_TEXT, ILoggingActions } from "../context/LoggingContext";
-import { getDefaultPortFromRos, ISettingsContext } from "../context/SettingsContext";
 import {
   ActionEvent,
   ActionGoalRequest,
@@ -61,6 +61,7 @@ import {
 } from "../models";
 import { parseDiagnostics } from "../models/Diagnostics";
 import { envFromSystemEnv } from "../models/ProviderLaunchConfiguration";
+import { getDefaultPortFromRos } from "../settings/definitions";
 import { delay, generateUniqueId } from "../utils";
 import ConnectionState from "./ConnectionState";
 import {

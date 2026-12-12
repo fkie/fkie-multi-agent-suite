@@ -1,7 +1,6 @@
 import { useCallback, useContext } from "react";
-
-import { ISettingsContext, SettingsContext } from "@/renderer/context/SettingsContext";
-import { JSONValue } from "@/types";
+import { JSONValue } from "../../shared";
+import { ISettingsContext, SettingsContext } from "../context/SettingsContext";
 
 export interface UseSettingOptions {
   debounce?: boolean;

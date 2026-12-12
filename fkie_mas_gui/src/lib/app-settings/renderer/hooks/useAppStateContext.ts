@@ -1,6 +1,5 @@
 import { useContext } from "react";
-
-import { AppStateContext, IAppStateContext } from "@/renderer/context/AppStateContext";
+import { AppStateContext, IAppStateContext } from "../context/AppStateContext";
 
 /**
  * Direct access to the full AppState context API.

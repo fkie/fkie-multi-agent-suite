@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { ThemeValidationError } from "@/renderer/themes/cosmicTheme";
 import { parseThemeText, readThemeFiles, readThemeFolder, ThemeSource } from "@/renderer/themes/themeIO";
 import { useAppThemeContext } from "../context/AppThemeContext";

@@ -2,9 +2,9 @@ import { Box, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 
 /**
  * Information about a ROS node providing an action.

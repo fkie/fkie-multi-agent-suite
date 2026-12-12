@@ -6,9 +6,8 @@ import UpgradeIcon from "@mui/icons-material/Upgrade";
 import { CircularProgress, IconButton, Link, NativeSelect, Stack, Tooltip, Typography } from "@mui/material";
 import { editor } from "monaco-editor";
 import React, { ForwardedRef, useCallback, useEffect, useMemo, useState } from "react";
-
+import { useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { getFileAbb, getFileName, LaunchIncludedFile } from "@/renderer/models";
 import { fileFromUriPath } from "@/renderer/monaco/utils";
 import { TFileRange, TLaunchArg } from "@/types";

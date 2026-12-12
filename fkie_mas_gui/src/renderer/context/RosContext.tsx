@@ -2,6 +2,7 @@ import { SnackbarKey, useSnackbar } from "notistack";
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emitCustomEvent, useCustomEventListener } from "react-custom-events";
 import { ConnectConfig } from "ssh2";
+import { useSetting, useSettingsContext } from "@/lib/app-settings/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import {
   colorFromHostname,
@@ -10,7 +11,6 @@ import {
   RestartNodesAlertComponent,
 } from "@/renderer/components/UI";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import {
   getFileName,
   LaunchArgument,
@@ -52,10 +52,9 @@ import Provider from "@/renderer/providers/Provider";
 import { TResult, TRosInfo, TSystemInfo } from "@/types";
 import LaunchFileModal from "../components/LaunchFileModal/LaunchFileModal";
 import { emitCloseComponent, emitOpenComponent } from "../components/layout/events";
-import { useSetting } from "../hooks/useSetting";
 import { TProviderLaunchParams } from "../models/ProviderLaunchConfiguration";
+import { getDefaultPortFromRos, LAUNCH_FILE_EXTENSIONS } from "../settings/definitions";
 import { useLoggingActions } from "./LoggingContext";
-import { getDefaultPortFromRos, LAUNCH_FILE_EXTENSIONS } from "./SettingsContext";
 
 // ─────────────────────────────────────────────
 // Types

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { useAppState } from "@/renderer/hooks/useAppState";
-import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
-import { JSONValue, TRosMessageStruct } from "@/types";
+import { useAppState, useAppStateContext } from "@/lib/app-settings/renderer";
+import { JSONValue } from "@/lib/app-settings/shared";
+import { TRosMessageStruct } from "@/types";
 
 /* ======================== Types =========================== */
 

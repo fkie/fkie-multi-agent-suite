@@ -6,9 +6,8 @@ import { Box, Stack } from "@mui/material";
 import { SimpleTreeView } from "@mui/x-tree-view";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
+import { useSetting } from "@/lib/app-settings/renderer";
 import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosNode, RosParameter } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import { TParamListResult } from "@/renderer/providers/Provider";

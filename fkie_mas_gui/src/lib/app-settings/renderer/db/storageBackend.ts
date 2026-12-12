@@ -1,4 +1,5 @@
-import { STORE_NAMES, StorageChangeEvent, StoreName, StoreRecord, TStorageApi } from "@/types";
+import type { StorageNames } from "../../shared";
+import { STORE_NAMES, StorageChangeEvent, StoreName, StoreRecord, TStorageApi } from "../../shared/types";
 
 declare global {
   interface Window {
@@ -54,31 +55,30 @@ class IpcBackend implements IStorageBackend {
 /* ======================== Browser (HTTP + SSE) =========================== */
 
 const API = "/api/storage";
-const TOKEN_KEY = "mas.apiToken";
 const RECONNECT_MS = 3000;
 
 class AuthRequiredError extends Error {}
 
-function storeToken(token: string): void {
+function storeToken(key: string, token: string): void {
   try {
-    window.localStorage.setItem(TOKEN_KEY, token);
+    window.localStorage.setItem(key, token);
   } catch {
     // storage not available: the token is kept in memory only
   }
 }
 
 /** Token from "?token=..." (removed from the address bar) or from a previous visit. */
-function initialToken(): string | null {
+function initialToken(key: string): string | null {
   const url = new URL(window.location.href);
   const fromUrl = url.searchParams.get("token");
   if (fromUrl) {
-    storeToken(fromUrl);
+    storeToken(key, fromUrl);
     url.searchParams.delete("token");
     window.history.replaceState(null, "", url.toString());
     return fromUrl;
   }
   try {
-    return window.localStorage.getItem(TOKEN_KEY);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
@@ -86,8 +86,7 @@ function initialToken(): string | null {
 
 class HttpBackend implements IStorageBackend {
   readonly kind = "http";
-
-  private token: string | null = initialToken();
+  private token: string | null;
   private auth: Promise<void> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly listeners = new Set<StoreChangeListener>();
@@ -95,6 +94,10 @@ class HttpBackend implements IStorageBackend {
   private connecting = false;
   private needsResync = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(private readonly tokenKey: string) {
+    this.token = initialToken(tokenKey);
+  }
 
   /* ---------- requests ---------- */
 
@@ -117,7 +120,7 @@ class HttpBackend implements IStorageBackend {
       const entered = window.prompt("Access token of the MAS server:")?.trim();
       if (!entered) throw new AuthRequiredError("Access token required");
       this.token = entered;
-      storeToken(entered);
+      storeToken(this.tokenKey, entered);
       return this.fetchJson(route, init, false);
     }
     if (response.status === 401) throw new AuthRequiredError("Access token rejected");
@@ -244,6 +247,6 @@ class HttpBackend implements IStorageBackend {
   }
 }
 
-export function createStorageBackend(): IStorageBackend {
-  return window.storageApi ? new IpcBackend(window.storageApi) : new HttpBackend();
+export function createStorageBackend(names: StorageNames): IStorageBackend {
+  return window.storageApi ? new IpcBackend(window.storageApi) : new HttpBackend(names.tokenStorageKey);
 }

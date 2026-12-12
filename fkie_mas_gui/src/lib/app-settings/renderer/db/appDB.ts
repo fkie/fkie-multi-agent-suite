@@ -1,4 +1,5 @@
-import { JSONValue, STORE, StoreName, StoreRecord } from "@/types";
+import { JSONValue, STORE, StoreName, StoreRecord } from "../../shared/types";
+import { getPersistenceConfig } from "../config";
 import { migrateFromIndexedDb } from "./legacyMigration";
 import { createStorageBackend, IStorageBackend } from "./storageBackend";
 
@@ -30,8 +31,9 @@ let dbPromise: Promise<AppDB> | null = null;
 
 export function initDB(): Promise<AppDB> {
   if (!dbPromise) {
-    const backend = createStorageBackend();
-    dbPromise = migrateFromIndexedDb(backend).then(() => ({ backend }));
+    const cfg = getPersistenceConfig();
+    const backend = createStorageBackend(cfg.names);
+    dbPromise = migrateFromIndexedDb(backend, cfg.legacy?.indexedDbName).then(() => ({ backend }));
   }
   return dbPromise;
 }

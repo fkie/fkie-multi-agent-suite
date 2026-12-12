@@ -1,9 +1,8 @@
 import HistoryIcon from "@mui/icons-material/History";
 import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { useCallback } from "react";
-
+import { useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import StyledRootTreeItem from "./StyledRootTreeItem";
 
 interface HistoryGroupItemProps {

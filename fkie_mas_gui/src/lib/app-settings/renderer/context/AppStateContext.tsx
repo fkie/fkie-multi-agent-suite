@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { JSONValue } from "../../shared/types";
+import { getPersistenceConfig } from "../config";
 import {
   AppDB,
   dbClear,
@@ -11,7 +13,7 @@ import {
   identityTransformer,
   initDB,
   STORE,
-} from "@/renderer/db/appDB";
+} from "../db/appDB";
 import {
   DebounceManager,
   exportFromStore,
@@ -19,8 +21,7 @@ import {
   importToStore,
   MigrationEntry,
   migrateLocalStorageEntries,
-} from "@/renderer/db/persistanceCore";
-import { JSONValue } from "@/types";
+} from "../db/persistanceCore";
 
 /* ======================== Constants =========================== */
 
@@ -310,7 +311,7 @@ export function AppStateProvider({ children, transformer, migrations: initialMig
               type: "state",
               version: APP_STATE_VERSION,
               exportedAt: new Date().toISOString(),
-              appVersion: window.APP_VERSION ?? "unknown",
+              appVersion: getPersistenceConfig().appVersion ?? "unknown",
             },
             data,
           },

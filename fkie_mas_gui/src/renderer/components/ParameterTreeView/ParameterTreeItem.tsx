@@ -14,13 +14,12 @@ import {
 } from "@mui/material";
 import { treeItemClasses } from "@mui/x-tree-view";
 import React, { useEffect, useMemo, useState } from "react";
+import { NumberField, useSetting } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosParameter, RosParameterRange, RosParameterValue } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
-import { NumberField } from "../UI";
 import OverflowMenu from "../UI/OverflowMenu";
 import StyledTreeItem from "./StyledTreeItem";
 

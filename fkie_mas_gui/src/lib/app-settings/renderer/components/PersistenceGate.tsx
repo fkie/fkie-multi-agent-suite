@@ -1,7 +1,6 @@
 import React from "react";
-
-import { useAppStateContext } from "@/renderer/hooks/useAppStateContext";
-import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
+import { useAppStateContext } from "../hooks/useAppStateContext";
+import { useSettingsContext } from "../hooks/useSettingsContext";
 
 interface PersistenceGateProps {
   children: React.ReactNode;

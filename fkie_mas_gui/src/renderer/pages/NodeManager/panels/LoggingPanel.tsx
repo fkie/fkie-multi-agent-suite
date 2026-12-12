@@ -15,10 +15,9 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
+import { SearchBar, useAppState } from "@/lib/app-settings/renderer";
 import { getStatusColor } from "@/renderer/components/UI/Colors";
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
 
 // const VtScroller = forwardRef<HTMLDivElement, TableContainerProps>(function VtScroller(props, ref) {

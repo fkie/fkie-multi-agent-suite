@@ -1,9 +1,9 @@
 import { Alert, AlertTitle, Box } from "@mui/material";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
+import { useSetting } from "@/lib/app-settings/renderer";
 import TerminalClient from "@/renderer/components/TerminalClient/TerminalClient";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { TCmdTerminal } from "@/renderer/providers";
 import { ConnectionState, EventProviderState } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_STATE } from "@/renderer/providers/eventTypes";

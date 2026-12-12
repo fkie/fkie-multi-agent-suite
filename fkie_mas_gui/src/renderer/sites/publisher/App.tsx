@@ -1,9 +1,9 @@
 import { Stack } from "@mui/material";
 import { useEffect, useState } from "react";
+import { useSettingsContext } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import { getFileName } from "../../models";
 import TopicPublishPanel from "../../pages/NodeManager/panels/TopicPublishPanel";
 import PublisherProvider from "../../providers/PublisherProvider";

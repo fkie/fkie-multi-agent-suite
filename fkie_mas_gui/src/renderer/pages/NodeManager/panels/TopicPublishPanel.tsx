@@ -27,16 +27,15 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
+import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
+import { JSONObject } from "@/lib/app-settings/shared";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LaunchPublishMessage, RosQos, rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";
 import { qosFromJson } from "@/renderer/models/RosQos";
 import { Provider } from "@/renderer/providers";
-import { JSONObject } from "@/types";
 import InputElements from "./MessageDialogPanel/InputElements";
 
 interface TopicPublishPanelProps {

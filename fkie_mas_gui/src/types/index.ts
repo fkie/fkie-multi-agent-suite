@@ -27,7 +27,6 @@ import {
   TEditorManager,
 } from "./EditorManager";
 import { TFileRange } from "./FileRange";
-import JSONObject, { JSONValue } from "./JsonObject";
 import { TLaunchArg } from "./LaunchArg";
 import { PopoutParams } from "./PopoutParams";
 import { PublishCloseCallback, PublishManagerEvents, TPublisherConfig, TPublishManager } from "./PublishManager";
@@ -52,7 +51,7 @@ import { TSystemInfo } from "./TSystemInfo";
 import { TTag } from "./TTag";
 import { TWindowControlsApi, TWindowState, WindowControlEvents } from "./TWindowControlApi";
 
-export * from "./Storage";
+export * from "@app-settings/shared";
 
 export type {
   AuCheckingForUpdateCallback,
@@ -64,8 +63,6 @@ export type {
   CmdType,
   EditorCloseCallback,
   FileRangeCallback,
-  JSONObject,
-  JSONValue,
   PopoutParams,
   PublishCloseCallback,
   ServiceCloseCallback,

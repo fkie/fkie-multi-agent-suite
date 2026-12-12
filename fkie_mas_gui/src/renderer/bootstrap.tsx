@@ -3,14 +3,13 @@ import "react-app-polyfill/ie11";
 import "react-app-polyfill/stable";
 import type { ComponentType, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { AppStateProvider, PersistenceGate, SettingsProvider } from "@/lib/app-settings/renderer";
 import appIcon from "@/renderer/assets/mas.png";
 import { BootThemeProvider } from "@/renderer/components/loading/BootThemeProvider";
 import { LoadingScreen } from "@/renderer/components/loading/LoadingScreen";
-import { PersistenceGate } from "@/renderer/components/loading/PersistenceGate";
-import AppStateProvider from "@/renderer/context/AppStateContext";
 import AppThemeProvider from "@/renderer/context/AppThemeContext";
-import { SettingsProvider } from "@/renderer/context/SettingsContext";
 import ProviderStack from "@/renderer/ProviderStack";
+import { SETTINGS_DEF } from "./settings/definitions";
 
 export interface BootstrapOptions {
   /** Id of the DOM element the app is mounted to */
@@ -43,7 +42,7 @@ export function bootstrap(
 
   createRoot(container).render(
     <Wrapper>
-      <SettingsProvider>
+      <SettingsProvider definitions={SETTINGS_DEF}>
         <AppStateProvider>
           {/* The gate is above AppThemeProvider: the theme is never built from default settings (no flicker) */}
           <PersistenceGate

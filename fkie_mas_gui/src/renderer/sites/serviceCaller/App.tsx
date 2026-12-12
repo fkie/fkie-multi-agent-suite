@@ -1,9 +1,9 @@
 import { Stack } from "@mui/material";
 import { useEffect, useState } from "react";
+import { useSettingsContext } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import ServiceCallerPanel from "@/renderer/pages/NodeManager/panels/ServiceCallerPanel";
 import Provider from "@/renderer/providers/Provider";
 import { getFileName } from "../../models";

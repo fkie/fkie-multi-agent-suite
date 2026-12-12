@@ -15,7 +15,7 @@ import { styled } from "@mui/material/styles";
 import { OverridableStringUnion } from "@mui/types";
 import React, { useState } from "react";
 
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { colorFromHostname } from "./Colors";
 
 const StyledBadge = styled(Badge)((/*{ theme }*/) => ({

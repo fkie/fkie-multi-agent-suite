@@ -1,7 +1,7 @@
 import { useDebounceCallback } from "@react-hook/debounce";
 import { IJsonModel, Model } from "flexlayout-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-
+import { useAppState } from "@/lib/app-settings/renderer";
 import {
   asBorderNode,
   asRowNode,
@@ -10,7 +10,6 @@ import {
   TJsonNode,
   TKeepTabFn,
 } from "@/renderer/components/layout/LayoutPersistance";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useLoggingActions } from "../context/LoggingContext";
 
 export type TUsePersistentLayoutOptions = {

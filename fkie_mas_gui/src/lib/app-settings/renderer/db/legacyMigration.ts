@@ -1,16 +1,14 @@
 import { openDB } from "idb";
-import { STORE, STORE_NAMES, StoreName, StoreRecord } from "@/types";
+import { STORE, STORE_NAMES, StoreName, StoreRecord } from "../../shared/types";
 import type { IStorageBackend } from "./storageBackend";
 
-const LEGACY_DB_NAME = "AppDB";
 const MIGRATED_FLAG = "__meta:idb-migrated";
 
-async function readLegacyDb(): Promise<Record<StoreName, StoreRecord[]> | null> {
+async function readLegacyDb(dbName: string): Promise<Record<StoreName, StoreRecord[]> | null> {
   if (typeof indexedDB === "undefined" || !indexedDB.databases) return null;
   const databases = await indexedDB.databases();
-  if (!databases.some((d) => d.name === LEGACY_DB_NAME)) return null;
-
-  const db = await openDB(LEGACY_DB_NAME); // no version: never triggers an upgrade
+  if (!databases.some((d) => d.name === dbName)) return null;
+  const db = await openDB(dbName); // no version: never triggers an upgrade
   try {
     const result: Record<StoreName, StoreRecord[]> = { settings: [], state: [] };
     for (const store of STORE_NAMES) {
@@ -29,14 +27,13 @@ async function readLegacyDb(): Promise<Record<StoreName, StoreRecord[]> | null> 
  * Keys that already exist in the files (e.g. a pre-configured file) are NOT overwritten.
  * The IndexedDB is kept untouched as a backup.
  */
-export async function migrateFromIndexedDb(backend: IStorageBackend): Promise<void> {
-  if (backend.kind !== "ipc") return; // browser clients use export/import
-
+export async function migrateFromIndexedDb(backend: IStorageBackend, legacyDbName?: string): Promise<void> {
+  if (backend.kind !== "ipc") return;
   try {
     const settings = await backend.getAll(STORE.SETTINGS);
     if (settings.some((r) => r.key === MIGRATED_FLAG)) return;
 
-    const legacy = await readLegacyDb();
+    const legacy = legacyDbName ? await readLegacyDb(legacyDbName) : null;
     if (legacy) {
       for (const store of STORE_NAMES) {
         const existing = new Set((store === STORE.SETTINGS ? settings : await backend.getAll(store)).map((r) => r.key));

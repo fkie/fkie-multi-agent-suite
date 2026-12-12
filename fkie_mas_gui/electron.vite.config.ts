@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
+const lib = resolve("src/lib/app-settings");
+
 import cliArgs from "./src/renderer/assets/cliArgs.json";
 
 function getDefaultHeadlessPort(): number {
@@ -25,6 +27,7 @@ export default defineConfig({
       alias: {
         "@": resolve(__dirname, "src"),
         "@public": resolve("./src/renderer/assets"),
+        "@app-settings": lib,
       },
     },
     plugins: [externalizeDepsPlugin()],
@@ -33,6 +36,7 @@ export default defineConfig({
     resolve: {
       alias: {
         "@": resolve(__dirname, "src"),
+        "@app-settings": lib,
       },
     },
     plugins: [externalizeDepsPlugin()],
@@ -41,6 +45,7 @@ export default defineConfig({
     resolve: {
       alias: {
         "@": resolve(__dirname, "src"),
+        "@app-settings": lib,
       },
     },
     optimizeDeps: {

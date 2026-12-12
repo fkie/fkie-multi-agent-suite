@@ -8,9 +8,8 @@ import {
   UseTreeItemIconContainerSlotOwnProps,
 } from "@mui/x-tree-view";
 import React, { useCallback, useRef } from "react";
-
+import { useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import StyledTreeItem from "./StyledTreeItem";
 
 interface ParameterGroupTreeItemProps {

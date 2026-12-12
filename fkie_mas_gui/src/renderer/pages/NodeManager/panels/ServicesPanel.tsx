@@ -6,18 +6,17 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
+import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { EVENT_FILTER_SERVICES, TFilterText } from "@/renderer/components/layout/events";
 import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import ServiceTreeItem from "@/renderer/components/ServiceTreeView/ServiceTreeItem";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { ServiceExtendedInfo } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_SERVICES } from "@/renderer/providers/eventTypes";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 import { findIn } from "@/renderer/utils/index";
 
 type TTreeItem = {

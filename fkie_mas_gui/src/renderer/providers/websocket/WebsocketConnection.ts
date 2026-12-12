@@ -1,7 +1,8 @@
 import JSON5 from "json5";
-import { JSONObject, TResult, TResultData } from "@/types";
+import { JSONObject } from "@/lib/app-settings/shared";
+import { getDefaultPortFromRos } from "@/renderer/settings/definitions";
+import { TResult, TResultData } from "@/types";
 import { ILoggingActions } from "../../context/LoggingContext";
-import { getDefaultPortFromRos } from "../../context/SettingsContext";
 import ProviderConnection from "../ProviderConnection";
 
 type IQueueItem = {

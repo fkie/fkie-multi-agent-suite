@@ -1,14 +1,13 @@
 import { ProgressInfo, UpdateInfo } from "electron-updater";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import semver from "semver";
-
+import { useAppState, useSetting } from "@/lib/app-settings/renderer";
+import { JSONObject } from "@/lib/app-settings/shared";
 import GithubCredentialsDialog from "@/renderer/components/PasswordModal/GithubCredentialsDialog";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { CmdTypes, JSONObject, TAutoUpdateManager } from "@/types";
+import { CmdTypes, TAutoUpdateManager } from "@/types";
 import packageJson from "../../../package.json";
-import { useAppState } from "../hooks/useAppState";
-import { useSetting } from "../hooks/useSetting";
 import { useLoggingActions } from "./LoggingContext";
 
 export type TAvailableVersion = {

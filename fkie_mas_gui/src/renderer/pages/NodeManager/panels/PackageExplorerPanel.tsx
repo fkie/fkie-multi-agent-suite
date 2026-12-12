@@ -19,6 +19,7 @@ import { grey } from "@mui/material/colors";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { useListRef } from "react-window";
+import { useAppState, useSetting } from "@/lib/app-settings/renderer";
 import LaunchFileModal from "@/renderer/components/LaunchFileModal/LaunchFileModal";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import TreeDirectory from "@/renderer/components/PackageExplorer/TreeDirectory";
@@ -26,15 +27,13 @@ import { TPackageItemsTree, TPackageTree, TPackageTreeItem } from "@/renderer/co
 import { Tag } from "@/renderer/components/UI";
 import VirtualizedListboxComponent from "@/renderer/components/UI/VirtualizedListboxComponent";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
-import { BUTTON_LOCATIONS, LAUNCH_FILE_EXTENSIONS } from "@/renderer/context/SettingsContext";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { getFileExtension, getFileName, PathItem, RosPackage } from "@/renderer/models";
 import { ConnectionState } from "@/renderer/providers";
 import { EventProviderState } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_STATE } from "@/renderer/providers/eventTypes";
+import { BUTTON_LOCATIONS, LAUNCH_FILE_EXTENSIONS } from "@/renderer/settings/definitions";
 import { emitSelectTab } from "../../../components/layout/events";
 import InfoNoRunningDaemons from "./InfoNoRunningDaemons";
 

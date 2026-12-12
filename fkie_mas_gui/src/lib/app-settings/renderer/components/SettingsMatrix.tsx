@@ -15,8 +15,8 @@ import {
   Typography,
 } from "@mui/material";
 import React, { useMemo } from "react";
-import { JSONValue } from "@/types";
-import NumberField from "../UI/NumberField";
+import { JSONValue } from "../../shared";
+import NumberField from "./NumberField";
 import { SettingsEntry, SettingsWidgetProps, sameValue } from "./SettingsFields";
 
 /** Fixed width keeps the column stable when the selection changes */

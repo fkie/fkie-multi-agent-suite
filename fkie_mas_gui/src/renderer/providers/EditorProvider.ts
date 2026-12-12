@@ -1,7 +1,7 @@
 import { emitCustomEvent } from "react-custom-events";
-import { JSONObject } from "@/types";
+import { ISettingsContext } from "@/lib/app-settings/renderer";
+import { JSONObject } from "@/lib/app-settings/shared";
 import { ILoggingActions } from "../context/LoggingContext";
-import { ISettingsContext } from "../context/SettingsContext";
 import { URI } from "../models";
 import ConnectionState from "./ConnectionState";
 import { EventProviderLaunchLoaded } from "./events";

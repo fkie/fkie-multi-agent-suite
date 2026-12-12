@@ -2,7 +2,7 @@ import FolderOpenIcon from "@mui/icons-material/FolderOpen";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { IconButton, Stack, TextField, Tooltip } from "@mui/material";
 import React from "react";
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { useSetting } from "@/lib/app-settings/renderer";
 import { useThemeImporter } from "@/renderer/hooks/useThemeImporter";
 
 export default function ThemeSettingsFolder(): React.JSX.Element {

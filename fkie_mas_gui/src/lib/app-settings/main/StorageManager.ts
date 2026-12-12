@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { app, BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
-import { STORE, STORE_NAMES, StorageChangeEvent, StorageEvents, StoreName, StoreRecord } from "@/types";
+import { StorageNames } from "../shared/names";
+import { STORE, STORE_NAMES, StorageChangeEvent, StorageEvents, StoreName, StoreRecord } from "../shared/types";
 
 const SAVE_DELAY_MS = 200;
 const BACKUP_INTERVAL_MS = 60_000;
@@ -27,9 +28,9 @@ function readCliValue(name: string): string | undefined {
   return undefined;
 }
 
-/** Directory of the storage files: --config-dir, MAS_CONFIG_DIR or userData. */
-export function resolveConfigDir(): string {
-  let dir = readCliValue("--config-dir") || process.env.MAS_CONFIG_DIR || app.getPath("userData");
+/** Directory of the storage files: --config-dir, XYZ_CONFIG_DIR or userData. */
+export function resolveConfigDir(names: StorageNames): string {
+  let dir = readCliValue("--config-dir") || process.env[names.configDirEnv] || app.getPath("userData");
   if (dir === "~" || dir.startsWith("~/")) dir = path.join(os.homedir(), dir.slice(1));
   return path.resolve(dir);
 }
@@ -89,7 +90,10 @@ export class StorageManager extends EventEmitter {
   private readonly timers = new Map<StoreName, NodeJS.Timeout>();
   private readonly lastBackup = new Map<StoreName, number>();
 
-  constructor(readonly configDir: string) {
+  constructor(
+    readonly configDir: string,
+    private readonly names: StorageNames
+  ) {
     super();
   }
 
@@ -160,8 +164,7 @@ export class StorageManager extends EventEmitter {
   /* ================ Internals ================ */
 
   private file(store: StoreName): string {
-    // "mas-" prefix: avoids a clash with files of other libraries (e.g. electron-settings uses settings.json)
-    return path.join(this.configDir, `mas-${store}.json`);
+    return path.join(this.configDir, `${this.names.filePrefix}${store}.json`);
   }
 
   private records(store: StoreName): Map<string, StoreRecord> {

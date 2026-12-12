@@ -1,3 +1,5 @@
+import { JSONValue } from "../../shared/types";
+import { getPersistenceConfig } from "../config";
 import {
   AppDB,
   dbClear,
@@ -9,8 +11,7 @@ import {
   identityTransformer,
   StoreName,
   StoreRecord,
-} from "@/renderer/db/appDB";
-import { JSONValue } from "@/types";
+} from "./appDB";
 
 /* ======================== Tab Identity =========================== */
 
@@ -194,7 +195,7 @@ export async function exportFromStore(
       type: store,
       version,
       exportedAt: new Date().toISOString(),
-      appVersion: window.APP_VERSION ?? "unknown",
+      appVersion: getPersistenceConfig().appVersion ?? "unknown",
     },
     data,
   };

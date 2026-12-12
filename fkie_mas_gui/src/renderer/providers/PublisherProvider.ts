@@ -1,5 +1,5 @@
+import { ISettingsContext } from "@/lib/app-settings/renderer";
 import { ILoggingActions } from "../context/LoggingContext";
-import { ISettingsContext } from "../context/SettingsContext";
 import { URI } from "../models";
 import ConnectionState from "./ConnectionState";
 import Provider, { TConCallback } from "./Provider";

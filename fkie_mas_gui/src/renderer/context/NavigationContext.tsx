@@ -1,6 +1,6 @@
 import { Model } from "flexlayout-react";
 import React, { createContext, useCallback, useMemo, useRef, useState } from "react";
-
+import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitEditorSelectRange, emitOpenComponent } from "@/renderer/components/layout/events";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
@@ -19,7 +19,6 @@ import {
 import { TServiceConfig } from "@/types/ServiceManager";
 import { TTerminalConfig } from "@/types/TerminalManager";
 import { TContentId } from "../components/layout/LayoutTabConfig";
-import { useSetting } from "../hooks/useSetting";
 import { createEditorId } from "../monaco/utils";
 import { Provider } from "../providers";
 import { isElectron, openBrowserSite } from "../utils/popout";

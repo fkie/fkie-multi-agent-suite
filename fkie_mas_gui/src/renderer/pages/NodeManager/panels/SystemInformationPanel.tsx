@@ -4,20 +4,19 @@ import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
+import { SearchBar, useAppState, useSetting } from "@/lib/app-settings/renderer";
+import { JSONObject } from "@/lib/app-settings/shared";
 import CopyButton from "@/renderer/components/UI/CopyButton";
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import Tag from "@/renderer/components/UI/Tag";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { SystemWarning } from "@/renderer/models";
 import { envFromSystemEnv } from "@/renderer/models/ProviderLaunchConfiguration";
 import { Provider } from "@/renderer/providers";
 import { EventProviderWarnings } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_WARNINGS } from "@/renderer/providers/eventTypes";
 import { generateUniqueId, tsStr } from "@/renderer/utils";
-import { envEntryToStr, JSONObject, TSystemInfo } from "@/types";
+import { envEntryToStr, TSystemInfo } from "@/types";
 
 /** filter dictionaries with system information by given filter */
 function filterNestObject(item: TSystemInfo | JSONObject | null, filter: string): TSystemInfo | JSONObject | null {

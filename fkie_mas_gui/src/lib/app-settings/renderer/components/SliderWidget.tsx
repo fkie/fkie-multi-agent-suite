@@ -3,7 +3,7 @@ import { IconButton, Slider, Stack, Tooltip, Typography } from "@mui/material";
 import React from "react";
 import { SettingsWidgetProps, sameValue } from "./SettingsFields";
 
-export default function FontSizeWidget({
+export default function SliderWidget({
   entries,
   get,
   getDefault,

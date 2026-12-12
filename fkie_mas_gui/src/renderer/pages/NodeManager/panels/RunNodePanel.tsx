@@ -20,12 +20,12 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSetting } from "@/lib/app-settings/renderer";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { TRunNodeHistoryEntry, useRunNodeHistory } from "@/renderer/hooks/useRunNodeHistory";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { Provider } from "@/renderer/providers";
 import { delay } from "@/renderer/utils";
 import { CmdTypes } from "@/types";

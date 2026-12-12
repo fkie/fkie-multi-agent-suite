@@ -8,20 +8,19 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
+import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { EVENT_FILTER_TOPICS, TFilterText } from "@/renderer/components/layout/events";
 import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";
 import TopicTreeItem from "@/renderer/components/TopicTreeView/TopicTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
 import OverflowMenu from "@/renderer/components/UI/OverflowMenu";
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
-import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { TopicExtendedInfo } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_TOPICS } from "@/renderer/providers/eventTypes";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 import { findIn } from "@/renderer/utils/index";
 
 type TTreeItem = {

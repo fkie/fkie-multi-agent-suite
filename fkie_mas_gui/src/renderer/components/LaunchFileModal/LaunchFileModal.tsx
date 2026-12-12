@@ -20,9 +20,9 @@ import {
 } from "@mui/material";
 import { enqueueSnackbar } from "notistack";
 import { HTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
+import { useAppState } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import {
   getFileName,
