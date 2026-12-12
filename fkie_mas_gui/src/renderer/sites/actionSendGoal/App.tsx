@@ -67,13 +67,20 @@ export default function ActionSendGoalApp(): React.JSX.Element {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
-    window.serviceManager?.onClose(async (id: string) => {
-      await appInfoRef.current?.provider.stopAction(appInfoRef.current.serviceName);
-      window.serviceManager?.close(id);
+    const unsubscribeClose = window.serviceManager?.onClose(async (id: string) => {
+      try {
+        await appInfoRef.current?.provider.stopAction(appInfoRef.current.serviceName);
+      } catch (error) {
+        console.error("Failed to stop action:", error);
+      } finally {
+        // always close the window, even if stopping failed
+        window.serviceManager?.close(id);
+      }
     });
     initProvider();
     return (): void => {
-      // Anything in here is fired on component unmount.
+      // remove exactly this listener on unmount (also on the StrictMode remount in dev)
+      unsubscribeClose?.();
     };
   }, []);
 

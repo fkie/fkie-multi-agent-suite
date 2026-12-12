@@ -67,13 +67,21 @@ export default function ServiceIntrospectionApp(): React.JSX.Element {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
-    window.serviceManager?.onClose(async (id: string) => {
-      await appInfoRef.current?.provider.stopServiceIntrospection(appInfoRef.current.serviceName);
-      window.serviceManager?.close(id);
+    const unsubscribeClose = window.serviceManager?.onClose(async (id: string) => {
+      try {
+        const info = appInfoRef.current;
+        if (info) await info.provider.stopServiceIntrospection(info.serviceName);
+      } catch (error) {
+        console.error("Failed to stop service introspection:", error);
+      } finally {
+        // always close the window, even if stopping the introspection failed
+        window.serviceManager?.close(id);
+      }
     });
     initProvider();
     return (): void => {
-      // Anything in here is fired on component unmount.
+      // remove exactly this listener on unmount (also on the StrictMode remount in dev)
+      unsubscribeClose?.();
     };
   }, []);
 

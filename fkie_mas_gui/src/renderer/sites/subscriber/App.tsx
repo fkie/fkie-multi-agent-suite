@@ -70,18 +70,23 @@ export default function SubscriberApp(): React.JSX.Element {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
-    // Anything in here is fired on component mount.
-    window.subscriberManager?.onClose(async (id: string) => {
-      logCtx.info(
-        `Stopping subscriber node for '${appInfoRef.current?.topic} on '${appInfoRef.current?.provider.name()}'`,
-        ""
-      );
-      await appInfoRef.current?.provider.stopSubscriber(appInfoRef.current.topic);
-      window.subscriberManager?.close(id);
+    const unsubscribeClose = window.subscriberManager?.onClose(async (id: string) => {
+      try {
+        const info = appInfoRef.current;
+        if (info) {
+          logCtx.info(`Stopping subscriber node for '${info.topic}' on '${info.provider.name()}'`, "");
+          await info.provider.stopSubscriber(info.topic);
+        }
+      } catch (error) {
+        console.error("Failed to stop subscriber:", error);
+      } finally {
+        // always close the window, even if stopping the subscriber failed
+        window.subscriberManager?.close(id);
+      }
     });
     initProvider();
     return (): void => {
-      // Anything in here is fired on component unmount.
+      unsubscribeClose?.();
     };
   }, []);
 

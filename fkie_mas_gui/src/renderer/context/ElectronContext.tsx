@@ -47,10 +47,12 @@ export function ElectronProvider({
   // Effect to initialize the onCloseAppRequest callback
   useEffect(() => {
     if (shutdownManager?.onCloseAppRequest) {
-      shutdownManager?.onCloseAppRequest(() => {
+      // the returned function removes exactly this listener on unmount / dependency change
+      return shutdownManager.onCloseAppRequest(() => {
         setTerminateSubprocesses(true);
       });
     }
+    return;
   }, [shutdownManager]);
 
   const attributesMemo = useMemo(

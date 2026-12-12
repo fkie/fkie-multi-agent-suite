@@ -66,12 +66,14 @@ export default function ServiceCallerApp(): React.JSX.Element {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
-    window.serviceManager?.onClose((id: string) => {
+    // Electron only: the main process asks to close the window
+    const unsubscribeClose = window.serviceManager?.onClose((id: string) => {
       window.serviceManager?.close(id);
     });
     initProvider();
     return (): void => {
-      // Anything in here is fired on component unmount.
+      // remove exactly this listener on unmount (also on the StrictMode remount in dev)
+      unsubscribeClose?.();
     };
   }, []);
 

@@ -66,32 +66,41 @@ export default function PublisherApp(): React.JSX.Element {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
-    // Anything in here is fired on component mount.
-    if (window.publishManager) {
-      window.publishManager?.onClose(async (id: string) => {
-        logCtx.info(
-          `Stopping publisher node for '${appInfoRef.current?.topicName}' on '${appInfoRef.current?.provider.name()}'`,
-          ""
-        );
-        await appInfoRef.current?.provider.stopPublisher(appInfoRef.current?.topicName);
-        window.publishManager?.close(id);
-      });
-      initProvider();
-      return (): void => {
-        // Anything in here is fired on component unmount.
-      };
-    }
-    // Browser: on tab close
-    const handler = (): void => {
-      logCtx.info(
-        `Stopping publisher node for '${appInfoRef.current?.topicName}' on '${appInfoRef.current?.provider.name()}'`,
-        ""
-      );
-      appInfoRef.current?.provider.stopPublisher(appInfoRef.current?.topicName);
+    // Stops the publisher node of the current provider (shared by Electron and browser)
+    const stopPublisher = async (): Promise<void> => {
+      const info = appInfoRef.current;
+      if (!info) return;
+      logCtx.info(`Stopping publisher node for '${info.topicName}' on '${info.provider.name()}'`, "");
+      await info.provider.stopPublisher(info.topicName);
     };
-    window.addEventListener("beforeunload", handler);
+
+    let dispose: () => void;
+
+    if (window.publishManager) {
+      // Electron: the main process asks to close the window
+      const unsubscribeClose = window.publishManager.onClose(async (id: string) => {
+        try {
+          await stopPublisher();
+        } catch (error) {
+          console.error("Failed to stop publisher:", error);
+        } finally {
+          // always close the window, even if stopping the publisher failed
+          window.publishManager?.close(id);
+        }
+      });
+      // remove exactly this listener on unmount (also on the StrictMode remount in dev)
+      dispose = (): void => unsubscribeClose();
+    } else {
+      // Browser: on tab close
+      const handler = (): void => {
+        stopPublisher().catch((error) => console.error("Failed to stop publisher:", error));
+      };
+      window.addEventListener("beforeunload", handler);
+      dispose = (): void => window.removeEventListener("beforeunload", handler);
+    }
+
     initProvider();
-    return () => window.removeEventListener("beforeunload", handler);
+    return dispose;
   }, []);
 
   return (

@@ -46,6 +46,7 @@ export default function EditorApp(): React.JSX.Element {
   const [connectingHost, setConnectingHost] = useState<string>("");
   const [launchInfo, setLaunchInfo] = useState<TLaunchInfo | null>(null);
   const [dirtyModels, setDirtyModels] = useState<monaco.editor.ITextModel[]>([]);
+  const launchInfoRef = useAlwaysCurrentRef(launchInfo);
 
   async function initProvider(): Promise<void> {
     rosCtx.setShowSnackbarReloadLaunchNotification(false);
@@ -129,10 +130,9 @@ export default function EditorApp(): React.JSX.Element {
     // Anything in here is fired on component mount.
     initProvider();
     return (): void => {
-      if (launchInfo) {
-        launchInfo.provider.close();
-      }
       // Anything in here is fired on component unmount.
+      // Read from the ref: the closure value of launchInfo is from the first render (still empty)
+      launchInfoRef.current?.provider.close();
     };
   }, []);
 
@@ -140,19 +140,9 @@ export default function EditorApp(): React.JSX.Element {
     // save all files
     const results: SaveResult[] = await Promise.all(dirtyModels.map((model) => monacoCtx.saveFile(model)));
 
-    const allTabs = new Set<string>();
-    const failedTabs = new Set<string>();
-
-    for (const { editorIds = [], result } of results) {
-      for (const editorId of editorIds) {
-        allTabs.add(editorId);
-        if (!result) {
-          failedTabs.add(editorId);
-        }
-      }
-    }
     // close editor if no errors
-    if (launchInfo && failedTabs.size === 0) {
+    const failed = results.some(({ editorIds = [], result }) => !result && editorIds.length > 0);
+    if (launchInfo && !failed) {
       window.editorManager?.close(launchInfo.id);
     }
 

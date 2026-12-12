@@ -1,19 +1,26 @@
 import { emitCloseComponent, emitEditorSelectRange } from "@/renderer/components/layout/events";
 
-export function setupEditorWindowBridge() {
-  window.editorManager?.onFileRange((editorId, filePath, fileRange, launchArgs, selectParameter) => {
-    if (!fileRange && !selectParameter) return;
+export function setupEditorWindowBridge(): () => void {
+  const unsubscribeFileRange = window.editorManager?.onFileRange(
+    (editorId, filePath, fileRange, launchArgs, selectParameter) => {
+      if (!fileRange && !selectParameter) return;
 
-    emitEditorSelectRange({
-      editorId: editorId,
-      filePath: filePath,
-      fileRange: fileRange,
-      launchArgs: launchArgs,
-      selectParameter: selectParameter,
-    });
-  });
+      emitEditorSelectRange({
+        editorId: editorId,
+        filePath: filePath,
+        fileRange: fileRange,
+        launchArgs: launchArgs,
+        selectParameter: selectParameter,
+      });
+    }
+  );
 
-  window.editorManager?.onClose((editorId) => {
+  const unsubscribeClose = window.editorManager?.onClose((editorId) => {
     emitCloseComponent({ id: editorId });
   });
+
+  return (): void => {
+    unsubscribeFileRange?.();
+    unsubscribeClose?.();
+  };
 }

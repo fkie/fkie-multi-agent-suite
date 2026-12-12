@@ -6,6 +6,8 @@ export const PublishManagerEvents = {
 };
 
 export type PublishCloseCallback = (editorId: string) => void;
+/** Function that removes exactly the listener it was returned for */
+export type PublishUnsubscribe = () => void;
 
 export type TPublisherConfig = {
   id: string;
@@ -20,5 +22,5 @@ export type TPublishManager = {
   start: (props: TPublisherConfig) => Promise<string | null>;
   close: (id: string) => Promise<boolean>;
   has: (id: string) => Promise<boolean>;
-  onClose: (callback: PublishCloseCallback) => void;
+  onClose: (callback: PublishCloseCallback) => PublishUnsubscribe;
 };

@@ -72,14 +72,13 @@ export default function TerminalApp(): React.JSX.Element {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: initProvider should only be called once on mount
   useEffect(() => {
-    // Anything in here is fired on component mount.
-    window.terminalManager?.onClose((id: string) => {
-      // close window on stop request
+    // close window on stop request
+    const unsubscribeClose = window.terminalManager?.onClose((id: string) => {
       window.terminalManager?.close(id);
     });
     initProvider();
     return (): void => {
-      // Anything in here is fired on component unmount.
+      unsubscribeClose?.();
     };
   }, []);
 

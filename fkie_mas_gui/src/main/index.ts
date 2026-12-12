@@ -42,8 +42,6 @@ const headlessServerToken = (commandLine.getArg("headless-server-token") as stri
 
 type TArgsWithMeta = ReturnType<CommandLine["getArgsWithMeta"]>;
 
-const SECRET_ARGS = ["headless-server-token"];
-
 // Disable security warnings and set react app path on dev env
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
 
@@ -104,9 +102,9 @@ detachFromTerminal();
 
 /** Keep the entries (the renderer expects all keys), but never send secret values to a browser. */
 function withoutSecrets(meta: TArgsWithMeta): TArgsWithMeta {
-  const result: TArgsWithMeta = { ...meta };
-  for (const name of SECRET_ARGS) {
-    if (result[name]) result[name] = { ...result[name], default: "" };
+  const result: TArgsWithMeta = {};
+  for (const [name, entry] of Object.entries(meta)) {
+    result[name] = entry.secret ? { ...entry, default: "" } : entry;
   }
   return result;
 }
@@ -135,7 +133,7 @@ const startServer = async (): Promise<void> => {
 
   /**
    * Map a request path to a real file inside rootDir.
-   * Returns null if the path is invalid, outside of rootDir or does not exist.
+   * Returns the path relative to rootDir, or null if it is invalid, outside of rootDir or does not exist.
    */
   const resolveInsideRoot = async (requestPath: string): Promise<string | null> => {
     if (!rootDir) return null;
@@ -155,7 +153,8 @@ const startServer = async (): Promise<void> => {
         log.warn(`Blocked request outside of root: ${requestPath}`);
         return null;
       }
-      return realPath;
+      const relative = path.relative(rootDir, realPath);
+      return relative === "" ? null : relative.split(path.sep).join("/");
     } catch {
       return null; // file does not exist or is not accessible
     }
@@ -190,14 +189,15 @@ const startServer = async (): Promise<void> => {
 
   // serves "/" (index.html) and all other static files
   serverApp.use(async (req, res) => {
-    const realPath = await resolveInsideRoot(req.path);
-    if (!realPath) {
+    const file = await resolveInsideRoot(req.path);
+    if (!file || !rootDir) {
       res.sendStatus(404);
       return;
     }
-    res.sendFile(realPath, (error) => {
+    // "root": only the part below rootDir is checked for dot files, not the location of the app itself
+    res.sendFile(file, { root: rootDir }, (error) => {
       if (error && !res.headersSent) {
-        log.warn(`Failed to send ${realPath}:`, error);
+        log.warn(`Failed to send ${file}:`, error);
         res.sendStatus(404);
       }
     });

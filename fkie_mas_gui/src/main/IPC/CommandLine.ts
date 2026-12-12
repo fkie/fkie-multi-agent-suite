@@ -11,8 +11,9 @@ interface CliArgDefinition {
   switch: boolean;
   type: CliArgType;
   hint: string;
+  /** Value is never logged and never sent to a browser */
+  secret?: boolean;
 }
-
 type CliArgsDefinitionMap = Record<string, CliArgDefinition>;
 type ParsedArgumentValue = string | boolean | number | undefined;
 
@@ -24,6 +25,7 @@ type ArgsWithMetaObject = Record<
     switch: boolean;
     hint: string;
     fromEnv: string;
+    secret: boolean;
   }
 >;
 
@@ -31,6 +33,13 @@ const typedCliArgs = CliArgs as CliArgsDefinitionMap;
 
 const TRUE_VALUES = ["true", "1", "yes", "on"];
 const FALSE_VALUES = ["false", "0", "no", "off", ""];
+const SECRET_MASK = "***";
+
+/** Printable value: secrets are masked (an empty value stays empty, so "not set" is still visible). */
+function displayValue(value: ParsedArgumentValue, def: CliArgDefinition): string {
+  if (def.secret && value !== undefined && value !== "") return SECRET_MASK;
+  return String(value);
+}
 
 /**
  * Convert a string (e.g. from an environment variable) to a boolean.
@@ -116,7 +125,9 @@ export default class CommandLine implements TCommandLine {
       if ((value.switch || value.type === "boolean") && typeof rawValue === "string") {
         const parsed = parseBoolean(rawValue);
         if (parsed === undefined) {
-          log.warn(`${name}: invalid boolean value "${rawValue}" (source: ${source}), using default: ${value.default}`);
+          log.warn(
+            `${name}: invalid boolean value "${displayValue(rawValue, value)}" (source: ${source}), using default: ${displayValue(value.default, value)}`
+          );
           this.parsedArguments[name] = value.default;
           source = "default";
         } else {
@@ -129,7 +140,7 @@ export default class CommandLine implements TCommandLine {
         if (Number.isFinite(num)) {
           this.parsedArguments[name] = num;
         } else {
-          log.error(`${name} was not assigned an integer: ${this.parsedArguments[name]}`);
+          log.error(`${name} was not assigned an integer: ${displayValue(this.parsedArguments[name], value)}`);
           app.exit(1);
           return;
         }
@@ -139,7 +150,7 @@ export default class CommandLine implements TCommandLine {
       const changed = currentValue !== value.default;
 
       if (showHelp) {
-        log.info(` --${name}${value.switch ? "" : `=[${value.type}]`}`);
+        log.info(`     Default: ${displayValue(value.default, value)}`);
         if (value.hint) {
           log.info(`     ${value.hint}`);
         }
@@ -149,7 +160,7 @@ export default class CommandLine implements TCommandLine {
         }
       } else if (changed) {
         log.info(
-          ` --${name}${value.switch ? "" : `=[${value.type}]`}: ${currentValue} (source: ${source}, default: ${value.default})`
+          ` --${name}${value.switch ? "" : `=[${value.type}]`}: ${displayValue(currentValue, value)} (source: ${source}, default: ${displayValue(value.default, value)})`
         );
       }
     }
@@ -178,6 +189,7 @@ export default class CommandLine implements TCommandLine {
         switch: value.switch,
         hint: value.hint || "",
         fromEnv: value.fromEnv || "",
+        secret: value.secret === true,
       };
     }
 

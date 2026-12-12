@@ -8,6 +8,9 @@ export const WindowControlEvents = {
   getState: "window:get-state",
 };
 
+/** Function that removes exactly the listener it was returned for */
+export type WindowControlUnsubscribe = () => void;
+
 export type TWindowState = {
   frame: boolean;
   maximized: boolean;
@@ -21,5 +24,5 @@ export type TWindowControlsApi = {
   close: () => Promise<void>;
   setAlwaysOnTop: (flag: boolean) => Promise<void>;
   setFrame: (flag: boolean) => Promise<void>;
-  onStateChanged: (cb: (state: TWindowState) => void) => () => void;
+  onStateChanged: (cb: (state: TWindowState) => void) => () => WindowControlUnsubscribe;
 };
