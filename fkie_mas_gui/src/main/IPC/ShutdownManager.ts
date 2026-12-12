@@ -1,11 +1,14 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
 import { ShutdownManagerEvents, TerminateCallback, TShutdownManager } from "@/types";
+import { TerminalUnsubscribe } from "@/types/TerminalManager";
 import CommandLine from "./CommandLine";
 
 /**
  * Class ShutdownManager: Handles termination of the app
  */
+const NOOP_UNSUBSCRIBE: TerminalUnsubscribe = () => {};
+
 export default class ShutdownManager implements TShutdownManager {
   mainWindow: BrowserWindow | null = null;
   commandLine: CommandLine | null = null;
@@ -17,9 +20,9 @@ export default class ShutdownManager implements TShutdownManager {
     this.registerHandlers();
   }
 
-  onCloseAppRequest: (callback: TerminateCallback) => void = () => {
+  onCloseAppRequest: (callback: TerminateCallback) => TerminalUnsubscribe = () => {
     // implemented in preload script
-    console.log("onCloseAppRequest");
+    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {

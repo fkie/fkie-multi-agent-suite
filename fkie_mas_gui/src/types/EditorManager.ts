@@ -23,7 +23,7 @@ export type FileRangeCallback = (
 
 export type EditorCloseCallback = (editorId: string) => void;
 /** Function that removes exactly the listener it was returned for */
-export type EditorCloseUnsubscribe = () => void;
+export type EditorUnsubscribe = () => void;
 
 export type TEditorConfig = {
   id: string;
@@ -55,7 +55,7 @@ export type TEditorManager = {
     selectParameter?: TParameterRequest
   ) => Promise<boolean>;
 
-  onFileRange: (callback: FileRangeCallback) => EditorCloseUnsubscribe;
+  onFileRange: (callback: FileRangeCallback) => EditorUnsubscribe;
 
-  onClose: (callback: EditorCloseCallback) => EditorCloseUnsubscribe;
+  onClose: (callback: EditorCloseCallback) => EditorUnsubscribe;
 };

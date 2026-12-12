@@ -1,12 +1,15 @@
 import subIcon from "@public/google_chat_bubble.png?asset";
 import { ipcMain } from "electron";
 import { SubscriberCloseCallback, SubscriberManagerEvents, TSubscriberConfig, TSubscriberManager } from "@/types";
+import { SubscriberUnsubscribe } from "@/types/SubscriberManager";
 import { openUrl } from ".";
 import ChildWindowManager from "./ChildWindowManager";
 
 /**
  * Class SubscriberManager: handle communication with external echo window
  */
+const NOOP_UNSUBSCRIBE: SubscriberUnsubscribe = () => {};
+
 export default class SubscriberManager extends ChildWindowManager implements TSubscriberManager {
   protected readonly events = {
     has: SubscriberManagerEvents.has,
@@ -14,8 +17,9 @@ export default class SubscriberManager extends ChildWindowManager implements TSu
     onClose: SubscriberManagerEvents.onClose,
   };
 
-  onClose: (callback: SubscriberCloseCallback) => void = () => {
+  onClose: (callback: SubscriberCloseCallback) => SubscriberUnsubscribe = () => {
     // implemented in preload script
+    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {

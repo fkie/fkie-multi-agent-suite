@@ -10,12 +10,15 @@ import {
   TLaunchArg,
   TParameterRequest,
 } from "@/types";
+import { EditorUnsubscribe } from "@/types/EditorManager";
 import { openUrl } from ".";
 import ChildWindowManager, { TChildEntry } from "./ChildWindowManager";
 
 type TEditor = TChildEntry & {
   changed: string[];
 };
+
+const NOOP_UNSUBSCRIBE: EditorUnsubscribe = () => {};
 
 /**
  * Class EditorManager: handle communication with external editor
@@ -27,11 +30,13 @@ export default class EditorManager extends ChildWindowManager<TEditor> implement
     onClose: EditorManagerEvents.onClose,
   };
 
-  public onFileRange: (callback: FileRangeCallback) => void = () => {
+  public onFileRange: (callback: FileRangeCallback) => EditorUnsubscribe = () => {
     // implemented in preload script
+    return NOOP_UNSUBSCRIBE;
   };
-  public onClose: (callback: EditorCloseCallback) => void = () => {
+  public onClose: (callback: EditorCloseCallback) => EditorUnsubscribe = () => {
     // implemented in preload script
+    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {
