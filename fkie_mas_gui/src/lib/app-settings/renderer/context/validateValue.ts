@@ -1,5 +1,5 @@
 import type { JSONValue } from "../../shared";
-import type { ISettingsParam } from "./SettingsContext";
+import type { ISettingsParam } from "./settingsTypes";
 
 /** Accepts finite numbers and numeric strings. "", booleans, arrays and NaN are rejected. */
 function toNumber(value: JSONValue): number | undefined {
@@ -11,36 +11,59 @@ function toNumber(value: JSONValue): number | undefined {
   return undefined;
 }
 
+function optionList(def: ISettingsParam): JSONValue[] | undefined {
+  return Array.isArray(def.options) ? def.options : undefined;
+}
+
+/** Runs the custom hooks of the param: validate (normalize) first, then isValid. */
+function applyCustomValidation(value: JSONValue, def: ISettingsParam): JSONValue | undefined {
+  let result = value;
+  if (def.validate) result = def.validate(result);
+  if (def.isValid && !def.isValid(result)) return undefined;
+  return result;
+}
+
 /** @returns the (possibly normalized) value, or undefined if the value is invalid for the param */
 export function validateValue(value: JSONValue, def: ISettingsParam): JSONValue | undefined {
   switch (def.type) {
     case "number":
-    case "numberX": {
+    case "numberX":
+    case "slider": {
       const n = toNumber(value);
       if (n === undefined) return undefined;
       if (def.min !== undefined && n < def.min) return undefined;
       if (def.max !== undefined && n > def.max) return undefined;
-      return n;
+      return applyCustomValidation(n, def);
     }
-    case "boolean":
-      if (typeof value === "boolean") return value;
-      if (value === "true") return true;
-      if (value === "false") return false;
-      return undefined;
-    case "string":
+    case "boolean": {
+      let b: boolean | undefined;
+      if (typeof value === "boolean") b = value;
+      else if (value === "true") b = true;
+      else if (value === "false") b = false;
+      if (b === undefined) return undefined;
+      return applyCustomValidation(b, def);
+    }
+    case "string": {
       if (typeof value !== "string") return undefined;
-      if (def.options && !def.freeSolo && !(def.options as JSONValue[]).includes(value)) return undefined;
+      const options = optionList(def);
+      if (options && !def.freeSolo && !options.includes(value)) return undefined;
       break;
-    case "string[]":
+    }
+    case "string[]": {
       if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return undefined;
+      const options = optionList(def);
+      if (options && !def.freeSolo && !value.every((v) => options.includes(v))) return undefined;
       break;
-    case "none":
-    case "button":
+    }
+    case "number[]":
+      if (!Array.isArray(value) || !value.every((v) => typeof v === "number" && Number.isFinite(v))) return undefined;
+      break;
+    case "boolean[]":
+      if (!Array.isArray(value) || !value.every((v) => typeof v === "boolean")) return undefined;
+      break;
+    default:
+      // "none", "button" and unknown types: no type check
       break;
   }
-
-  let result = value;
-  if (def.validate) result = def.validate(value);
-  if (def.isValid && !def.isValid(result)) return undefined;
-  return result;
+  return applyCustomValidation(value, def);
 }

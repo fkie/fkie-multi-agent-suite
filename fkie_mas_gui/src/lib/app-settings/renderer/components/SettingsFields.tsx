@@ -1,14 +1,17 @@
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
 import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
+import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import UndoIcon from "@mui/icons-material/Undo";
 import {
   Autocomplete,
+  Box,
   Button,
   Checkbox,
   FormControlLabel,
   IconButton,
   MenuItem,
   Select,
+  Slider,
   Stack,
   Switch,
   TextField,
@@ -42,9 +45,22 @@ export interface SettingsFieldProps {
   value: JSONValue | undefined;
   defaultValue: JSONValue | undefined;
   onChange: (value: JSONValue) => void;
+  /** Debounced variant for fast changing inputs (slider). Falls back to onChange. */
+  onChangeDebounced?: (value: JSONValue) => void;
+  /** Recently used values, offered in addition to the options */
+  history?: JSONValue[];
+  onRemoveHistory?: (value: JSONValue) => void;
 }
 
-export type SettingsFieldKind = "button" | "multiSelect" | "freeSolo" | "select" | "boolean" | "number" | "string";
+export type SettingsFieldKind =
+  | "button"
+  | "slider"
+  | "multiSelect"
+  | "freeSolo"
+  | "select"
+  | "boolean"
+  | "number"
+  | "string";
 
 const icon = <CheckBoxOutlineBlankIcon fontSize="small" />;
 const checkedIcon = <CheckBoxIcon fontSize="small" />;
@@ -55,6 +71,7 @@ export const sameValue = (a: JSONValue | undefined, b: JSONValue | undefined): b
 /** Resolves which field component is responsible for a param (null = not editable here) */
 export function getFieldKind(param: ISettingsParam): SettingsFieldKind | null {
   if (param.type === "button") return "button";
+  if (param.type === "slider") return "slider";
   if (Array.isArray(param.options)) {
     if (param.type.endsWith("[]")) return "multiSelect";
     return param.freeSolo ? "freeSolo" : "select";
@@ -66,6 +83,19 @@ export function getFieldKind(param: ISettingsParam): SettingsFieldKind | null {
 }
 
 /* ======================== Shared building blocks =========================== */
+
+/** History first, duplicates removed */
+function withHistory(options: JSONValue[], history: JSONValue[] = []): JSONValue[] {
+  const seen = new Set<string>();
+  const result: JSONValue[] = [];
+  for (const option of [...history, ...options]) {
+    const id = JSON.stringify(option);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push(option);
+  }
+  return result;
+}
 
 function RestoreButton({
   value,
@@ -195,7 +225,8 @@ function SelectField(props: SettingsFieldProps): React.JSX.Element {
 }
 
 function FreeSoloField(props: SettingsFieldProps): React.JSX.Element {
-  const { param, value, defaultValue, onChange } = props;
+  const { param, value, defaultValue, history, onChange, onRemoveHistory } = props;
+  const baseOptions = param.options as JSONValue[];
   // Local draft: typed text is shown immediately, invalid input is marked but not persisted
   const [draft, setDraft] = useState(String(value ?? ""));
   useEffect(() => {
@@ -217,7 +248,7 @@ function FreeSoloField(props: SettingsFieldProps): React.JSX.Element {
           freeSolo
           fullWidth
           size="small"
-          options={param.options as JSONValue[]}
+          options={withHistory(baseOptions, history)}
           value={(value ?? "") as string}
           inputValue={draft}
           getOptionLabel={(option) => String(option)}
@@ -229,6 +260,27 @@ function FreeSoloField(props: SettingsFieldProps): React.JSX.Element {
               error={invalid}
               placeholder={param.placeholder ?? param.label}
             />
+          )}
+          renderOption={({ key, ...liProps }, option) => (
+            <li key={key} {...liProps}>
+              <Box component="span" sx={{ flexGrow: 1 }}>
+                {String(option)}
+              </Box>
+              {onRemoveHistory && !baseOptions.some((o) => sameValue(o, option as JSONValue)) && (
+                <Tooltip title="Remove from history" placement="bottom" disableInteractive>
+                  <IconButton
+                    size="small"
+                    onClick={(event) => {
+                      // do not select the option while deleting it
+                      event.stopPropagation();
+                      onRemoveHistory(option as JSONValue);
+                    }}
+                  >
+                    <DeleteOutlinedIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </li>
           )}
           // Only real typing is committed; "reset" (value changed from outside) and "clear" just update the draft
           onInputChange={(_event, text, reason) => {
@@ -259,7 +311,8 @@ function FreeSoloField(props: SettingsFieldProps): React.JSX.Element {
 }
 
 function MultiSelectField(props: SettingsFieldProps): React.JSX.Element {
-  const { param, value, onChange } = props;
+  const { param, value, history, onChange } = props;
+  const current = (Array.isArray(value) ? value : []) as JSONValue[];
   return (
     <FieldShell param={param}>
       <Stack direction="row" sx={{ alignItems: "center" }}>
@@ -271,11 +324,22 @@ function MultiSelectField(props: SettingsFieldProps): React.JSX.Element {
           size="small"
           sx={{ margin: 0 }}
           freeSolo={param.freeSolo}
-          options={param.options as JSONValue[]}
-          value={(Array.isArray(value) ? value : []) as JSONValue[]}
+          clearOnBlur={param.freeSolo}
+          options={withHistory(param.options as JSONValue[], history)}
+          value={current}
           getOptionLabel={(option) => String(option)}
           renderInput={(inputParams) => (
-            <TextField {...inputParams} variant="outlined" size="small" placeholder={param.placeholder ?? "..."} />
+            <TextField
+              {...inputParams}
+              variant="outlined"
+              size="small"
+              placeholder={param.placeholder ?? "..."}
+              onBlur={(event) => {
+                // typed text that was not confirmed with Enter is added on blur
+                const text = event.target.value;
+                if (param.freeSolo && text && !current.includes(text)) onChange([...current, text]);
+              }}
+            />
           )}
           onChange={(_event, newValue) => onChange(newValue as JSONValue[])}
           renderOption={({ key, ...liProps }, option, { selected }) => (
@@ -306,6 +370,30 @@ function ButtonField({ param, onChange }: SettingsFieldProps): React.JSX.Element
   );
 }
 
+function SliderField(props: SettingsFieldProps): React.JSX.Element {
+  const { param, value, onChange, onChangeDebounced } = props;
+  const num = Number(value ?? param.default);
+  const current = Number.isFinite(num) ? num : 0;
+  return (
+    <FieldShell param={param}>
+      <Stack direction="row" spacing={2} sx={{ alignItems: "center", paddingX: "0.5em" }}>
+        <Slider
+          size="small"
+          min={param.min}
+          max={param.max}
+          step={param.step}
+          value={current}
+          valueLabelDisplay="auto"
+          onChange={(_event, v) => (onChangeDebounced ?? onChange)(v as number)}
+          sx={{ maxWidth: "15em" }}
+        />
+        <Typography sx={{ typography: "body2", minWidth: "2.5em" }}>{current}</Typography>
+        <RestoreButton {...props} />
+      </Stack>
+    </FieldShell>
+  );
+}
+
 /* ======================== Registry =========================== */
 
 const FIELD_COMPONENTS: Record<SettingsFieldKind, React.ComponentType<SettingsFieldProps>> = {
@@ -316,6 +404,7 @@ const FIELD_COMPONENTS: Record<SettingsFieldKind, React.ComponentType<SettingsFi
   boolean: BooleanField,
   number: NumberSetting,
   string: StringField,
+  slider: SliderField,
 };
 
 /** Generic field: picks the component by param metadata, no per-param widget needed */
