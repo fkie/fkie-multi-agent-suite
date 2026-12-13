@@ -69,7 +69,7 @@ repos:
         entry: >
           bash -c 'cd fkie_mas_gui && exec ./node_modules/.bin/biome check --write
           --no-errors-on-unmatched --files-ignore-unknown=true "${@#fkie_mas_gui/}"' biome-check
-        files: ^fkie_mas_gui/.*\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc)$
+        files: ^fkie_mas_gui/.*\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc|css)$
         # Never let a formatter touch the lockfile.
         exclude: ^fkie_mas_gui/package-lock\.json$
         pass_filenames: true
@@ -112,7 +112,7 @@ repos:
         language: system
         # read-only check of the whole project, warnings fail the push
         entry: bash -c 'cd fkie_mas_gui && ./node_modules/.bin/biome ci .'
-        files: ^fkie_mas_gui/.*\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc)$
+        files: ^fkie_mas_gui/.*\.(ts|tsx|js|jsx|mjs|cjs|json|jsonc|css)$
         pass_filenames: false
         require_serial: true
         stages: [pre-push]

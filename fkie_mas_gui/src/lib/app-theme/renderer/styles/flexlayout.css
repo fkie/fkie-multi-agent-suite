@@ -303,19 +303,27 @@
 .flexlayout__tabset_tab_divider_inner {
   height: 100%;
 }
-.flexlayout__tabset_tabbar_outer_top .flexlayout__tabset_tab_divider_selected_before .flexlayout__tabset_tab_divider_inner {
+.flexlayout__tabset_tabbar_outer_top
+  .flexlayout__tabset_tab_divider_selected_before
+  .flexlayout__tabset_tab_divider_inner {
   border-bottom-right-radius: var(--tab-button-radius);
   background-color: var(--tab-divider-bg, var(--color-tabset-background));
 }
-.flexlayout__tabset_tabbar_outer_top .flexlayout__tabset_tab_divider_selected_after .flexlayout__tabset_tab_divider_inner {
+.flexlayout__tabset_tabbar_outer_top
+  .flexlayout__tabset_tab_divider_selected_after
+  .flexlayout__tabset_tab_divider_inner {
   border-bottom-left-radius: var(--tab-button-radius);
   background-color: var(--tab-divider-bg, var(--color-tabset-background));
 }
-.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tabset_tab_divider_selected_before .flexlayout__tabset_tab_divider_inner {
+.flexlayout__tabset_tabbar_outer_bottom
+  .flexlayout__tabset_tab_divider_selected_before
+  .flexlayout__tabset_tab_divider_inner {
   border-top-right-radius: var(--tab-button-radius);
   background-color: var(--tab-divider-bg, var(--color-tabset-background));
 }
-.flexlayout__tabset_tabbar_outer_bottom .flexlayout__tabset_tab_divider_selected_after .flexlayout__tabset_tab_divider_inner {
+.flexlayout__tabset_tabbar_outer_bottom
+  .flexlayout__tabset_tab_divider_selected_after
+  .flexlayout__tabset_tab_divider_inner {
   border-top-left-radius: var(--tab-button-radius);
   background-color: var(--tab-divider-bg, var(--color-tabset-background));
 }
@@ -761,7 +769,9 @@
   height: var(--size-mini-scroll-indicator);
   visibility: hidden;
   opacity: 0;
-  transition: opacity 0.3s ease-in-out, visibility 0.3s ease-in-out;
+  transition:
+    opacity 0.3s ease-in-out,
+    visibility 0.3s ease-in-out;
 }
 .flexlayout__mini_scrollbar:hover {
   background-color: var(--color-mini-scroll-indicator-hovered);
