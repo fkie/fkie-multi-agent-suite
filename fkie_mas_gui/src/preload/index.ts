@@ -1,8 +1,9 @@
 // import { electronAPI } from "@electron-toolkit/preload";
 
+import { exposeStorageApi } from "@app-settings/preload";
+import { exposeWindowControls } from "@app-window/preload";
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import { ConnectConfig } from "ssh2";
-import { exposeStorageApi } from "../lib/app-settings/preload";
 import {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
@@ -45,11 +46,9 @@ import {
   TSubscriberManager,
   TSystemInfo,
   TTerminalManager,
-  TWindowControlsApi,
-  WindowControlEvents,
-} from "../types";
-import { TServiceConfig } from "../types/ServiceManager";
-import { TTerminalConfig } from "../types/TerminalManager";
+} from "@/types";
+import { TServiceConfig } from "@/types/ServiceManager";
+import { TTerminalConfig } from "@/types/TerminalManager";
 
 // Custom APIs for renderer
 // const api = {};
@@ -263,15 +262,7 @@ if (process.contextIsolated) {
       },
     } satisfies TDialogManagerApi);
 
-    contextBridge.exposeInMainWorld("windowControls", {
-      getState: () => ipcRenderer.invoke(WindowControlEvents.getState),
-      minimize: () => ipcRenderer.invoke(WindowControlEvents.minimize),
-      toggleMaximize: () => ipcRenderer.invoke(WindowControlEvents.toggleMaximize),
-      close: () => ipcRenderer.invoke(WindowControlEvents.close),
-      setAlwaysOnTop: (flag: boolean) => ipcRenderer.invoke(WindowControlEvents.setAlwaysOnTop, flag),
-      setFrame: (flag: boolean) => ipcRenderer.invoke(WindowControlEvents.setFrame, flag),
-      onStateChanged: (cb: (state: unknown) => void) => subscribe(WindowControlEvents.stateChanged, cb),
-    } as TWindowControlsApi);
+    exposeWindowControls();
     exposeStorageApi();
   } catch (error) {
     console.error(error);

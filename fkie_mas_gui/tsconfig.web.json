@@ -8,7 +8,9 @@
     "src/types/**/*.ts",
     "src/preload/**/*.d.ts",
     "src/lib/app-settings/renderer/**/*",
-    "src/lib/app-settings/shared/**/*"
+    "src/lib/app-settings/shared/**/*",
+    "src/lib/app-window/renderer/**/*",
+    "src/lib/app-window/shared/**/*"
   ],
   "compilerOptions": {
     "composite": true,
@@ -17,7 +19,8 @@
     "moduleResolution": "bundler",
     "paths": {
       "@/*": ["./src/*"],
-      "@app-settings/*": ["./src/lib/app-settings/*"]
+      "@app-settings/*": ["./src/lib/app-settings/*"],
+      "@app-window/*": ["./src/lib/app-window/*"]
     },
     "types": ["vite/client"],
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.web.tsbuildinfo"

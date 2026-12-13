@@ -48,12 +48,11 @@ export default function ProviderStack({
   const windowState = useWindowState();
 
   useEffect(() => {
-    // Anything in here is fired on component mount.
     window.addEventListener("error", handleWindowError);
-    setupEditorWindowBridge();
+    const disposeEditorBridge = setupEditorWindowBridge();
     return (): void => {
-      // Anything in here is fired on component unmount.
       window.removeEventListener("error", handleWindowError);
+      disposeEditorBridge();
     };
   }, []);
 

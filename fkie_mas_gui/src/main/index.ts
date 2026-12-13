@@ -20,9 +20,7 @@ import { AutoUpdateManager, DialogManager, registerHandlers, ShutdownManager } f
 import { createAppWindow } from "./IPC/appWindow";
 import CommandExecutor, { updateDebianPackages } from "./IPC/CommandExecutor";
 import CommandLine from "./IPC/CommandLine";
-// import { registerStorageHandlers, resolveConfigDir, StorageManager } from "./IPC/StorageManager";
-// import { createStorageRouter, isLoopbackHost, resolveApiToken } from "./IPC/storageRoutes";
-import { getStartupWindowPrefs, registerWindowControls } from "./IPC/windowControls";
+import { windows } from "./IPC/windows";
 import MenuBuilder from "./menu";
 
 let mainWindow: BrowserWindow | null = null;
@@ -324,7 +322,7 @@ const createWindow = async (): Promise<void> => {
   menuBuilder.buildMenu();
 
   // Open urls in the user's browser
-  const { frame } = getStartupWindowPrefs();
+  const { frame } = windows.getStartupPrefs();
   mainWindow.webContents.setWindowOpenHandler((data) => {
     if (data.url === "about:blank") {
       return {
@@ -334,7 +332,7 @@ const createWindow = async (): Promise<void> => {
           fullscreenable: true,
           // backgroundColor: "black",
           webPreferences: {
-            preload: join(__dirname, "../preload/index.js"),
+            preload: windows.preloadPath,
           },
         },
       };
@@ -385,7 +383,7 @@ if (gotSingleInstanceLock) {
       // register IPC callbacks
       storage.registerIpc();
       registerHandlers();
-      registerWindowControls();
+      windows.registerIpc();
       // createWindow() is async, so errors must not be lost
       createWindow().catch((error) => log.error("Failed to create window:", error));
 
