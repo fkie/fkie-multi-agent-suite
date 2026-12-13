@@ -1,3 +1,4 @@
+import { useSettingsContext } from "@app-settings/renderer";
 import {
   Alert,
   Button,
@@ -11,7 +12,6 @@ import {
 import * as monaco from "monaco-editor";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { useSettingsContext } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useMonacoInitContext } from "@/renderer/hooks/useMonacoInitContext";

@@ -1,8 +1,8 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { ProgressInfo, UpdateInfo } from "electron-updater";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import semver from "semver";
-import { useAppState, useSetting } from "@/lib/app-settings/renderer";
-import { JSONObject } from "@/lib/app-settings/shared";
 import GithubCredentialsDialog from "@/renderer/components/PasswordModal/GithubCredentialsDialog";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";

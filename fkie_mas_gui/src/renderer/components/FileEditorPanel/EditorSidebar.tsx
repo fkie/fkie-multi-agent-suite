@@ -1,9 +1,9 @@
+import { SearchBar } from "@app-settings/renderer";
 import FolderCopyOutlinedIcon from "@mui/icons-material/FolderCopyOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import { Stack, ToggleButton, Tooltip, Typography } from "@mui/material";
 import React, { RefObject, useCallback, useEffect, useRef, useState } from "react";
 import SplitPane, { Pane, SashContent } from "split-pane-react";
-import { SearchBar } from "@/lib/app-settings/renderer";
 import { useEditorSidebarLayout } from "@/renderer/hooks/editor/useEditorSidebarLayout";
 import { LaunchIncludedFile } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";

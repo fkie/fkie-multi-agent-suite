@@ -1,11 +1,11 @@
+import { SearchBar, useAppState, useSetting } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Box, Button, Stack, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
-import { SearchBar, useAppState, useSetting } from "@/lib/app-settings/renderer";
-import { JSONObject } from "@/lib/app-settings/shared";
 import CopyButton from "@/renderer/components/UI/CopyButton";
 import Tag from "@/renderer/components/UI/Tag";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";

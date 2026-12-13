@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -16,8 +17,6 @@ import {
 import { SnackbarContent, SnackbarKey, SnackbarMessage, useSnackbar } from "notistack";
 import { forwardRef, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
-import { useSetting } from "@/lib/app-settings/renderer";
 import { PATH_EVENT_TYPE } from "@/renderer/models";
 import { EventProviderLaunchLoaded } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_LAUNCH_LOADED } from "@/renderer/providers/eventTypes";

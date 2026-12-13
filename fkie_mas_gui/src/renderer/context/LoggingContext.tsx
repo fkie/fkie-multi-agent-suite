@@ -1,6 +1,6 @@
+import { useSetting } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
-import { JSONObject } from "@/lib/app-settings/shared";
 import { emitStateError, emitStateInfo, emitStateSuccess, emitStateWarn } from "@/renderer/components/layout/events";
 import { LogEvent, LoggingLevel } from "@/renderer/models";
 import { TResult } from "@/types";

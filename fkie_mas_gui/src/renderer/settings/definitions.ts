@@ -1,4 +1,4 @@
-import { SettingsDefinitions } from "@/lib/app-settings/renderer";
+import { SettingsDefinitions } from "@app-settings/renderer";
 import URI from "@/renderer/models/uris";
 import CliArgs from "../assets/cliArgs.json";
 

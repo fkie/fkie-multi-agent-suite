@@ -1,10 +1,10 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import DeleteIcon from "@mui/icons-material/Delete";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import TypeSpecimenIcon from "@mui/icons-material/TypeSpecimen";
 import { Alert, AlertTitle, Box, IconButton, Stack, ToggleButton, Tooltip } from "@mui/material";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { ParameterRootTree } from "@/renderer/components/ParameterTreeView";
 import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";

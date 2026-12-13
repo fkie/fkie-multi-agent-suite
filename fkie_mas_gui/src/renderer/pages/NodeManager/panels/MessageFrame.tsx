@@ -1,9 +1,9 @@
+import { useAppState } from "@app-settings/renderer";
 import { Divider, Stack, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useEffect, useRef, useState } from "react";
 import { emitCustomEvent, useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
-import { useAppState } from "@/lib/app-settings/renderer";
 import { CopyButton } from "@/renderer/components/UI";
 import { RosQos, TSubscriberEventExt } from "@/renderer/models";
 import { qosFromJson } from "@/renderer/models/RosQos";

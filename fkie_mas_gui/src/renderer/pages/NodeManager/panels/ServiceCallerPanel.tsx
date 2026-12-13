@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditNoteIcon from "@mui/icons-material/EditNote";
@@ -25,7 +26,6 @@ import {
 import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import JsonView from "react18-json-view";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";

@@ -1,7 +1,7 @@
+import { useSetting } from "@app-settings/renderer";
 import { Alert, AlertTitle, Box } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { useSetting } from "@/lib/app-settings/renderer";
 import TerminalClient from "@/renderer/components/TerminalClient/TerminalClient";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { TCmdTerminal } from "@/renderer/providers";

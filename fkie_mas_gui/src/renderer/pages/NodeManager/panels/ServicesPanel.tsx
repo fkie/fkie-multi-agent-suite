@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SyncAltOutlinedIcon from "@mui/icons-material/SyncAltOutlined";
 import TroubleshootIcon from "@mui/icons-material/Troubleshoot";
@@ -6,7 +7,6 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { EVENT_FILTER_SERVICES, TFilterText } from "@/renderer/components/layout/events";
 import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import ServiceTreeItem from "@/renderer/components/ServiceTreeView/ServiceTreeItem";

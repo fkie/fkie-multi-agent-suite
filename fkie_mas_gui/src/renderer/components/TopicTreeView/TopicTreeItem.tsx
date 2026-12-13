@@ -1,9 +1,9 @@
+import { useSetting } from "@app-settings/renderer";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import { Box, Chip, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";

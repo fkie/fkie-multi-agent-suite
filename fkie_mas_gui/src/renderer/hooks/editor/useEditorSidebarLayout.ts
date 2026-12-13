@@ -1,5 +1,5 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
 import { RefObject, useEffect, useState } from "react";
-import { useAppState, useSetting } from "@/lib/app-settings/renderer";
 
 interface UseEditorSidebarProps {
   // Same type as in EditorSidebar, the ref itself is never null

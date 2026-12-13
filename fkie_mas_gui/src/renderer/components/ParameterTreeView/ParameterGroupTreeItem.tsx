@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { Box, CircularProgress, Stack, SvgIconTypeMap, Tooltip, Typography } from "@mui/material";
 import { OverridableComponent } from "@mui/material/OverridableComponent";
@@ -8,7 +9,6 @@ import {
   UseTreeItemIconContainerSlotOwnProps,
 } from "@mui/x-tree-view";
 import React, { useCallback, useRef } from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import StyledTreeItem from "./StyledTreeItem";
 

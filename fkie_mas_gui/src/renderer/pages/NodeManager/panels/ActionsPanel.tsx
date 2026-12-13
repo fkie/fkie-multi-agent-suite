@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import StartIcon from "@mui/icons-material/Start";
 import TroubleshootIcon from "@mui/icons-material/Troubleshoot";
@@ -6,7 +7,6 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import ActionGroupTreeItem from "@/renderer/components/ActionTreeView/ActionGroupTreeItem";
 import ActionTreeItem, { ActionInfo, ActionNodeInfo } from "@/renderer/components/ActionTreeView/ActionTreeItem";
 import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";

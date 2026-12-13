@@ -1,3 +1,5 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { StopCircleOutlined } from "@mui/icons-material";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
@@ -27,8 +29,6 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
-import { JSONObject } from "@/lib/app-settings/shared";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";

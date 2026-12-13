@@ -1,7 +1,7 @@
+import { useAppState } from "@app-settings/renderer";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { IJsonModel, Model } from "flexlayout-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAppState } from "@/lib/app-settings/renderer";
 import {
   asBorderNode,
   asRowNode,

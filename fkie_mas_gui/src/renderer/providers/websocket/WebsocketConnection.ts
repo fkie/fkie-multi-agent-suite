@@ -1,5 +1,5 @@
+import { JSONObject } from "@app-settings/shared";
 import JSON5 from "json5";
-import { JSONObject } from "@/lib/app-settings/shared";
 import { getDefaultPortFromRos } from "@/renderer/settings/definitions";
 import { TResult, TResultData } from "@/types";
 import { ILoggingActions } from "../../context/LoggingContext";

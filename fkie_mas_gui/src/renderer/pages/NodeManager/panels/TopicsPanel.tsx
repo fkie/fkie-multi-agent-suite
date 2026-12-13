@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
 import DvrIcon from "@mui/icons-material/Dvr";
@@ -8,7 +9,6 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { EVENT_FILTER_TOPICS, TFilterText } from "@/renderer/components/layout/events";
 import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";

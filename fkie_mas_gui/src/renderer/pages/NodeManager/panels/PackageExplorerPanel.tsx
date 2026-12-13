@@ -1,3 +1,4 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
 import BorderColorIcon from "@mui/icons-material/BorderColor";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import InputIcon from "@mui/icons-material/Input";
@@ -19,7 +20,6 @@ import { grey } from "@mui/material/colors";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { useListRef } from "react-window";
-import { useAppState, useSetting } from "@/lib/app-settings/renderer";
 import LaunchFileModal from "@/renderer/components/LaunchFileModal/LaunchFileModal";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import TreeDirectory from "@/renderer/components/PackageExplorer/TreeDirectory";

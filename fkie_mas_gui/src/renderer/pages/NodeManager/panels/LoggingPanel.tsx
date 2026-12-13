@@ -1,3 +1,4 @@
+import { SearchBar, useAppState } from "@app-settings/renderer";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SubtitlesOutlinedIcon from "@mui/icons-material/SubtitlesOutlined";
@@ -15,7 +16,6 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
-import { SearchBar, useAppState } from "@/lib/app-settings/renderer";
 import { getStatusColor } from "@/renderer/components/UI/Colors";
 import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
 import { LogEvent, LoggingLevel } from "@/renderer/models";

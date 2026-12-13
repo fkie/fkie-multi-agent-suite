@@ -1,3 +1,4 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import PlaylistRemoveIcon from "@mui/icons-material/PlaylistRemove";
 import StopIcon from "@mui/icons-material/Stop";
@@ -23,7 +24,6 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
-import { useAppState, useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { Provider } from "@/renderer/providers";
 import { EventProviderActionIntrospection } from "@/renderer/providers/events";

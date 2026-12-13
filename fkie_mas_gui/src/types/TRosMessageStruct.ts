@@ -1,4 +1,4 @@
-import { JSONObject, JSONValue } from "@/lib/app-settings/shared";
+import { JSONObject, JSONValue } from "@app-settings/shared";
 
 export type TRosMessageStruct = {
   type: string;

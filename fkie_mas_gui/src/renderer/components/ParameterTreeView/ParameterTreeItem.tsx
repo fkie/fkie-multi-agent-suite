@@ -1,3 +1,4 @@
+import { NumberField, useSetting } from "@app-settings/renderer";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   Box,
@@ -14,7 +15,6 @@ import {
 } from "@mui/material";
 import { treeItemClasses } from "@mui/x-tree-view";
 import React, { useEffect, useMemo, useState } from "react";
-import { NumberField, useSetting } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";

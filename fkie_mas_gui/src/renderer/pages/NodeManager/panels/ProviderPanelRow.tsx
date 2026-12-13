@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import CheckIcon from "@mui/icons-material/Check";
 import DeleteOutlineOutlinedIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import DeveloperBoardIcon from "@mui/icons-material/DeveloperBoard";
@@ -26,7 +27,6 @@ import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import semver from "semver";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";

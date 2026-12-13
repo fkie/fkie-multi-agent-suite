@@ -1,4 +1,4 @@
-import { ISettingsContext } from "@/lib/app-settings/renderer";
+import { ISettingsContext } from "@app-settings/renderer";
 import { ILoggingActions } from "../context/LoggingContext";
 import { URI } from "../models";
 import ConnectionState from "./ConnectionState";

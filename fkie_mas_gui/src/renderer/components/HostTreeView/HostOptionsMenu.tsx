@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import PublicIcon from "@mui/icons-material/Public";
@@ -7,7 +8,6 @@ import UpdateIcon from "@mui/icons-material/Update";
 import { Divider, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Typography } from "@mui/material";
 import { orange } from "@mui/material/colors";
 import React from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";

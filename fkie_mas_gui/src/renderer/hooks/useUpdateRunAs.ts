@@ -1,5 +1,5 @@
+import { useAppState } from "@app-settings/renderer";
 import { useMemo } from "react";
-import { useAppState } from "@/lib/app-settings/renderer";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 
 // valid unix user names, prevents shell injection in the copied command

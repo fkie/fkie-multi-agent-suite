@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import ChangeCircleOutlinedIcon from "@mui/icons-material/ChangeCircleOutlined";
 import ComputerIcon from "@mui/icons-material/Computer";
 import DeveloperBoardIcon from "@mui/icons-material/DeveloperBoard";
@@ -19,7 +20,6 @@ import {
 } from "@mui/x-tree-view";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
 import { useRosContext } from "@/renderer/hooks/useRosContext";

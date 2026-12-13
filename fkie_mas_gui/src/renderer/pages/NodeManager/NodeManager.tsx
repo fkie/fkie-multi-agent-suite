@@ -1,3 +1,4 @@
+import { useAppStateNamespace, useSetting } from "@app-settings/renderer";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AppsIcon from "@mui/icons-material/Apps";
 import BorderColorIcon from "@mui/icons-material/BorderColor";
@@ -20,7 +21,6 @@ import TopicIcon from "@mui/icons-material/Topic";
 import TroubleshootIcon from "@mui/icons-material/Troubleshoot";
 import TuneIcon from "@mui/icons-material/Tune";
 import WysiwygIcon from "@mui/icons-material/Wysiwyg";
-
 import { Badge, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
@@ -39,7 +39,6 @@ import {
 } from "flexlayout-react";
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { useAppStateNamespace, useSetting } from "@/lib/app-settings/renderer";
 // import ExternalAppsModal from "@/renderer/components/ExternalAppsModal/ExternalAppsModal";
 import { LAYOUT_TAB_LIST, LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { DomainFlexLayout } from "@/renderer/components/layout/DomainFlexLayout";

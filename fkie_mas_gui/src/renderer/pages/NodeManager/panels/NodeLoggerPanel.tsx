@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import PlaylistRemoveIcon from "@mui/icons-material/PlaylistRemove";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -18,7 +19,6 @@ import {
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { SearchBar, useSetting } from "@/lib/app-settings/renderer";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { LoggerConfig, LogLevelType, RosNode } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_NODES } from "@/renderer/providers/eventTypes";

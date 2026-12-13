@@ -1,5 +1,5 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
 import { useEffect, useRef, useState } from "react";
-import { useAppState, useSetting } from "@/lib/app-settings/renderer";
 
 export function useEditorLayout() {
   const panelRef = useRef<HTMLDivElement>(null);

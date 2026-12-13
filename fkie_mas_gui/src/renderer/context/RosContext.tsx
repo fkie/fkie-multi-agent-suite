@@ -1,8 +1,8 @@
+import { useSetting, useSettingsContext } from "@app-settings/renderer";
 import { SnackbarKey, useSnackbar } from "notistack";
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emitCustomEvent, useCustomEventListener } from "react-custom-events";
 import { ConnectConfig } from "ssh2";
-import { useSetting, useSettingsContext } from "@/lib/app-settings/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import {
   colorFromHostname,

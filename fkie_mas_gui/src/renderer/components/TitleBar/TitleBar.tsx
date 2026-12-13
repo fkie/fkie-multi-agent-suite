@@ -1,6 +1,6 @@
+import { getChromeColor } from "@app-theme/renderer";
 import { TitleBar as BaseTitleBar } from "@app-window/renderer";
 import React from "react";
-import { getChromeColor } from "@/lib/app-theme/renderer";
 import { useDocumentTitle } from "@/renderer/hooks/useDocumentTitle";
 import type { TWindowState } from "@/types";
 

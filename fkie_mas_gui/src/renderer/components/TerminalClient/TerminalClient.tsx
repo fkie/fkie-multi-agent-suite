@@ -5,10 +5,10 @@ MIT License
 Copyright (c) 2016 Shuanglei Tao <tsl0922@gmail.com>
 */
 
+import { useSetting, useSettingsContext } from "@app-settings/renderer";
 import { Box } from "@mui/material";
 import { ITerminalOptions, ITheme } from "@xterm/xterm";
 import { useMemo } from "react";
-import { useSetting, useSettingsContext } from "@/lib/app-settings/renderer";
 import { TCmdTerminal } from "@/renderer/providers";
 import Provider from "@/renderer/providers/Provider";
 import { CmdType } from "@/types";

@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditNoteIcon from "@mui/icons-material/EditNote";
 import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined";
@@ -20,7 +21,6 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";

@@ -1,3 +1,4 @@
+import { useAppState } from "@app-settings/renderer";
 import DeleteIcon from "@mui/icons-material/Delete";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
@@ -20,7 +21,6 @@ import {
 } from "@mui/material";
 import { enqueueSnackbar } from "notistack";
 import { HTMLAttributes, useCallback, useEffect, useRef, useState } from "react";
-import { useAppState } from "@/lib/app-settings/renderer";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useRosContext } from "@/renderer/hooks/useRosContext";

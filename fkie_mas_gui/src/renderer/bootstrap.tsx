@@ -1,7 +1,3 @@
-// src/renderer/bootstrap.tsx
-// Polyfills must be imported first
-import "react-app-polyfill/ie11";
-import "react-app-polyfill/stable";
 import {
   AppStateProvider,
   configurePersistence,
@@ -25,13 +21,13 @@ export interface BootstrapOptions {
   rootId?: string;
   /** Message shown while persisted settings are loading */
   loadingMessage?: string;
-  /** Optional outermost provider, e.g. CliArgsProvider */
-  wrapper?: ComponentType<{ children: ReactNode }>;
+  /** Optional outermost wrapper, e.g. a provider that needs props */
+  wrap?: (children: ReactNode) => ReactNode;
   /** Icon URL shown in the custom title bar (default: assets/mas.png) */
   icon?: string;
 }
 
-const Passthrough = ({ children }: { children: ReactNode }) => <>{children}</>;
+const identity = (children: ReactNode): ReactNode => children;
 
 /**
  * Configure the libraries. Every window (main and external) goes through bootstrap(),
@@ -49,12 +45,7 @@ function configureLibraries(): void {
 
 export function bootstrap(
   App: ComponentType,
-  {
-    rootId = "root",
-    loadingMessage = "Loading settings...",
-    wrapper: Wrapper = Passthrough,
-    icon = appIcon,
-  }: BootstrapOptions = {}
+  { rootId = "root", loadingMessage = "Loading settings...", wrap = identity, icon = appIcon }: BootstrapOptions = {}
 ): void {
   const container = document.getElementById(rootId);
 
@@ -66,26 +57,26 @@ export function bootstrap(
   // must run before the first render: the providers read the configuration on mount
   configureLibraries();
 
-  createRoot(container).render(
-    <Wrapper>
-      <SettingsProvider definitions={SETTINGS_DEF}>
-        <AppStateProvider>
-          {/* The gate is above AppThemeProvider: the theme is never built from default settings (no flicker) */}
-          <PersistenceGate
-            fallback={
-              <BootThemeProvider>
-                <LoadingScreen message={loadingMessage} />
-              </BootThemeProvider>
-            }
-          >
-            <AppThemeProvider>
-              <ProviderStack icon={icon}>
-                <App />
-              </ProviderStack>
-            </AppThemeProvider>
-          </PersistenceGate>
-        </AppStateProvider>
-      </SettingsProvider>
-    </Wrapper>
+  const tree = (
+    <SettingsProvider definitions={SETTINGS_DEF}>
+      <AppStateProvider>
+        {/* The gate is above AppThemeProvider: the theme is never built from default settings (no flicker) */}
+        <PersistenceGate
+          fallback={
+            <BootThemeProvider>
+              <LoadingScreen message={loadingMessage} />
+            </BootThemeProvider>
+          }
+        >
+          <AppThemeProvider>
+            <ProviderStack icon={icon}>
+              <App />
+            </ProviderStack>
+          </AppThemeProvider>
+        </PersistenceGate>
+      </AppStateProvider>
+    </SettingsProvider>
   );
+
+  createRoot(container).render(<>{wrap(tree)}</>);
 }

@@ -1,6 +1,6 @@
+import { ISettingsContext } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { emitCustomEvent } from "react-custom-events";
-import { ISettingsContext } from "@/lib/app-settings/renderer";
-import { JSONObject } from "@/lib/app-settings/shared";
 import {
   CmdType,
   CmdTypes,

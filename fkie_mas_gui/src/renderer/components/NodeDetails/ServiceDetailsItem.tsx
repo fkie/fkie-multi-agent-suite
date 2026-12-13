@@ -1,10 +1,10 @@
+import { useSetting } from "@app-settings/renderer";
 import SyncAltOutlinedIcon from "@mui/icons-material/SyncAltOutlined";
 import { Button, IconButton, Stack, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
 import { useLoggingActions } from "@/renderer/context/LoggingContext";

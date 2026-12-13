@@ -1,7 +1,6 @@
+import { useSetting } from "@app-settings/renderer";
 import { Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import { useEffect, useState } from "react";
-
-import { useSetting } from "@/lib/app-settings/renderer";
 
 interface SetNTPDateDialogProps {
   open: boolean;

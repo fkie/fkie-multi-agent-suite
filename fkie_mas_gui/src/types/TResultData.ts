@@ -1,4 +1,4 @@
-import { JSONObject } from "@/lib/app-settings/shared";
+import { JSONObject } from "@app-settings/shared";
 
 export type TResultData = {
   result: boolean;

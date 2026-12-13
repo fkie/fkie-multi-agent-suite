@@ -1,6 +1,5 @@
+import { useAppState } from "@app-settings/renderer";
 import { useCallback, useMemo } from "react";
-
-import { useAppState } from "@/lib/app-settings/renderer";
 
 export type TRunNodeHistoryEntry = {
   id: number;

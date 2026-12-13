@@ -1,7 +1,7 @@
+import { buildMuiTheme } from "@app-theme/renderer";
 import { CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import React, { useMemo } from "react";
-import { buildMuiTheme } from "@/lib/app-theme/renderer";
 import { usePrefersDark } from "@/renderer/hooks/usePrefersDark";
 import { MAS_DARK_THEME, MAS_LIGHT_THEME } from "@/renderer/themes/builtinThemes";
 
