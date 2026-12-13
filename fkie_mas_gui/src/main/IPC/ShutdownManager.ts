@@ -1,15 +1,13 @@
 import { app, BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
-import { ShutdownManagerEvents, TerminateCallback, TShutdownManager } from "@/types";
-import { TerminalUnsubscribe } from "@/types/TerminalManager";
+import { ShutdownManagerEvents, TShutdownManager } from "@/types";
 import CommandLine from "./CommandLine";
 
 /**
  * Class ShutdownManager: Handles termination of the app
  */
-const NOOP_UNSUBSCRIBE: TerminalUnsubscribe = () => {};
 
-export default class ShutdownManager implements TShutdownManager {
+export default class ShutdownManager implements Omit<TShutdownManager, "onCloseAppRequest"> {
   mainWindow: BrowserWindow | null = null;
   commandLine: CommandLine | null = null;
   closeTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -19,11 +17,6 @@ export default class ShutdownManager implements TShutdownManager {
     this.commandLine = commandLine;
     this.registerHandlers();
   }
-
-  onCloseAppRequest: (callback: TerminateCallback) => TerminalUnsubscribe = () => {
-    // implemented in preload script
-    return NOOP_UNSUBSCRIBE;
-  };
 
   public registerHandlers(): void {
     ipcMain.handle(ShutdownManagerEvents.cancelCloseTimeout, this.cancelCloseTimeout);

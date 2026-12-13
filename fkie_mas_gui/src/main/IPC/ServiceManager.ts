@@ -2,8 +2,8 @@ import actionIcon from "@public/google_start.png?asset";
 import serviceCallIcon from "@public/google_sync_alt.png?asset";
 import introspectionIcon from "@public/google_troubleshoot.png?asset";
 import { ipcMain } from "electron";
-import { ServiceCloseCallback, ServiceManagerEvents, TServiceManager } from "@/types";
-import { ServiceUnsubscribe, TServiceConfig } from "@/types/ServiceManager";
+import { ServiceManagerEvents, TServiceManager } from "@/types";
+import { TServiceConfig } from "@/types/ServiceManager";
 import { openUrl } from ".";
 import ChildWindowManager from "./ChildWindowManager";
 
@@ -11,18 +11,11 @@ import ChildWindowManager from "./ChildWindowManager";
  * Class ServiceManager: handle communication with external window
  */
 
-const NOOP_UNSUBSCRIBE: ServiceUnsubscribe = () => {};
-
-export default class ServiceManager extends ChildWindowManager implements TServiceManager {
+export default class ServiceManager extends ChildWindowManager implements Omit<TServiceManager, "onClose"> {
   protected readonly events = {
     has: ServiceManagerEvents.has,
     close: ServiceManagerEvents.close,
     onClose: ServiceManagerEvents.onClose,
-  };
-
-  onClose: (callback: ServiceCloseCallback) => ServiceUnsubscribe = () => {
-    // implemented in preload script
-    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {

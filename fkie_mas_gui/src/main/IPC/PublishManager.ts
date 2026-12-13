@@ -1,7 +1,6 @@
 import pubIcon from "@public/google_play_circle.png?asset";
 import { ipcMain } from "electron";
-import { PublishCloseCallback, PublishManagerEvents, TPublisherConfig, TPublishManager } from "@/types";
-import { PublishUnsubscribe } from "@/types/PublishManager";
+import { PublishManagerEvents, TPublisherConfig, TPublishManager } from "@/types";
 import { openUrl } from ".";
 import ChildWindowManager from "./ChildWindowManager";
 
@@ -9,18 +8,11 @@ import ChildWindowManager from "./ChildWindowManager";
  * Class PublishManager: handle communication with external publisher window
  */
 
-const NOOP_UNSUBSCRIBE: PublishUnsubscribe = () => {};
-
-export default class PublishManager extends ChildWindowManager implements TPublishManager {
+export default class PublishManager extends ChildWindowManager implements Omit<TPublishManager, "onClose"> {
   protected readonly events = {
     has: PublishManagerEvents.has,
     close: PublishManagerEvents.close,
     onClose: PublishManagerEvents.onClose,
-  };
-
-  onClose: (callback: PublishCloseCallback) => PublishUnsubscribe = () => {
-    // implemented in preload script
-    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {

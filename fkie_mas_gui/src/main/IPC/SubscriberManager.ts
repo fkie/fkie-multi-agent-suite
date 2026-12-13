@@ -1,25 +1,18 @@
 import subIcon from "@public/google_chat_bubble.png?asset";
 import { ipcMain } from "electron";
-import { SubscriberCloseCallback, SubscriberManagerEvents, TSubscriberConfig, TSubscriberManager } from "@/types";
-import { SubscriberUnsubscribe } from "@/types/SubscriberManager";
+import { SubscriberManagerEvents, TSubscriberConfig, TSubscriberManager } from "@/types";
 import { openUrl } from ".";
 import ChildWindowManager from "./ChildWindowManager";
 
 /**
  * Class SubscriberManager: handle communication with external echo window
  */
-const NOOP_UNSUBSCRIBE: SubscriberUnsubscribe = () => {};
 
-export default class SubscriberManager extends ChildWindowManager implements TSubscriberManager {
+export default class SubscriberManager extends ChildWindowManager implements Omit<TSubscriberManager, "onClose"> {
   protected readonly events = {
     has: SubscriberManagerEvents.has,
     close: SubscriberManagerEvents.close,
     onClose: SubscriberManagerEvents.onClose,
-  };
-
-  onClose: (callback: SubscriberCloseCallback) => SubscriberUnsubscribe = () => {
-    // implemented in preload script
-    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {

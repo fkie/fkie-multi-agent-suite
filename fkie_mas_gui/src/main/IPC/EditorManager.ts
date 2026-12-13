@@ -1,16 +1,6 @@
 import editorIcon from "@public/google_edit_document.png?asset";
 import { ipcMain } from "electron";
-import {
-  EditorCloseCallback,
-  EditorManagerEvents,
-  FileRangeCallback,
-  TEditorConfig,
-  TEditorManager,
-  TFileRange,
-  TLaunchArg,
-  TParameterRequest,
-} from "@/types";
-import { EditorUnsubscribe } from "@/types/EditorManager";
+import { EditorManagerEvents, TEditorConfig, TEditorManager, TFileRange, TLaunchArg, TParameterRequest } from "@/types";
 import { openUrl } from ".";
 import ChildWindowManager, { TChildEntry } from "./ChildWindowManager";
 
@@ -18,25 +8,17 @@ type TEditor = TChildEntry & {
   changed: string[];
 };
 
-const NOOP_UNSUBSCRIBE: EditorUnsubscribe = () => {};
-
 /**
  * Class EditorManager: handle communication with external editor
  */
-export default class EditorManager extends ChildWindowManager<TEditor> implements TEditorManager {
+export default class EditorManager
+  extends ChildWindowManager<TEditor>
+  implements Omit<TEditorManager, "onFileRange" | "onClose">
+{
   protected readonly events = {
     has: EditorManagerEvents.has,
     close: EditorManagerEvents.close,
     onClose: EditorManagerEvents.onClose,
-  };
-
-  public onFileRange: (callback: FileRangeCallback) => EditorUnsubscribe = () => {
-    // implemented in preload script
-    return NOOP_UNSUBSCRIBE;
-  };
-  public onClose: (callback: EditorCloseCallback) => EditorUnsubscribe = () => {
-    // implemented in preload script
-    return NOOP_UNSUBSCRIBE;
   };
 
   public registerHandlers(): void {

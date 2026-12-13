@@ -1,26 +1,23 @@
 import { BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
 import { autoUpdater } from "electron-updater";
-import {
-  AuCheckingForUpdateCallback,
-  AuDownloadProgressCallback,
-  AutoUpdateManagerEvents,
-  AutoUpdateUnsubscribe,
-  AuUpdateAvailableCallback,
-  AuUpdateDownloadedCallback,
-  AuUpdateErrorCallback,
-  TAutoUpdateManager,
-} from "@/types";
-
-/** Placeholder: the real subscriptions are implemented in the preload script */
-const noopUnsubscribe: AutoUpdateUnsubscribe = () => {
-  // nothing to unsubscribe in the main process
-};
+import { AutoUpdateManagerEvents, TAutoUpdateManager } from "@/types";
 
 /**
  * Class AutoUpdateManager: Handles autoUpdate of the app
  */
-export default class AutoUpdateManager implements TAutoUpdateManager {
+export default class AutoUpdateManager
+  implements
+    Omit<
+      TAutoUpdateManager,
+      | "onCheckingForUpdate"
+      | "onUpdateAvailable"
+      | "onUpdateNotAvailable"
+      | "onDownloadProgress"
+      | "onUpdateDownloaded"
+      | "onUpdateError"
+    >
+{
   isChecking: boolean = false;
   mainWindow: BrowserWindow | null = null;
 
@@ -46,31 +43,6 @@ export default class AutoUpdateManager implements TAutoUpdateManager {
 
   isAppImage: () => Promise<boolean> = () => {
     return Promise.resolve(process.env.APPIMAGE !== undefined);
-  };
-
-  onCheckingForUpdate: (callback: AuCheckingForUpdateCallback) => AutoUpdateUnsubscribe = () => {
-    // implemented in preload script
-    return noopUnsubscribe;
-  };
-  onUpdateAvailable: (callback: AuUpdateAvailableCallback) => AutoUpdateUnsubscribe = () => {
-    // implemented in preload script
-    return noopUnsubscribe;
-  };
-  onUpdateNotAvailable: (callback: AuUpdateAvailableCallback) => AutoUpdateUnsubscribe = () => {
-    // implemented in preload script
-    return noopUnsubscribe;
-  };
-  onDownloadProgress: (callback: AuDownloadProgressCallback) => AutoUpdateUnsubscribe = () => {
-    // implemented in preload script
-    return noopUnsubscribe;
-  };
-  onUpdateDownloaded: (callback: AuUpdateDownloadedCallback) => AutoUpdateUnsubscribe = () => {
-    // implemented in preload script
-    return noopUnsubscribe;
-  };
-  onUpdateError: (callback: AuUpdateErrorCallback) => AutoUpdateUnsubscribe = () => {
-    // implemented in preload script
-    return noopUnsubscribe;
   };
 
   checkForUpdate = async (): Promise<void> => {
