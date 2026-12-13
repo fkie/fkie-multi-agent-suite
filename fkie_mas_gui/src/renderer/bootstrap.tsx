@@ -1,14 +1,23 @@
+// src/renderer/bootstrap.tsx
 // Polyfills must be imported first
 import "react-app-polyfill/ie11";
 import "react-app-polyfill/stable";
+import {
+  AppStateProvider,
+  configurePersistence,
+  PersistenceGate,
+  SettingsProvider,
+  setChromeColorResolver,
+} from "@app-settings/renderer";
+import { configureThemes, getChromeColor } from "@app-theme/renderer";
 import type { ComponentType, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { AppStateProvider, PersistenceGate, SettingsProvider } from "@/lib/app-settings/renderer";
 import appIcon from "@/renderer/assets/mas.png";
 import { BootThemeProvider } from "@/renderer/components/loading/BootThemeProvider";
 import { LoadingScreen } from "@/renderer/components/loading/LoadingScreen";
 import AppThemeProvider from "@/renderer/context/AppThemeContext";
 import ProviderStack from "@/renderer/ProviderStack";
+import packageJson from "../../package.json";
 import { SETTINGS_DEF } from "./settings/definitions";
 
 export interface BootstrapOptions {
@@ -23,6 +32,20 @@ export interface BootstrapOptions {
 }
 
 const Passthrough = ({ children }: { children: ReactNode }) => <>{children}</>;
+
+/**
+ * Configure the libraries. Every window (main and external) goes through bootstrap(),
+ * so this must not be done in a single entry point.
+ */
+function configureLibraries(): void {
+  configurePersistence({
+    appName: "mas",
+    appVersion: packageJson.version,
+    legacy: { indexedDbName: "AppDB", localStorageSettingsKey: "SettingsContext:config" },
+  });
+  configureThemes({ appVersion: packageJson.version, folderApi: window.dialogManager });
+  setChromeColorResolver(getChromeColor);
+}
 
 export function bootstrap(
   App: ComponentType,
@@ -39,6 +62,9 @@ export function bootstrap(
     console.error(`[bootstrap] Root element "#${rootId}" not found`);
     return;
   }
+
+  // must run before the first render: the providers read the configuration on mount
+  configureLibraries();
 
   createRoot(container).render(
     <Wrapper>
