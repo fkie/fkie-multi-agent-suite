@@ -10,7 +10,6 @@ import {
 } from "./AutoUpdateManager";
 import { CmdType, CmdTypes, cmdTypeFromString } from "./CmdType";
 import { CommandExecutorEvents, TCommandExecutor } from "./CommandExecutor";
-import { CommandLineEvents, TCommandLine } from "./CommandLine";
 import {
   DialogManagerEvents,
   TDialogManager,
@@ -50,6 +49,7 @@ import { TRosMessageStruct } from "./TRosMessageStruct";
 import { TSystemInfo } from "./TSystemInfo";
 import { TTag } from "./TTag";
 
+export * from "@app-cli/shared";
 export * from "@app-settings/shared";
 export * from "@app-window/shared";
 
@@ -69,7 +69,6 @@ export type {
   SubscriberCloseCallback,
   TAutoUpdateManager,
   TCommandExecutor,
-  TCommandLine,
   TDialogManager,
   TDialogManagerApi,
   TDirectoryEntry,
@@ -103,7 +102,6 @@ export {
   AutoUpdateManagerEvents,
   CmdTypes,
   CommandExecutorEvents,
-  CommandLineEvents,
   cmdTypeFromString,
   DialogManagerEvents,
   EditorManagerEvents,

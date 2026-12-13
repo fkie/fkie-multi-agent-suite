@@ -1,5 +1,6 @@
 // import { electronAPI } from "@electron-toolkit/preload";
 
+import { exposeCommandLine } from "@app-cli/preload";
 import { exposeStorageApi } from "@app-settings/preload";
 import { exposeWindowControls } from "@app-window/preload";
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
@@ -13,7 +14,6 @@ import {
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
   CommandExecutorEvents,
-  CommandLineEvents,
   DialogManagerEvents,
   EditorCloseCallback,
   EditorManagerEvents,
@@ -27,7 +27,6 @@ import {
   SubscriberManagerEvents,
   TAutoUpdateManager,
   TCommandExecutor,
-  TCommandLine,
   TDialogManagerApi,
   TEditorConfig,
   TEditorManager,
@@ -129,11 +128,6 @@ if (process.contextIsolated) {
       execTerminal: (credential: ConnectConfig, title: string, command: string) =>
         ipcRenderer.invoke(CommandExecutorEvents.execTerminal, credential, title, command),
     } as TCommandExecutor);
-
-    // Register Command Line
-    contextBridge.exposeInMainWorld("commandLine", {
-      getArgument: (name: string) => ipcRenderer.invoke(CommandLineEvents.getArgument, name),
-    } as TCommandLine);
 
     // Register ROS Info
     contextBridge.exposeInMainWorld("rosInfo", {
@@ -262,6 +256,7 @@ if (process.contextIsolated) {
       },
     } satisfies TDialogManagerApi);
 
+    exposeCommandLine();
     exposeWindowControls();
     exposeStorageApi();
   } catch (error) {

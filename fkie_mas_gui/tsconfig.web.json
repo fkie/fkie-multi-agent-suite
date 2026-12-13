@@ -7,6 +7,8 @@
     "src/renderer/**/*.tsx",
     "src/types/**/*.ts",
     "src/preload/**/*.d.ts",
+    "src/lib/app-cli/shared/**/*",
+    "src/lib/app-cli/renderer/**/*",
     "src/lib/app-settings/renderer/**/*",
     "src/lib/app-settings/shared/**/*",
     "src/lib/app-theme/renderer/**/*",
@@ -20,6 +22,7 @@
     "moduleResolution": "bundler",
     "paths": {
       "@/*": ["./src/*"],
+      "@app-cli/*": ["./src/lib/app-cli/*"],
       "@app-settings/*": ["./src/lib/app-settings/*"],
       "@app-theme/*": ["./src/lib/app-theme/*"],
       "@app-window/*": ["./src/lib/app-window/*"]

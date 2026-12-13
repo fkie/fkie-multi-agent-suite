@@ -1,7 +1,6 @@
 import {
   TAutoUpdateManager,
   TCommandExecutor,
-  TCommandLine,
   TDialogManagerApi,
   TEditorManager,
   TPublishManager,
@@ -27,7 +26,6 @@ declare global {
     terminalManager?: TTerminalManager;
     autoUpdate?: TAutoUpdateManager;
     commandExecutor?: TCommandExecutor;
-    commandLine?: TCommandLine;
     ttydApi?: { fetchToken: (url: string) => string };
     windowControls?: TWindowControlsApi;
   }

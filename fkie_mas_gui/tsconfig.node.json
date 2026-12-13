@@ -5,6 +5,9 @@
     "src/main/**/*",
     "src/preload/**/*",
     "src/types/**/*.ts",
+    "src/lib/app-cli/shared/**/*",
+    "src/lib/app-cli/main/**/*",
+    "src/lib/app-cli/preload/**/*",
     "src/lib/app-settings/shared/**/*",
     "src/lib/app-settings/main/**/*",
     "src/lib/app-settings/preload/**/*",
@@ -17,6 +20,7 @@
     "types": ["electron-vite/node"],
     "paths": {
       "@/*": ["./src/*"],
+      "@app-cli/*": ["./src/lib/app-cli/*"],
       "@app-settings/*": ["./src/lib/app-settings/*"],
       "@app-window/*": ["./src/lib/app-window/*"]
     }

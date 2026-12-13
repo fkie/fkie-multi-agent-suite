@@ -38,8 +38,6 @@ const headlessServerPort = commandLine.getArg("headless-server-port") as number;
 const headlessServerHost = (commandLine.getArg("headless-server-host") as string) || undefined;
 const headlessServerToken = (commandLine.getArg("headless-server-token") as string) || undefined;
 
-type TArgsWithMeta = ReturnType<CommandLine["getArgsWithMeta"]>;
-
 // Disable security warnings and set react app path on dev env
 process.env.ELECTRON_DISABLE_SECURITY_WARNINGS = "true";
 
@@ -97,15 +95,6 @@ function detachFromTerminal(): void {
 }
 
 detachFromTerminal();
-
-/** Keep the entries (the renderer expects all keys), but never send secret values to a browser. */
-function withoutSecrets(meta: TArgsWithMeta): TArgsWithMeta {
-  const result: TArgsWithMeta = {};
-  for (const [name, entry] of Object.entries(meta)) {
-    result[name] = entry.secret ? { ...entry, default: "" } : entry;
-  }
-  return result;
-}
 
 const startServer = async (): Promise<void> => {
   let dirPrefix: string;
@@ -179,7 +168,7 @@ const startServer = async (): Promise<void> => {
       return;
     }
     if (req.path.endsWith("/api/cliArgs")) {
-      res.json(withoutSecrets(commandLine.getArgsWithMeta()));
+      res.json(commandLine.getPublicArgsWithMeta());
       return;
     }
     next();
