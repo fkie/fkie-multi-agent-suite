@@ -1,16 +1,9 @@
-import { useEffect, useRef } from "react";
-import { useThemeImporter } from "@/renderer/hooks/useThemeImporter";
+import { useSetting } from "@app-settings/renderer";
+import { ThemeFolderScan as BaseScan } from "@app-theme/renderer";
+import { useLoggingActions } from "@/renderer/context/LoggingContext";
 
-/** Scans the theme folder once on app start. Renders nothing. */
 export default function ThemeFolderScan(): null {
-  const { scanFolder } = useThemeImporter();
-  const started = useRef(false);
-
-  useEffect(() => {
-    if (started.current) return; // guards against the StrictMode double effect
-    started.current = true;
-    void scanFolder(false);
-  }, [scanFolder]);
-
-  return null;
+  const logger = useLoggingActions();
+  const [themeFolder] = useSetting<string>("themeFolder");
+  return BaseScan({ logger, themeFolder });
 }

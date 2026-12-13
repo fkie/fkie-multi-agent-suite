@@ -1,9 +1,8 @@
 import { useCallback } from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
-import { ThemeValidationError } from "@/renderer/themes/cosmicTheme";
-import { parseThemeText, readThemeFiles, readThemeFolder, ThemeSource } from "@/renderer/themes/themeIO";
+import { type ThemeLogger } from "../config";
 import { useAppThemeContext } from "../context/AppThemeContext";
-import { useLoggingActions } from "../context/LoggingContext";
+import { AppTheme, ThemeValidationError } from "../themes/cosmicTheme";
+import { parseThemeText, readThemeFiles, readThemeFolder, ThemeSource } from "../themes/themeIO";
 
 export interface ThemeImportReport {
   added: string[];
@@ -16,7 +15,8 @@ export interface ThemeImportReport {
 
 function applySources(
   sources: ThemeSource[],
-  addTheme: (theme: ReturnType<typeof parseThemeText>) => "added" | "replaced" | "unchanged"
+  builtinIds: ReadonlySet<string>,
+  addTheme: (theme: AppTheme) => "added" | "replaced" | "unchanged"
 ): ThemeImportReport {
   const report: ThemeImportReport = { added: [], replaced: [], unchanged: [], rejected: [] };
   for (const source of sources) {
@@ -25,7 +25,7 @@ function applySources(
       continue;
     }
     try {
-      const theme = parseThemeText(source.name, source.text);
+      const theme = parseThemeText(source.name, source.text, builtinIds);
       const result = addTheme(theme); // throws if invalid or reserved id
       report[result].push(`${theme.name}-${theme.mode}`);
       // Only set after addTheme succeeded, so rejected themes are never selected
@@ -38,6 +38,12 @@ function applySources(
   return report;
 }
 
+export interface UseThemeImporterOptions {
+  logger: ThemeLogger;
+  /** Folder for scanFolder() */
+  themeFolder?: string;
+}
+
 export interface UseThemeImporterReturn {
   /** Import files chosen by the user (.ron or exported .json). Invalid themes are rejected. */
   importFiles: (files: File[]) => Promise<void>;
@@ -45,44 +51,42 @@ export interface UseThemeImporterReturn {
   scanFolder: (manual: boolean) => Promise<void>;
 }
 
-export function useThemeImporter(): UseThemeImporterReturn {
-  const { addTheme, setActiveThemeId } = useAppThemeContext();
-  const [themeFolder] = useSetting<string>("themeFolder");
-  const logCtx = useLoggingActions();
+export function useThemeImporter({ logger, themeFolder }: UseThemeImporterOptions): UseThemeImporterReturn {
+  const { addTheme, setActiveThemeId, builtinThemeIds } = useAppThemeContext();
 
   const report = useCallback(
     (r: ThemeImportReport, manual: boolean): void => {
       const changed = r.added.length + r.replaced.length;
       if (changed > 0) {
         const title = `Themes imported: ${r.added.length} added, ${r.replaced.length} replaced`;
-        logCtx.info(title, [...r.added, ...r.replaced].join(", "), title);
+        logger.info(title, [...r.added, ...r.replaced].join(", "), title);
       }
       if (r.rejected.length > 0) {
         const title = `${r.rejected.length} theme file(s) rejected`;
-        logCtx.error(title, r.rejected.map((x) => `${x.source}: ${x.reason}`).join("\n"), title);
+        logger.error(title, r.rejected.map((x) => `${x.source}: ${x.reason}`).join("\n"), title);
       }
       if (changed === 0 && r.rejected.length === 0 && manual) {
         const title = r.unchanged.length > 0 ? "Themes are up to date." : "No theme files found.";
-        logCtx.info(title, "", title);
+        logger.info(title, "", title);
       }
     },
-    [logCtx]
+    [logger]
   );
 
   const importFiles = useCallback(
     async (files: File[]): Promise<void> => {
       try {
-        const result = applySources(await readThemeFiles(files), addTheme);
+        const result = applySources(await readThemeFiles(files), builtinThemeIds, addTheme);
         report(result, true);
         // Manual import only: activate the last successfully imported theme.
         // The folder scan must not change the user's selection.
         if (result.lastThemeId) setActiveThemeId(result.lastThemeId);
       } catch (error) {
         console.error("[useThemeImporter] Import failed:", error);
-        logCtx.error("Theme import failed.", `${error}`, "Theme import failed.");
+        logger.error("Theme import failed.", `${error}`, "Theme import failed.");
       }
     },
-    [addTheme, setActiveThemeId, report, logCtx]
+    [addTheme, setActiveThemeId, report, logger, builtinThemeIds]
   );
 
   const scanFolder = useCallback(
@@ -91,20 +95,20 @@ export function useThemeImporter(): UseThemeImporterReturn {
       try {
         const folder = await readThemeFolder(themeFolder);
         if (!folder) {
-          if (manual) logCtx.warn("Folder scan is only available in the desktop app.", "", "Folder scan unavailable.");
+          if (manual) logger.warn("Folder scan is only available in the desktop app.", "", "Folder scan unavailable.");
           return;
         }
         if (folder.sources.length === 0 && folder.message) {
-          if (manual) logCtx.warn("Theme folder scan", folder.message, folder.message);
+          if (manual) logger.warn("Theme folder scan", folder.message, folder.message);
           return;
         }
-        report(applySources(folder.sources, addTheme), manual);
+        report(applySources(folder.sources, builtinThemeIds, addTheme), manual);
       } catch (error) {
         console.error("[useThemeImporter] Scan failed:", error);
-        if (manual) logCtx.error("Theme folder scan failed.", `${error}`, "Theme folder scan failed.");
+        if (manual) logger.error("Theme folder scan failed.", `${error}`, "Theme folder scan failed.");
       }
     },
-    [themeFolder, addTheme, report, logCtx]
+    [themeFolder, addTheme, report, logger, builtinThemeIds]
   );
 
   return { importFiles, scanFolder };

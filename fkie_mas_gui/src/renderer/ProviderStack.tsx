@@ -1,10 +1,9 @@
+import { getChromeColor } from "@app-theme/renderer";
 import { Box, CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { SnackbarProvider } from "notistack";
 import React, { useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
-
-import packageJson from "../../package.json";
 import ThemeFolderScan from "./components/SettingsModal/ThemeFolderScan";
 import TitleBar from "./components/TitleBar/TitleBar";
 import WindowPrefsSync from "./components/TitleBar/WindowPrefsSync";
@@ -15,13 +14,9 @@ import { RosProviderReact } from "./context/RosContext";
 import { useAppMuiTheme } from "./hooks/useAppMuiTheme";
 import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
-import { getChromeColor } from "./themes/buildMuiTheme";
 
 // Width of the frame around the content (px)
 const FRAME_WIDTH = 4;
-
-// Set synchronously: child effects run before parent effects and may already need the version
-window.APP_VERSION = packageJson.version;
 
 const RESIZE_OBSERVER_MESSAGES = [
   "ResizeObserver loop limit exceeded",

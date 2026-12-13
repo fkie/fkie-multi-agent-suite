@@ -1,6 +1,18 @@
-// vitest.config.ts
+import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  resolve: {
+    alias: [
+      // specific aliases first
+      { find: "@app-settings", replacement: resolve("src/lib/app-settings") },
+      { find: "@app-theme", replacement: resolve("src/lib/app-theme") },
+      { find: "@app-window", replacement: resolve("src/lib/app-window") },
+      { find: /^@\//, replacement: `${resolve("src")}/` },
+    ],
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+  },
 });

@@ -2,7 +2,7 @@ import { deriveNames, StorageNames } from "../shared/names";
 
 export interface PersistenceConfig {
   appName: string;
-  /** Written into export files (replaces window.APP_VERSION) */
+  /** Written into export files */
   appVersion?: string;
   /** Optional one-time migrations of old data */
   legacy?: { indexedDbName?: string; localStorageSettingsKey?: string };

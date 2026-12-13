@@ -16,7 +16,6 @@ import {
 
 declare global {
   interface Window {
-    APP_VERSION?: string;
     dialogManager?: TDialogManagerApi;
     editorManager?: TEditorManager;
     publishManager?: TPublishManager;

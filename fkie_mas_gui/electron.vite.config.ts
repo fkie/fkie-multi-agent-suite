@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
 const settingsLib = resolve("src/lib/app-settings");
+const themeLib = resolve("src/lib/app-theme");
 const windowLib = resolve("src/lib/app-window");
 
 import cliArgs from "./src/renderer/assets/cliArgs.json";
@@ -29,6 +30,7 @@ export default defineConfig({
         "@": resolve(__dirname, "src"),
         "@public": resolve("./src/renderer/assets"),
         "@app-settings": settingsLib,
+        "@app-theme": themeLib,
         "@app-window": windowLib,
       },
     },
@@ -39,6 +41,7 @@ export default defineConfig({
       alias: {
         "@": resolve(__dirname, "src"),
         "@app-settings": settingsLib,
+        "@app-theme": themeLib,
         "@app-window": windowLib,
       },
     },
@@ -49,6 +52,7 @@ export default defineConfig({
       alias: {
         "@": resolve(__dirname, "src"),
         "@app-settings": settingsLib,
+        "@app-theme": themeLib,
         "@app-window": windowLib,
       },
     },

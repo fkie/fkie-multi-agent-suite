@@ -15,6 +15,12 @@ VERSION_TAG_RE = re.compile(r"^v?\d+(\.\d+)+([.\-+~][0-9A-Za-z.\-]+)?$")
 RECORD_SEP = "\x1e"
 FIELD_SEP = "\x1f"
 
+# file with the MIN_VERSION_DAEMON constant of the GUI (relative to the daemon package directory)
+GUI_MIN_VERSION_FILE = "../fkie_mas_gui/src/renderer/settings/definitions.ts"
+
+# matches: MIN_VERSION_DAEMON = "5.13.0"
+MIN_VERSION_RE = re.compile(r'(MIN_VERSION_DAEMON\s*=\s*)"[^"]*"')
+
 
 # --------------------------------------------------------------------------
 # git helpers
@@ -166,7 +172,33 @@ def collect_all_changes(since_ref, repo_root, package_dirs, skip_name=None):
 # --------------------------------------------------------------------------
 # file updates
 # --------------------------------------------------------------------------
-def update_package_json(new_version, current_version):
+
+
+def update_min_version_daemon(new_version):
+    """Set MIN_VERSION_DAEMON in the GUI definitions to the new daemon version."""
+    if not os.path.exists(GUI_MIN_VERSION_FILE):
+        print(f"Warning: {GUI_MIN_VERSION_FILE} not found, MIN_VERSION_DAEMON not updated.")
+        return False
+
+    with open(GUI_MIN_VERSION_FILE, encoding="utf-8") as gui_file:
+        content = gui_file.read()
+
+    # a function as replacement avoids problems with backslashes or digits in the version string
+    new_content, count = MIN_VERSION_RE.subn(lambda m: f'{m.group(1)}"{new_version}"', content)
+    if count == 0:
+        print(f"Warning: MIN_VERSION_DAEMON not found in {GUI_MIN_VERSION_FILE}.")
+        return False
+    if new_content == content:
+        print(f"MIN_VERSION_DAEMON is already {new_version}.")
+        return True
+
+    with open(GUI_MIN_VERSION_FILE, "w", encoding="utf-8") as gui_file:
+        gui_file.write(new_content)
+    print(f"MIN_VERSION_DAEMON updated to {new_version} in {GUI_MIN_VERSION_FILE}.")
+    return True
+
+
+def update_package_json(new_version):
     """Update the version in package.json if it exists, preserving formatting."""
     package_json_path = "package.json"
     if os.path.exists(package_json_path):
@@ -182,18 +214,8 @@ def update_package_json(new_version, current_version):
         print(f"Version updated in {package_json_path}.")
         return True
 
-    elif os.getcwd().endswith("fkie_mas_daemon"):
-        gui_file_path = "../fkie_mas_gui/src/renderer/context/SettingsContext.tsx"
-        content = ""
-        with open(gui_file_path, encoding="utf-8") as gui_file:
-            content = gui_file.read()
-            content = content.replace(
-                f'MIN_VERSION_DAEMON = "{current_version}"', f'MIN_VERSION_DAEMON = "{new_version}"'
-            )
-        if content:
-            with open(gui_file_path, "w", encoding="utf-8") as gui_file:
-                gui_file.write(content)
-                print(f"MIN_VERSION_DAEMON updated in {gui_file_path}.")
+    if os.getcwd().endswith("fkie_mas_daemon"):
+        update_min_version_daemon(new_version)
     return False
 
 
@@ -323,7 +345,7 @@ def bump_version(package_path, version_part):
             xml_file.write("\n")
         print("Version updated in package.xml.")
 
-        update_package_json(new_version, current_version)
+        update_package_json(new_version)
         update_changelog_md(new_version, changes)
         update_changelog_rst(new_version, changes)
 

@@ -24,6 +24,7 @@ import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { SearchBar, useAppState, useSetting } from "@/lib/app-settings/renderer";
+import { getChromeColor } from "@/lib/app-theme/renderer";
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import ConfirmModal from "@/renderer/components/SelectionModal/ConfirmModal";
 import { DraggablePaper } from "@/renderer/components/UI";
@@ -34,7 +35,6 @@ import { RmwSelection, TProviderLaunchParams, ZenohEnvSelection } from "@/render
 import { EVENT_PROVIDER_STATE } from "@/renderer/providers/eventTypes";
 import Provider, { generateProviderId } from "@/renderer/providers/Provider";
 import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
-import { getChromeColor } from "@/renderer/themes/buildMuiTheme";
 import { isElectron } from "@/renderer/utils/popout";
 import { emitOpenComponent } from "../../../components/layout/events";
 import ProviderPanelRow from "./ProviderPanelRow";

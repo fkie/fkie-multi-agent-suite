@@ -1,0 +1,8 @@
+{
+  "name": "@fkie/app-theme",
+  "private": true,
+  "exports": {
+    ".": "./renderer/index.ts",
+    "./flexlayout.css": "./renderer/styles/flexlayout.css"
+  }
+}

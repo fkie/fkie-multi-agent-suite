@@ -1,16 +1,11 @@
 import {
   APP_THEME_VERSION,
   AppTheme,
-  AppThemeColors,
   AppThemeRadii,
-  buildNeutralScale,
   DEFAULT_RADII,
   DEFAULT_SPACING,
-  ThemeMode,
-} from "./cosmicTheme";
-
-// Neutral scale: neutral_0 (closest to background) ... neutral_10 (closest to text).
-// --color-1..6 of flexlayout map to neutral[2, 4, 5, 6, 7, 9].
+  makeBuiltinTheme,
+} from "@app-theme/renderer";
 
 const BUILTIN_RADII = DEFAULT_RADII;
 const BUILTIN_SPACING = DEFAULT_SPACING;
@@ -102,30 +97,6 @@ export const MAS_LIGHT_THEME: AppTheme = {
   radii: { ...BUILTIN_RADII },
   spacing: { ...BUILTIN_SPACING },
 };
-
-type BaseColors = Omit<AppThemeColors, "windowHint" | "neutralTint" | "neutral">;
-
-/** Builds a built-in theme from a compact color definition. */
-function makeBuiltinTheme(
-  id: string,
-  name: string,
-  mode: ThemeMode,
-  base: BaseColors,
-  radii: Readonly<AppThemeRadii> = BUILTIN_RADII
-): AppTheme {
-  const neutral = buildNeutralScale(base.background, base.text);
-  return {
-    id,
-    name,
-    mode,
-    builtin: true,
-    version: APP_THEME_VERSION,
-    colors: { ...base, windowHint: base.accent, neutralTint: neutral[7], neutral },
-    // Copies, so a mutation of one theme can never leak into another
-    radii: { ...radii },
-    spacing: { ...BUILTIN_SPACING },
-  };
-}
 
 /**
  * VS Code Dark / Light

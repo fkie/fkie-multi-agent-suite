@@ -1,4 +1,4 @@
-import { BUILTIN_THEME_IDS } from "./builtinThemes";
+import { getThemeConfig, type ThemeFolderApi } from "../config";
 import {
   APP_THEME_VERSION,
   AppTheme,
@@ -7,7 +7,6 @@ import {
   ThemeValidationError,
   validateAppTheme,
 } from "./cosmicTheme";
-
 /* ======================== Types =========================== */
 
 /** A theme file that was read (text) or could not be read (error). */
@@ -19,9 +18,10 @@ const MAX_IMPORT_FILES = 50;
 
 /**
  * Accepts COSMIC RON text or the JSON produced by themeToExportJson().
+ * @param builtinIds ids that are reserved for built-in themes
  * @throws ThemeValidationError
  */
-export function parseThemeText(fileName: string, text: string): AppTheme {
+export function parseThemeText(fileName: string, text: string, builtinIds: ReadonlySet<string>): AppTheme {
   if (text.length > MAX_THEME_FILE_SIZE) {
     throw new ThemeValidationError(`file: too large (max ${MAX_THEME_FILE_SIZE} characters)`);
   }
@@ -33,9 +33,9 @@ export function parseThemeText(fileName: string, text: string): AppTheme {
       throw new ThemeValidationError("Invalid JSON");
     }
     const wrapped = typeof json === "object" && json !== null && "_meta" in json && "theme" in json;
-    return validateAppTheme(wrapped ? (json as { theme: unknown }).theme : json, BUILTIN_THEME_IDS);
+    return validateAppTheme(wrapped ? (json as { theme: unknown }).theme : json, builtinIds);
   }
-  return parseCosmicTheme(fileName, text, BUILTIN_THEME_IDS);
+  return parseCosmicTheme(fileName, text, builtinIds);
 }
 
 /* ======================== Export =========================== */
@@ -53,7 +53,7 @@ export function themeToExportJson(theme: AppTheme): string {
         type: "app-theme",
         version: APP_THEME_VERSION,
         exportedAt: new Date().toISOString(),
-        appVersion: window.APP_VERSION ?? "unknown",
+        appVersion: getThemeConfig().appVersion ?? "unknown",
       },
       theme: exportable(theme),
     },
@@ -102,9 +102,12 @@ export async function readThemeFiles(files: File[]): Promise<ThemeSource[]> {
  * Reads all .ron files of a folder through the main process.
  * @returns null if the desktop API is not available (browser / headless mode)
  */
-export async function readThemeFolder(folder: string): Promise<{ sources: ThemeSource[]; message: string } | null> {
-  const api = window.dialogManager;
-  if (!api?.listDirectory || !api.readTextFile) return null;
+export async function readThemeFolder(
+  folder: string,
+  api: ThemeFolderApi | undefined = getThemeConfig().folderApi
+): Promise<{ sources: ThemeSource[]; message: string } | null> {
+  if (!api) return null;
+  if (!api.listDirectory || !api.readTextFile) return null;
 
   const listing = await api.listDirectory(folder, ".ron");
   if (!listing.result) return { sources: [], message: listing.message };

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { AppTheme, contrastRatio, NEUTRAL_COUNT, validateAppTheme } from "@/lib/app-theme/renderer";
 import { BUILTIN_THEME_IDS, BUILTIN_THEMES } from "./builtinThemes";
-import { contrastRatio } from "./colorUtils";
-import { AppTheme, NEUTRAL_COUNT, validateAppTheme } from "./cosmicTheme";
 
 const MIN_TEXT_CONTRAST = 4.5; // WCAG AA, normal text
 const MIN_UI_CONTRAST = 3; // WCAG AA, large text / UI components

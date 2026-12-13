@@ -1,7 +1,7 @@
 import { TitleBar as BaseTitleBar } from "@app-window/renderer";
 import React from "react";
+import { getChromeColor } from "@/lib/app-theme/renderer";
 import { useDocumentTitle } from "@/renderer/hooks/useDocumentTitle";
-import { getChromeColor } from "@/renderer/themes/buildMuiTheme";
 import type { TWindowState } from "@/types";
 
 export default function TitleBar({ state, icon }: { state: TWindowState; icon: string }): React.JSX.Element {

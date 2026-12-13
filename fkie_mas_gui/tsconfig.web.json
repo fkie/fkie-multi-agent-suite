@@ -9,6 +9,7 @@
     "src/preload/**/*.d.ts",
     "src/lib/app-settings/renderer/**/*",
     "src/lib/app-settings/shared/**/*",
+    "src/lib/app-theme/renderer/**/*",
     "src/lib/app-window/renderer/**/*",
     "src/lib/app-window/shared/**/*"
   ],
@@ -20,6 +21,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@app-settings/*": ["./src/lib/app-settings/*"],
+      "@app-theme/*": ["./src/lib/app-theme/*"],
       "@app-window/*": ["./src/lib/app-window/*"]
     },
     "types": ["vite/client"],

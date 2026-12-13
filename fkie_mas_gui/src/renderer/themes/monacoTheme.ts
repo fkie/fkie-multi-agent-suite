@@ -1,7 +1,7 @@
 import * as MonacoReact from "@monaco-editor/react";
 import type { Theme } from "@mui/material/styles";
 import { editor } from "monaco-editor";
-import { withAlpha } from "./colorUtils";
+import { withAlpha } from "@/lib/app-theme/renderer";
 
 /** Single theme name: it is redefined whenever the MUI theme changes. */
 export const MONACO_THEME_NAME = "vs-ros";

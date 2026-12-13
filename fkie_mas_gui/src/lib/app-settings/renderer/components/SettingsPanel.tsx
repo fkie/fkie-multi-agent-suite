@@ -124,6 +124,8 @@ export interface SettingsPanelProps {
   buttonLocation: string;
   /** Group for params without `group` */
   defaultGroup?: string;
+  /** Namespaces that are not preselected in the reset dialog (e.g. imported user data) */
+  preserveOnReset?: string[];
 }
 
 export function SettingsPanel({
@@ -131,6 +133,7 @@ export function SettingsPanel({
   logger,
   buttonLocation,
   defaultGroup = "Application",
+  preserveOnReset = ["themes"],
 }: SettingsPanelProps) {
   const appStateCtx = useAppStateContext();
   const settingsCtx = useSettingsContext();
@@ -299,7 +302,7 @@ export function SettingsPanel({
 
   const handleOpenResetDialog = (): void => {
     // Do not preselect "themes": imported user themes should survive a reset
-    setResetSelectedNamespaces(new Set(namespaces.filter((ns) => ns !== "themes")));
+    setResetSelectedNamespaces(new Set(namespaces.filter((ns) => !preserveOnReset.includes(ns))));
     setResetSettings(true);
     setConfirmResetOpen(true);
   };
