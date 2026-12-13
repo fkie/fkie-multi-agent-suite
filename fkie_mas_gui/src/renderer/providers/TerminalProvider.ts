@@ -35,20 +35,16 @@ export default class TerminalProvider extends Provider {
   };
 
   public updateDaemonInit: () => void = async () => {
-    this.getDaemonVersion()
-      .then((dv) => {
-        if (this.isAvailable()) {
-          this.daemonVersion = dv;
-          this.setConnectionState(ConnectionState.STATES.CONNECTED, "");
-          this.updateRosNodes({});
-          // this.updateProviderList(true);
-          return true;
-        }
-        return false;
-      })
-      .catch((error) => {
-        this.setConnectionState(ConnectionState.STATES.ERRORED, `Daemon no reachable: ${error}`);
-        return false;
-      });
+    try {
+      const dv = await this.getDaemonVersion();
+      if (!this.isAvailable()) return;
+      this.daemonVersion = dv;
+      // screens must be known before the node list is merged and before CONNECTED is emitted
+      await this.updateScreens();
+      await this.updateRosNodes({}, false);
+      this.setConnectionState(ConnectionState.STATES.CONNECTED, "");
+    } catch (error) {
+      this.setConnectionState(ConnectionState.STATES.ERRORED, `Daemon not reachable: ${error}`);
+    }
   };
 }

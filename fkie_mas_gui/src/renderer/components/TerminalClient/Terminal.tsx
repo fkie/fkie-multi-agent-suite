@@ -881,8 +881,18 @@ export class Terminal extends React.Component<Props, XtermState> {
 
   render(): React.JSX.Element {
     const { state } = this;
+    // same color as the xterm theme, so the remainder below the last row is not visible
+    const terminalBackground = (this.props.termOptions.theme?.background as string | undefined) ?? "#2b2b2b";
     return (
-      <Stack sx={{ minHeight: 0, overflow: "hidden", position: "relative", width: "100%", height: "100%" }}>
+      <Stack
+        sx={{
+          minHeight: 0,
+          overflow: "hidden",
+          position: "relative",
+          width: "100%",
+          height: "100%",
+        }}
+      >
         {!state.opened && (
           <Box sx={{ position: "absolute", inset: 0, zIndex: 2 }}>
             <Alert severity="info">
@@ -1017,6 +1027,7 @@ export class Terminal extends React.Component<Props, XtermState> {
             overflow: "hidden",
             // "& .xterm": { padding: "0 2px" },
             // style only, never touch overflow: xterm keeps scrollTop in sync itself
+            backgroundColor: terminalBackground,
             "& .xterm-viewport": {
               scrollbarWidth: "thin",
               scrollbarColor: "rgba(255,255,255,0.25) transparent",

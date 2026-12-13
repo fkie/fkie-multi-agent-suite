@@ -1,5 +1,5 @@
 import { Alert, AlertTitle, Box } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { useSetting } from "@/lib/app-settings/renderer";
 import TerminalClient from "@/renderer/components/TerminalClient/TerminalClient";
@@ -34,9 +34,13 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
   const [errorHighlighting, setErrorHighlighting] = useState(false);
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
   const [error, setError] = useState<string | undefined>();
+  const initRequestRef = useRef(0);
+  const [connected, setConnected] = useState(provider.connectionState === ConnectionState.STATES.CONNECTED);
 
   const initializeTerminal = useCallback(
     async (newScreen = "") => {
+      // newer calls invalidate older ones
+      const requestId = ++initRequestRef.current;
       if (!provider) {
         setCurrentHost(undefined);
         return;
@@ -48,6 +52,9 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
       setSessionId(sid);
 
       const terminalCmd = await provider.cmdForType(type, nodeName, "", newScreen, cmd, env);
+      // ignore outdated result
+      if (requestId !== initRequestRef.current) return;
+
       if (!terminalCmd.success) {
         setError(terminalCmd.error);
       }
@@ -65,13 +72,15 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
 
   useCustomEventListener(EVENT_PROVIDER_STATE, (data: EventProviderState) => {
     if (data.provider.id === provider.id && data.newState === ConnectionState.STATES.CONNECTED) {
+      setConnected(true);
       setError("");
       initializeTerminal(screen);
     }
   });
 
   const updateScreenName = useCallback(() => {
-    // node changed, update the screen for the current node
+    // screens are only valid after the provider finished its initial update
+    if (!connected) return;
     if (nodeName && type === CmdTypes.SCREEN) {
       const nodes = rosCtx.mapProviderRosNodes.get(provider.id);
       const screens: string[] = [];
@@ -95,7 +104,7 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
         }
       }
     }
-  }, [initializeTerminal, lastScreenUsed, nodeName, provider, rosCtx.mapProviderRosNodes, screen, type]);
+  }, [initializeTerminal, lastScreenUsed, connected, nodeName, provider, rosCtx.mapProviderRosNodes, screen, type]);
 
   const updateTTYDPort = useCallback(() => {
     const ttydNodes = rosCtx.mapProviderRosNodes.get(provider.id)?.filter((n) => {
@@ -116,11 +125,11 @@ export default function SingleTerminalPanel(props: SingleTerminalPanelProps): Re
   }, []);
 
   // update the terminal every time the node screen changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is a trigger
+  // biome-ignore lint/correctness/useExhaustiveDependencies: nodes map and connected state are triggers
   useEffect(() => {
     updateScreenName();
     updateTTYDPort();
-  }, [rosCtx.mapProviderRosNodes]);
+  }, [rosCtx.mapProviderRosNodes, connected]);
 
   const getHostStyle = useCallback(
     function getHostStyle(): object {

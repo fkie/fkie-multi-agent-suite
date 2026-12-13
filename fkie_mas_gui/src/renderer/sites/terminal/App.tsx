@@ -83,14 +83,14 @@ export default function TerminalApp(): React.JSX.Element {
   }, []);
 
   return (
-    <Stack sx={{ width: "100%", height: "100vh" }}>
+    <Stack sx={{ width: "100%", height: "100%", flexGrow: 1, minHeight: 0, overflow: "hidden" }}>
       {connectingHost && (
         <Alert severity="info" style={{ minWidth: 0 }}>
           connecting to {connectingHost}
         </Alert>
       )}
 
-      {paramInfo && rosCtx.mapProviderRosNodes.size > 0 && (
+      {paramInfo && (
         <SingleTerminalPanel
           id={paramInfo.id}
           type={paramInfo.info}
