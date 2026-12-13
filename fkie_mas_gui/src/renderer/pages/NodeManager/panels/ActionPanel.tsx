@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { SearchBar, useAppState, useSetting } from "@app-settings/renderer";
 import CancelIcon from "@mui/icons-material/Cancel";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
@@ -34,7 +35,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";

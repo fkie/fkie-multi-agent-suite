@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useAppState } from "@app-settings/renderer";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { IJsonModel, Model } from "flexlayout-react";
@@ -10,7 +11,6 @@ import {
   TJsonNode,
   TKeepTabFn,
 } from "@/renderer/components/layout/LayoutPersistance";
-import { useLoggingActions } from "../context/LoggingContext";
 
 export type TUsePersistentLayoutOptions = {
   collection?: string;

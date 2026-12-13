@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditNoteIcon from "@mui/icons-material/EditNote";
@@ -22,7 +23,6 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { TRunNodeHistoryEntry, useRunNodeHistory } from "@/renderer/hooks/useRunNodeHistory";

@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { SearchBar, useSetting } from "@app-settings/renderer";
 import DeleteIcon from "@mui/icons-material/Delete";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -6,7 +7,7 @@ import { Alert, AlertTitle, Box, IconButton, Stack, ToggleButton, Tooltip } from
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { ParameterRootTree } from "@/renderer/components/ParameterTreeView";
-import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
+import { DEFAULT_BUG_TEXT } from "@/renderer/context/LoggingProvider";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { RosNode, RosNodeStatus, RosParameter } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";

@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { SearchBar, useSetting } from "@app-settings/renderer";
 import { JSONObject } from "@app-settings/shared";
 import { StopCircleOutlined } from "@mui/icons-material";
@@ -30,7 +31,6 @@ import {
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { LaunchPublishMessage, RosQos, rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";

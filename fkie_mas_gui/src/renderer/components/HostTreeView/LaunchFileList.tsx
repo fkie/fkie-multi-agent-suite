@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import CloseIcon from "@mui/icons-material/Close";
 import EditIcon from "@mui/icons-material/Edit";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -13,7 +14,6 @@ import Stack from "@mui/material/Stack";
 import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { useCallback } from "react";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { getFileName, LaunchContent } from "@/renderer/models";
 import LongPressIconButton from "../UI/LongPressIconButton";

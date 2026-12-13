@@ -1,6 +1,6 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import { ThemeFolderScan as BaseScan } from "@app-theme/renderer";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 
 export default function ThemeFolderScan(): null {
   const logger = useLoggingActions();

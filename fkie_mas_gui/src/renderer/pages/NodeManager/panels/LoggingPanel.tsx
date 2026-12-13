@@ -1,3 +1,4 @@
+import { LogEvent, LoggingLevel, useLoggingActions, useLoggingState } from "@app-logger/renderer";
 import { SearchBar, useAppState } from "@app-settings/renderer";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
@@ -17,8 +18,6 @@ import {
 import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
 import { getStatusColor } from "@/renderer/components/UI/Colors";
-import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
-import { LogEvent, LoggingLevel } from "@/renderer/models";
 
 // const VtScroller = forwardRef<HTMLDivElement, TableContainerProps>(function VtScroller(props, ref) {
 //   return <TableContainer component={Paper} {...props} ref={ref} />;

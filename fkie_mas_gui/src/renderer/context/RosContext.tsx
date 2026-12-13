@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting, useSettingsContext } from "@app-settings/renderer";
 import { SnackbarKey, useSnackbar } from "notistack";
 import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -54,7 +55,6 @@ import LaunchFileModal from "../components/LaunchFileModal/LaunchFileModal";
 import { emitCloseComponent, emitOpenComponent } from "../components/layout/events";
 import { TProviderLaunchParams } from "../models/ProviderLaunchConfiguration";
 import { getDefaultPortFromRos, LAUNCH_FILE_EXTENSIONS } from "../settings/definitions";
-import { useLoggingActions } from "./LoggingContext";
 
 // ─────────────────────────────────────────────
 // Types

@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import { Model } from "flexlayout-react";
 import React, { createContext, useCallback, useMemo, useRef, useState } from "react";
@@ -22,7 +23,6 @@ import { TContentId } from "../components/layout/LayoutTabConfig";
 import { createEditorId } from "../monaco/utils";
 import { Provider } from "../providers";
 import { isElectron, openBrowserSite } from "../utils/popout";
-import { useLoggingActions } from "./LoggingContext";
 
 export type TNavSelection = {
   triggerId: string;

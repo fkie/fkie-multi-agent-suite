@@ -1,7 +1,7 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSettingsContext } from "@app-settings/renderer";
 import { Stack } from "@mui/material";
 import { useEffect, useState } from "react";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import ActionPanel from "@/renderer/pages/NodeManager/panels/ActionPanel";

@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
 import { Box, Chip, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
@@ -6,7 +7,6 @@ import { alpha } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { IncompatibleQos, TopicExtendedInfo } from "@/renderer/models";

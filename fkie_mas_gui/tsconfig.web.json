@@ -9,6 +9,8 @@
     "src/preload/**/*.d.ts",
     "src/lib/app-cli/shared/**/*",
     "src/lib/app-cli/renderer/**/*",
+    "src/lib/app-logger/shared/**/*",
+    "src/lib/app-logger/renderer/**/*",
     "src/lib/app-settings/renderer/**/*",
     "src/lib/app-settings/shared/**/*",
     "src/lib/app-theme/renderer/**/*",
@@ -21,11 +23,12 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
-      "@/*": ["./src/*"],
       "@app-cli/*": ["./src/lib/app-cli/*"],
+      "@app-logger/*": ["./src/lib/app-logger/*"],
       "@app-settings/*": ["./src/lib/app-settings/*"],
       "@app-theme/*": ["./src/lib/app-theme/*"],
-      "@app-window/*": ["./src/lib/app-window/*"]
+      "@app-window/*": ["./src/lib/app-window/*"],
+      "@/*": ["./src/*"]
     },
     "types": ["vite/client"],
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.web.tsbuildinfo"

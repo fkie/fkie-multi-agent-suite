@@ -1,3 +1,4 @@
+import { ILoggingActions } from "@app-logger/renderer";
 import { ISettingsContext } from "@app-settings/renderer";
 import { JSONObject } from "@app-settings/shared";
 import { emitCustomEvent } from "react-custom-events";
@@ -13,7 +14,7 @@ import {
   TSystemInfo,
 } from "@/types";
 import { TResultParam } from "@/types/TResultParam";
-import { DEFAULT_BUG_TEXT, ILoggingActions } from "../context/LoggingContext";
+import { DEFAULT_BUG_TEXT } from "../context/LoggingProvider";
 import {
   ActionEvent,
   ActionGoalRequest,

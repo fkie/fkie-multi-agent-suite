@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
@@ -7,7 +8,7 @@ import { Box, Stack } from "@mui/material";
 import { SimpleTreeView } from "@mui/x-tree-view";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DEFAULT_BUG_TEXT, useLoggingActions } from "@/renderer/context/LoggingContext";
+import { DEFAULT_BUG_TEXT } from "@/renderer/context/LoggingProvider";
 import { RosNode, RosParameter } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import { TParamListResult } from "@/renderer/providers/Provider";

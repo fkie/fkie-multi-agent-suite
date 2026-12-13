@@ -1,5 +1,5 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { SettingsPanel, useSetting } from "@app-settings/renderer";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { SETTINGS_WIDGETS } from "./settingsWidgets";
 
 const PRESERVE_ON_RESET = ["themes"]; // module constant: stable reference

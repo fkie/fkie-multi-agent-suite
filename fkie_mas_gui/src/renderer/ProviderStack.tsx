@@ -8,7 +8,7 @@ import ThemeFolderScan from "./components/SettingsModal/ThemeFolderScan";
 import TitleBar from "./components/TitleBar/TitleBar";
 import WindowPrefsSync from "./components/TitleBar/WindowPrefsSync";
 import { ElectronProvider } from "./context/ElectronContext";
-import { LoggingProvider } from "./context/LoggingContext";
+import { LoggingProvider } from "./context/LoggingProvider";
 import { NavigationProvider } from "./context/NavigationContext";
 import { RosProviderReact } from "./context/RosContext";
 import { useAppMuiTheme } from "./hooks/useAppMuiTheme";

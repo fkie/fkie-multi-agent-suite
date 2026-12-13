@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { SearchBar, useAppState, useSetting } from "@app-settings/renderer";
 import AbcIcon from "@mui/icons-material/Abc";
 import DataArrayIcon from "@mui/icons-material/DataArray";
@@ -27,7 +28,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { v4 as uuid } from "uuid";
 import { Tag } from "@/renderer/components/UI";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { RosNode, RosQos, SubscriberFilter, TSubscriberEventExt } from "@/renderer/models";

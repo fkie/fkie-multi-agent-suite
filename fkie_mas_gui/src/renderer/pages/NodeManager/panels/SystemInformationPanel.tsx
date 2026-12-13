@@ -1,3 +1,4 @@
+import { defaultFormatTimestamp } from "@app-logger/shared";
 import { SearchBar, useAppState, useSetting } from "@app-settings/renderer";
 import { JSONObject } from "@app-settings/shared";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
@@ -15,7 +16,7 @@ import { envFromSystemEnv } from "@/renderer/models/ProviderLaunchConfiguration"
 import { Provider } from "@/renderer/providers";
 import { EventProviderWarnings } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_WARNINGS } from "@/renderer/providers/eventTypes";
-import { generateUniqueId, tsStr } from "@/renderer/utils";
+import { generateUniqueId } from "@/renderer/utils";
 import { envEntryToStr, TSystemInfo } from "@/types";
 
 /** filter dictionaries with system information by given filter */
@@ -285,7 +286,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
                         <Stack direction="row" spacing={1}>
                           {item.timestamp && (
                             <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.9em" }}>
-                              {tsStr(new Date(item.timestamp * 1000 || 0))}:
+                              {defaultFormatTimestamp(new Date(item.timestamp * 1000 || 0))}:
                             </Typography>
                           )}
                           <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.9em" }}>

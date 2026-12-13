@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { NumberField, useSetting } from "@app-settings/renderer";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
@@ -15,7 +16,6 @@ import {
 } from "@mui/material";
 import { treeItemClasses } from "@mui/x-tree-view";
 import React, { useEffect, useMemo, useState } from "react";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { RosParameter, RosParameterRange, RosParameterValue } from "@/renderer/models";

@@ -1,8 +1,8 @@
+import { ILoggingActions } from "@app-logger/renderer";
 import { JSONObject } from "@app-settings/shared";
 import JSON5 from "json5";
 import { getDefaultPortFromRos } from "@/renderer/settings/definitions";
 import { TResult, TResultData } from "@/types";
-import { ILoggingActions } from "../../context/LoggingContext";
 import ProviderConnection from "../ProviderConnection";
 
 type IQueueItem = {

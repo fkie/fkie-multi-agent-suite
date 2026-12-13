@@ -1,7 +1,7 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import { ThemeSettingsFolder as BaseFolder } from "@app-theme/renderer";
 import React from "react";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 
 export default function ThemeSettingsFolder(): React.JSX.Element {
   const logger = useLoggingActions();

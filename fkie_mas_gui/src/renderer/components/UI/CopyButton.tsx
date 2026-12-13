@@ -1,6 +1,6 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { IconButton } from "@mui/material";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 
 interface CopyButtonProps {
   value: string;

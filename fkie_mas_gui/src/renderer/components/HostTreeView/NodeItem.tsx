@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useSetting } from "@app-settings/renderer";
 import AutoDeleteIcon from "@mui/icons-material/AutoDelete";
 import CircleIcon from "@mui/icons-material/Circle";
@@ -22,7 +23,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { FileIcon } from "react-file-icon";
 import { emitFilterNodes, emitKillNodes, emitShowScreens } from "@/renderer/components/layout/events";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import {
   DiagnosticLevel,

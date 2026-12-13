@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
@@ -5,7 +6,6 @@ import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
 import React from "react";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 
 interface TopicGroupTreeItemProps {
   itemId: string;

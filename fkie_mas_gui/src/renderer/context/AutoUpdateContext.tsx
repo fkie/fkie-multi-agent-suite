@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { useAppState, useSetting } from "@app-settings/renderer";
 import { JSONObject } from "@app-settings/shared";
 import { ProgressInfo, UpdateInfo } from "electron-updater";
@@ -8,7 +9,6 @@ import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { CmdTypes, TAutoUpdateManager } from "@/types";
 import packageJson from "../../../package.json";
-import { useLoggingActions } from "./LoggingContext";
 
 export type TAvailableVersion = {
   version: string;

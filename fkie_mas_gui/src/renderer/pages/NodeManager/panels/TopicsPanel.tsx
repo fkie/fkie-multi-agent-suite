@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import { SearchBar, useSetting } from "@app-settings/renderer";
 import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
@@ -15,7 +16,6 @@ import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTr
 import TopicTreeItem from "@/renderer/components/TopicTreeView/TopicTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
 import OverflowMenu from "@/renderer/components/UI/OverflowMenu";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { TopicExtendedInfo } from "@/renderer/models";

@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import TurnSlightLeftIcon from "@mui/icons-material/TurnSlightLeft";
 import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { blue } from "@mui/material/colors";
@@ -11,9 +12,7 @@ import {
 } from "@mui/x-tree-view";
 import React, { useRef } from "react";
 import { FileIcon } from "react-file-icon";
-
 import { emitEditorSelectRange } from "@/renderer/components/layout/events";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { getFileExtension, getFileName } from "@/renderer/models";
 import { TLaunchArg } from "@/types";
 import fileIconStyles from "../../monaco/setup/FileIconStyles";

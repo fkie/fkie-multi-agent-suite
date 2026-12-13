@@ -8,6 +8,7 @@ import SplitPane, { Pane, SashContent } from "split-pane-react";
 import { useMonacoEditor } from "@/renderer/hooks/editor/useMonacoEditor";
 import "split-pane-react/esm/themes/default.css";
 
+import { useLoggingActions } from "@app-logger/renderer";
 import { AlertsBar, EditorSidebar, EditorToolbar, THistoryModel } from "@/renderer/components/FileEditorPanel";
 import { PendingEditStyles } from "@/renderer/components/FileEditorPanel/PendingEditStyles";
 import {
@@ -15,7 +16,6 @@ import {
   emitCloseComponent,
   TEventEditorSelectRange,
 } from "@/renderer/components/layout/events";
-import { useLoggingActions } from "@/renderer/context/LoggingContext";
 import { useEditorKeyboard } from "@/renderer/hooks/editor/useEditorKeyboard";
 import { useEditorLayout } from "@/renderer/hooks/editor/useEditorLayout";
 import { usePendingParameterEdit } from "@/renderer/hooks/editor/usePendingParameterEdit";

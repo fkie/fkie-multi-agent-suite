@@ -1,0 +1,8 @@
+{
+  "name": "@fkie/app-logger",
+  "private": true,
+  "exports": {
+    "./shared": "./shared/index.ts",
+    "./renderer": "./renderer/index.ts"
+  }
+}

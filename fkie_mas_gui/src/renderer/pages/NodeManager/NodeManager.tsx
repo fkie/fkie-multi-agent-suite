@@ -1,3 +1,4 @@
+import { useLoggingActions, useLoggingState } from "@app-logger/renderer";
 import { useAppStateNamespace, useSetting } from "@app-settings/renderer";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AppsIcon from "@mui/icons-material/Apps";
@@ -89,7 +90,6 @@ import { getInfoStateColor } from "@/renderer/components/UI/Colors";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import { useDirtyEditorGuard } from "@/renderer/context/DirtyEditorGuard";
 import { ElectronContext } from "@/renderer/context/ElectronContext";
-import { useLoggingActions, useLoggingState } from "@/renderer/context/LoggingContext";
 import { useMonacoContext } from "@/renderer/hooks/useMonacoContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { usePersistentLayout } from "@/renderer/hooks/usePersistentLayout";

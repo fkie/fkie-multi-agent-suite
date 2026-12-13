@@ -1,8 +1,8 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import * as MonacoReact from "@monaco-editor/react";
 import * as monacoEditor from "monaco-editor";
 import { editor } from "monaco-editor";
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
-
 import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
 import { IncludeResolver } from "@/renderer/hooks/useIncludedFiles";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
@@ -19,7 +19,6 @@ import { ModelRegistry } from "../monaco/workspace/ModelRegistry";
 import { MonacoDirtyManager } from "../monaco/workspace/MonacoDirtyManager";
 import { MonacoWorkspace } from "../monaco/workspace/MonacoWorkspace";
 import { errorToMessage } from "../utils";
-import { useLoggingActions } from "./LoggingContext";
 
 export interface IMonacoContext {
   monaco: MonacoReact.Monaco | null;

@@ -35,7 +35,6 @@ import LaunchNodeReply from "./LaunchNodeReply";
 import LaunchPublishMessage from "./LaunchPublishMessage";
 import LaunchReturnStatus from "./LaunchReturnStatus";
 import LifecycleState, { GroupLifecycleStatus, TLifecycleTransition } from "./LifecycleState";
-import LogEvent, { LoggingLevel } from "./LogEvent";
 import LoggerConfig, { LogLevelType } from "./LoggerConfig";
 import PathEvent, { PATH_EVENT_TYPE } from "./PathEvent";
 import PathItem from "./PathItem";
@@ -116,9 +115,7 @@ export {
   LaunchPublishMessage,
   LaunchReturnStatus,
   LifecycleState,
-  LogEvent,
   LoggerConfig,
-  LoggingLevel,
   LogLevelType,
   PATH_EVENT_TYPE,
   PathEvent,
