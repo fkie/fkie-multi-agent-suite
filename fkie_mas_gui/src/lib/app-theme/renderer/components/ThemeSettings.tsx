@@ -1,13 +1,15 @@
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
+import PaletteOutlinedIcon from "@mui/icons-material/PaletteOutlined";
 import { Box, Button, IconButton, Link, MenuItem, Select, Stack, Typography } from "@mui/material";
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { type ThemeLogger } from "../config";
 import { useAppThemeContext } from "../context/AppThemeContext";
 import { useThemeImporter } from "../hooks/useThemeImporter";
 import { AppTheme } from "../themes/cosmicTheme";
 import { downloadTextFile, themeExportFileName, themeToExportJson } from "../themes/themeIO";
+import { ThemeColorEditorDialog } from "./ThemeColorEditorDialog";
 
 function ThemeSwatch({ theme }: { theme: AppTheme }): React.JSX.Element {
   return (
@@ -33,6 +35,7 @@ export function ThemeSettings({ logger }: { logger: ThemeLogger }): React.JSX.El
   const { themes, activeTheme, activeThemeId, setActiveThemeId, removeTheme } = useAppThemeContext();
   const { importFiles } = useThemeImporter({ logger });
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   // an unknown id would make the Select warn: show "Automatic" instead
   const selectValue = themes.some((t) => t.id === activeThemeId) ? activeThemeId : "";
@@ -138,6 +141,9 @@ export function ThemeSettings({ logger }: { logger: ThemeLogger }): React.JSX.El
         <Button size="small" variant="outlined" startIcon={<FileUploadIcon />} onClick={handleExport}>
           Export
         </Button>
+        <Button size="small" variant="outlined" startIcon={<PaletteOutlinedIcon />} onClick={() => setEditorOpen(true)}>
+          Edit colors
+        </Button>
         <input
           ref={fileInputRef}
           type="file"
@@ -147,6 +153,14 @@ export function ThemeSettings({ logger }: { logger: ThemeLogger }): React.JSX.El
           onChange={(event) => void handleFiles(event)}
         />
       </Stack>
+      {editorOpen && (
+        <ThemeColorEditorDialog
+          key={activeTheme.id}
+          theme={activeTheme}
+          logger={logger}
+          onClose={() => setEditorOpen(false)}
+        />
+      )}
     </Stack>
   );
 }
