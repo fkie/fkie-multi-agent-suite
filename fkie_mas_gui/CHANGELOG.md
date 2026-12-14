@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.16.0 - 14.12.2026
+
+- fix(updater): offer differing versions and drop stale update info
+- fix(renderer): fill window height in framed terminal windows
+- refactor(renderer): unify external window apps with shared hooks
+- refactor: extract the logger into src/lib/app-logger
+- refactor: extract command line handling into src/lib/app-cli
+- feat(app-settings): plugin parameters, history, slider and embeddable list
+- fix(terminal): find screen in new window and correct layout
+- fix: configure the libraries in bootstrap() so external windows work
+- refactor: extract theme handling into src/lib/app-theme
+- refactor: extract window state and window controls into src/lib/app-window
+- fix: mask secrets in logs, serve static files with root, return unsubscribe from preload
+- fix(app-settings): validate centrally, avoid lost updates and debounce races
+- refactor: move settings/state persistence to reusable src/lib/app-settings package
+
 ## 5.15.0 - 11.12.2026
 
 - refactor(settings): replace per-param renderers with declarative widgets
