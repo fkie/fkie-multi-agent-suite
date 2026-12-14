@@ -2,7 +2,7 @@ import { SettingsDefinitions } from "@app-settings/renderer";
 import URI from "@/renderer/models/uris";
 import CliArgs from "../assets/cliArgs.json";
 
-export const MIN_VERSION_DAEMON = "5.13.0";
+export const MIN_VERSION_DAEMON = "5.13.1";
 export const LOG_LEVEL_LIST = ["DEBUG", "INFO", "SUCCESS", "WARN", "ERROR"];
 export const BUTTON_LOCATIONS = { LEFT: "LEFT", RIGHT: "RIGHT" };
 export const LAUNCH_FILE_EXTENSIONS = [".launch", "launch.xml", "launch.py", "launch.yaml", "launch.yml"];

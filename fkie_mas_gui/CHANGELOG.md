@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.16.1 - 14.12.2026
+
+- [fkie_mas_daemon] fix: publish latched topics once instead of at 1 Hz
+- [fkie_mas_daemon] fix: publish octet fields correctly via ros2 topic pub
+- refactor(colors): replace hardcoded color constants with theme colors
+- feat(theme): add color editor dialog for themes
+
 ## 5.16.0 - 14.12.2026
 
 - fix(updater): offer differing versions and drop stale update info

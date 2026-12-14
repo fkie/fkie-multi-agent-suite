@@ -2,6 +2,11 @@
 Changelog for package fkie_mas_daemon
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.13.1 (14.12.2026)
+-------------------
+* fix: publish latched topics once instead of at 1 Hz
+* fix: publish octet fields correctly via ros2 topic pub
+
 5.13.0 (11.12.2026)
 -------------------
 * feat: added proposals for executables
