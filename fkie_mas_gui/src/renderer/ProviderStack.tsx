@@ -16,7 +16,7 @@ import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
 
 // Width of the frame around the content (px)
-const FRAME_WIDTH = 4;
+const FRAME_WIDTH = 2;
 
 const RESIZE_OBSERVER_MESSAGES = [
   "ResizeObserver loop limit exceeded",
