@@ -38,8 +38,9 @@ import {
   TabNode,
   TabSetNode,
 } from "flexlayout-react";
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
+import semver from "semver";
 // import ExternalAppsModal from "@/renderer/components/ExternalAppsModal/ExternalAppsModal";
 import { LAYOUT_TAB_LIST, LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { DomainFlexLayout } from "@/renderer/components/layout/DomainFlexLayout";
@@ -100,6 +101,7 @@ import { EVENT_PROVIDER_AUTH_REQUEST } from "@/renderer/providers/eventTypes";
 import { basename } from "@/renderer/utils";
 import { isElectron, openBrowserSite } from "@/renderer/utils/popout";
 import { CmdTypes, InfoStateLevel, TInfoState } from "@/types";
+import packageJson from "../../../../package.json";
 import AboutPanel from "./panels/AboutPanel";
 import ActionIntrospectionPanel from "./panels/ActionIntrospectionPanel";
 import ActionPanel from "./panels/ActionPanel";
@@ -1005,6 +1007,12 @@ export default function NodeManager(): React.JSX.Element {
     }
   }
 
+  // true if the offered version is older than the installed one
+  const isDowngrade = useMemo(() => {
+    const v = auCtx.updateAvailable?.version;
+    return !!v && !!semver.valid(v) && semver.lt(v, packageJson.version);
+  }, [auCtx.updateAvailable?.version]);
+
   function onRenderTabSet(node: TabSetNode | BorderNode, renderValues: ITabSetRenderValues): void {
     if (node.getId() === LAYOUT_TAB_SETS.CENTER) {
       renderValues.leading =
@@ -1127,7 +1135,9 @@ export default function NodeManager(): React.JSX.Element {
               size="small"
             >
               <Typography noWrap variant="body2">
-                update available
+                {isDowngrade
+                  ? `downgrade to ${auCtx.updateAvailable?.version} available`
+                  : `update to ${auCtx.updateAvailable?.version} available`}
               </Typography>
             </Button>
           </Tooltip>

@@ -49,6 +49,20 @@ function autoCheckAllowed(timestamp: number): boolean {
   return Math.floor(Date.now() / 1000) - timestamp > MIN_DELAY_AUTO_CHECK;
 }
 
+/** A pinned version looks like "1.2.3" (valid semver, not a channel name) */
+function isPinnedVersion(channel: string): boolean {
+  return semver.valid(channel) !== null;
+}
+
+/** Stored update info, tagged with the channel it was found for */
+type TStoredUpdate = UpdateInfo & { channel?: string };
+
+/** True if both versions are valid semver and differ (newer OR older) */
+function isOtherVersion(candidate: string | undefined, current: string): boolean {
+  if (!candidate || !semver.valid(candidate) || !semver.valid(current)) return false;
+  return !semver.eq(candidate, current);
+}
+
 interface IAutoUpdateProviderProps {
   children: React.ReactNode;
 }
@@ -68,7 +82,7 @@ export const AutoUpdateProvider = ({
   const [autoUpdateManager, setAutoUpdateManager] = useState<TAutoUpdateManager | null>(null);
   const [checkingForUpdate, setCheckingForUpdate] = useState(false);
   const [checkedThisRun, setCheckedThisRun] = useState(false);
-  const { value: storedUpdateAvailable, set: setStoredUpdateAvailable } = useAppState<UpdateInfo | null>(
+  const { value: storedUpdateAvailable, set: setStoredUpdateAvailable } = useAppState<TStoredUpdate | null>(
     "updater",
     "update-available",
     null
@@ -246,20 +260,28 @@ export const AutoUpdateProvider = ({
         if (!release) throw new Error(`No ${channel} release found`);
         const pkgVersion = packageJson.version;
         console.log("Latest release:", release.name, "Current version:", pkgVersion, " data:", JSON.stringify(release));
-        const newRelease = !autoUpdateManager ? semver.gt(release.name, pkgVersion) : pkgVersion !== release.name;
-        if (newRelease) {
-          // build changelog for all newer versions
-          const changes = data
-            .filter((r) => {
-              if (!r.name) return false;
-              return semver.gt(r.name, pkgVersion);
-            })
-            .map((r) => r.body?.replace("Changes", getTitle(r)));
+        const target = release.name as string;
+        if (isOtherVersion(target, pkgVersion)) {
+          const isDowngrade = semver.lt(target, pkgVersion);
+          // newer: changelog of all newer versions; older: notes of the target release only
+          const sources: JSONObject[] = isDowngrade
+            ? [release]
+            : data.filter(
+                (r: JSONObject) => !!r.name && semver.valid(r.name as string) && semver.gt(r.name as string, pkgVersion)
+              );
+          const changes: string[] = sources
+            .map((r) => (r.body as string | undefined)?.replace("Changes", getTitle(r)))
+            .filter((c): c is string => !!c);
+          // GitHub data only fills a subset of UpdateInfo (files, path, sha512 are not available)
           setStoredUpdateAvailable({
-            version: release.name,
-            releaseDate: release.published_at,
+            version: target,
+            releaseDate: release.published_at as string,
             releaseNotes: changes,
-          } as UpdateInfo);
+            channel, // bind the result to the channel it was found for
+          } as unknown as TStoredUpdate);
+        } else {
+          // target equals installed version -> drop a stale entry
+          setStoredUpdateAvailable(null);
         }
       } catch (e) {
         setUpdateError(e instanceof Error ? e.message : "Unknown error during fetchRelease()");
@@ -355,12 +377,14 @@ export const AutoUpdateProvider = ({
   const setUpdateChannel = useCallback(
     (channel: "prerelease" | "release" | string): void => {
       if (updateChannel === channel) return;
-      // a pinned version may be older than the installed one
       setStoredChannel(channel);
+      // the stored update belongs to the old channel -> discard it
+      setStoredUpdateAvailable(null);
+      setUpdateAvailable(null);
       if (["prerelease", "release"].includes(channel))
         autoUpdateManager?.setChannel(channel as "prerelease" | "release");
     },
-    [updateChannel, autoUpdateManager, setStoredChannel]
+    [updateChannel, autoUpdateManager, setStoredChannel, setStoredUpdateAvailable]
   );
 
   /** Determine if we are using AppImage and maybe trigger background check */
@@ -380,6 +404,11 @@ export const AutoUpdateProvider = ({
     if (window.autoUpdate) setAutoUpdateManager(window.autoUpdate);
   }, []);
 
+  const updateChannelRef = useRef(updateChannel);
+  useEffect(() => {
+    updateChannelRef.current = updateChannel;
+  }, [updateChannel]);
+
   // Latest refs: the IPC listeners stay registered while the callbacks always see current values
   const logCtxRef = useRef(logCtx);
   const setStoredUpdateAvailableRef = useRef(setStoredUpdateAvailable);
@@ -395,12 +424,14 @@ export const AutoUpdateProvider = ({
     const unsubscribers = [
       autoUpdateManager.onCheckingForUpdate(setCheckingForUpdate),
       autoUpdateManager.onUpdateAvailable((info) => {
-        setStoredUpdateAvailableRef.current(info);
-        logCtxRef.current.info(`New version ${info.version} available`, "", "update available");
+        setStoredUpdateAvailableRef.current({ ...info, channel: updateChannelRef.current });
+        logCtxRef.current.info(`Version ${info.version} available`, "", "update available");
       }),
       autoUpdateManager.onUpdateNotAvailable(() => setStoredUpdateAvailableRef.current(null)),
       autoUpdateManager.onDownloadProgress(setDownloadProgress),
-      autoUpdateManager.onUpdateDownloaded((info) => setStoredUpdateAvailableRef.current(info)),
+      autoUpdateManager.onUpdateDownloaded((info) =>
+        setStoredUpdateAvailableRef.current({ ...info, channel: updateChannelRef.current })
+      ),
       autoUpdateManager.onUpdateError((msg) => {
         setUpdateError(msg);
         if (msg.includes("APPIMAGE")) setIsAppImage(false);
@@ -445,25 +476,13 @@ export const AutoUpdateProvider = ({
   }, [rosCtx.providers, updateLocalProviderId]);
 
   useEffect(() => {
-    if (
-      autoUpdateManager &&
-      localProviderId &&
-      (autoCheckAllowed(checkTimestamp) || updateChannel.split(".").length === 3)
-    )
-      checkForUpdate(updateChannel);
-  }, [autoUpdateManager, localProviderId, updateChannel, checkTimestamp, checkForUpdate]);
-
-  useEffect(() => {
-    if (!storedUpdateAvailable || storedUpdateAvailable.version === packageJson.version) {
-      setUpdateAvailable(null);
-      return;
-    }
-    const pkgVersion = packageJson.version;
-    const newRelease = !autoUpdateManager
-      ? semver.gt(storedUpdateAvailable?.version, pkgVersion)
-      : pkgVersion !== storedUpdateAvailable?.version;
-    if (newRelease) setUpdateAvailable(storedUpdateAvailable);
-  }, [storedUpdateAvailable, autoUpdateManager]);
+    // only show entries found for the currently selected channel and differing from the installed version
+    const valid =
+      !!storedUpdateAvailable &&
+      storedUpdateAvailable.channel === updateChannel &&
+      isOtherVersion(storedUpdateAvailable.version, packageJson.version);
+    setUpdateAvailable(valid ? storedUpdateAvailable : null);
+  }, [storedUpdateAvailable, updateChannel]);
 
   // Single automatic check: runs once per channel, after the package type is known
   useEffect(() => {
@@ -471,8 +490,7 @@ export const AutoUpdateProvider = ({
     if (autoCheckChannelRef.current === updateChannel) return;
 
     const allowed = autoCheckAllowed(checkTimestamp);
-    // a pinned version looks like "1.2.3"
-    const pinned = updateChannel.split(".").length === 3;
+    const pinned = isPinnedVersion(updateChannel);
 
     // AppImage: background check if enabled in the settings
     const appImageCheck = isAppImage && checkForUpdates && allowed;

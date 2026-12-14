@@ -16,6 +16,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
 import PropTypes from "prop-types";
 import { useMemo, useState } from "react";
+import semver from "semver";
 
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import licenses from "@/renderer/deps-licenses.json";
@@ -71,11 +72,11 @@ export default function About(): React.JSX.Element {
     () => [...CHANNELS, ...(auCtx.availableVersions || []).map((v) => v.version).filter((v) => !CHANNELS.includes(v))],
     [auCtx.availableVersions]
   );
-
-  // true if the current selection is a concrete version instead of a channel
-  const selectedVersion = useMemo(() => {
-    return CHANNELS.includes(auCtx.updateChannel) ? "" : auCtx.updateChannel;
-  }, [auCtx.updateChannel]);
+  // true if the offered version is older than the installed one
+  const isDowngrade = useMemo(() => {
+    const v = auCtx.updateAvailable?.version;
+    return !!v && !!semver.valid(v) && semver.lt(v, packageJson.version);
+  }, [auCtx.updateAvailable?.version]);
 
   function changelog(data: string[]) {
     return (
@@ -257,8 +258,10 @@ export default function About(): React.JSX.Element {
 
         {auCtx?.updateAvailable?.version && (
           <Stack direction="column" sx={{ alignItems: "left" }}>
-            <Typography variant="body1" sx={{ color: "green" }}>
-              Version {auCtx.updateAvailable?.version} available
+            <Typography variant="body1" sx={{ color: isDowngrade ? "orange" : "green" }}>
+              {isDowngrade
+                ? `Older version ${auCtx.updateAvailable?.version} available (downgrade)`
+                : `Version ${auCtx.updateAvailable?.version} available`}
             </Typography>
             {auCtx.autoUpdateManager ? (
               <Stack direction="row" sx={{ alignItems: "center" }}>
@@ -275,7 +278,9 @@ export default function About(): React.JSX.Element {
                     size="small"
                     onClick={() => auCtx.installDebian(true, true, runAsUser)}
                   >
-                    {`Install ${selectedVersion} now`}
+                    {isDowngrade
+                      ? `Downgrade to ${auCtx.updateAvailable?.version}`
+                      : `Install ${auCtx.updateAvailable?.version}`}
                   </Button>
                 )}
               </Stack>
