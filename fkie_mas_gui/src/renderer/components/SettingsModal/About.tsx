@@ -11,6 +11,7 @@ import {
   TextField,
   Tooltip,
   Typography,
+  useTheme,
 } from "@mui/material";
 import CircularProgress from "@mui/material/CircularProgress";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -54,6 +55,7 @@ const CHANNELS = ["prerelease", "release"];
 
 export default function About(): React.JSX.Element {
   const auCtx = useAutoUpdateContext();
+  const theme = useTheme();
   const [openErrorTooltip, setOpenErrorTooltip] = useState(!!auCtx.updateError);
   const {
     updateWithGui,
@@ -195,7 +197,7 @@ export default function About(): React.JSX.Element {
         </Stack>
         <Stack direction="column" sx={{ ml: "1em" }}>
           {auCtx.checkedThisRun && !auCtx.checkingForUpdate && !auCtx.updateAvailable && !auCtx.updateError && (
-            <Typography variant="body1" sx={{ color: "green" }}>
+            <Typography variant="body1" sx={{ color: theme.palette.success.main }}>
               Your version is up to date!
             </Typography>
           )}
@@ -258,7 +260,10 @@ export default function About(): React.JSX.Element {
 
         {auCtx?.updateAvailable?.version && (
           <Stack direction="column" sx={{ alignItems: "left" }}>
-            <Typography variant="body1" sx={{ color: isDowngrade ? "orange" : "green" }}>
+            <Typography
+              variant="body1"
+              sx={{ color: isDowngrade ? theme.palette.warning.main : theme.palette.success.main }}
+            >
               {isDowngrade
                 ? `Older version ${auCtx.updateAvailable?.version} available (downgrade)`
                 : `Version ${auCtx.updateAvailable?.version} available`}
@@ -311,7 +316,7 @@ export default function About(): React.JSX.Element {
               {auCtx.updateError}
             </Typography>
             <Stack direction="column" sx={{ ml: "1em", mb: "0.5em", mt: "0.5em" }}>
-              <Typography variant="body1" sx={{ color: "green" }}>
+              <Typography variant="body1" sx={{ color: theme.palette.success.main }}>
                 You can try to change the default terminal using the following command and run the update again:
               </Typography>
               <Stack direction="row" sx={{ ml: "1em", alignItems: "center" }}>
@@ -320,7 +325,7 @@ export default function About(): React.JSX.Element {
                 </Typography>
                 <CopyButton value={"sudo update-alternatives --config x-terminal-emulator"} />
               </Stack>
-              <Typography variant="body1" sx={{ color: "green" }}>
+              <Typography variant="body1" sx={{ color: theme.palette.success.main }}>
                 Or try to start the local TTYD.
               </Typography>
             </Stack>

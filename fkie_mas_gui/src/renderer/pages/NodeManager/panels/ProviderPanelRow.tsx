@@ -20,19 +20,22 @@ import {
   Stack,
   TableCell,
   TableRow,
+  Theme,
   Tooltip,
   Typography,
+  useTheme,
 } from "@mui/material";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import semver from "semver";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
+import { getDiagnosticColor } from "@/renderer/components/UI/Colors";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
 import { useUpdateRunAs } from "@/renderer/hooks/useUpdateRunAs";
-import { RosNode } from "@/renderer/models";
+import { DiagnosticStatus, RosNode } from "@/renderer/models";
 import { ConnectionState, Provider } from "@/renderer/providers";
 import {
   EventProviderActivity,
@@ -53,21 +56,12 @@ import { CmdTypes } from "@/types";
 import { emitSelectTab } from "../../../components/layout/events";
 import { EMenuProvider } from "./OverflowMenuProvider";
 
-type TDiagValue = { key: string; value: string };
-type TDiagStatus = {
-  level: number;
-  name: string;
-  message: string;
-  hardware_id: string;
-  values: TDiagValue[];
-};
-
-function diagValue(status: TDiagStatus, key: string): string | undefined {
+function diagValue(status: DiagnosticStatus, key: string): string | undefined {
   return status.values?.find((v) => v.key === key)?.value;
 }
 
 /** Convert diagnostic values into a usage percentage, if possible */
-function diagUsagePercent(status: TDiagStatus): number | undefined {
+function diagUsagePercent(status: DiagnosticStatus): number | undefined {
   const free = diagValue(status, "Free [%]");
   if (free !== undefined) return 100.0 - Number.parseFloat(free);
   const max = diagValue(status, "Max [%]");
@@ -77,7 +71,7 @@ function diagUsagePercent(status: TDiagStatus): number | undefined {
   return undefined;
 }
 
-function diagIcon(status: TDiagStatus, color: string): React.JSX.Element {
+function diagIcon(status: DiagnosticStatus, color: string): React.JSX.Element {
   const name = (status.name || "").toLowerCase();
   const sx = { fontSize: "inherit", color: color };
   if (name.includes("cpu")) return <DeveloperBoardIcon sx={sx} />;
@@ -86,14 +80,14 @@ function diagIcon(status: TDiagStatus, color: string): React.JSX.Element {
   return <NetworkCheckIcon sx={sx} />;
 }
 
-function getDelayColor(delay: number): string {
+function getDelayColor(delay: number, theme: Theme): string {
   if (delay < 0.1) {
-    return "green";
+    return theme.palette.success.main;
   }
   if (delay < 0.5) {
-    return "orange";
+    return theme.palette.warning.main;
   }
-  return "red";
+  return theme.palette.error.main;
 }
 
 function formatDelay(delay: number): string {
@@ -107,13 +101,6 @@ function formatDelay(delay: number): string {
   return `${dp.toFixed(0)}s`;
 }
 
-function getDiagnosticColor(status: TDiagStatus): string {
-  if (status.level >= 3) return "grey";
-  if (status.level >= 2) return "red";
-  if (status.level === 1) return "orange";
-  return "green";
-}
-
 interface ProviderPanelRowProps {
   provider: Provider;
 }
@@ -123,11 +110,12 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
   const auCtx = useAutoUpdateContext();
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
+  const theme = useTheme();
   const [providersActivity, setProvidersActivity] = useState(false);
   const [updated, forceUpdate] = useReducer((x) => x + 1, 0);
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
   const [dedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
-  const [systemDiagnostics, setSystemDiagnostics] = useState<TDiagStatus[]>([]);
+  const [systemDiagnostics, setSystemDiagnostics] = useState<DiagnosticStatus[]>([]);
   const { runAsUser } = useUpdateRunAs();
 
   // periodically request diagnostics from the provider
@@ -197,7 +185,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
 
   useCustomEventListener(EVENT_SYSTEM_DIAGNOSTICS, (data: TEventDiagnostics) => {
     if (data.provider.id === provider.id) {
-      const status = (data.diagnostics?.status || []) as unknown as TDiagStatus[];
+      const status = data.diagnostics?.status || [];
       setSystemDiagnostics(status);
       forceUpdate();
     }
@@ -232,11 +220,13 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
 
   const generateDiagnosticsView = useCallback((): React.JSX.Element | null => {
     if (!provider.isAvailable() || systemDiagnostics.length === 0) return null;
-    const criticalDiagnostics = systemDiagnostics.filter((status) => getDiagnosticColor(status) !== "green");
+    const criticalDiagnostics = systemDiagnostics.filter(
+      (status) => getDiagnosticColor(status.level, theme) !== theme.palette.success.main
+    );
     return (
       <Stack direction="row" spacing="0.1em" sx={{ alignItems: "center" }}>
         {criticalDiagnostics.map((status) => {
-          const color = getDiagnosticColor(status);
+          const color = getDiagnosticColor(status.level, theme);
           const usage = diagUsagePercent(status);
           return (
             <Tooltip
@@ -272,7 +262,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         })}
       </Stack>
     );
-  }, [provider, systemDiagnostics, onProviderMenuClick]);
+  }, [provider, systemDiagnostics, theme, onProviderMenuClick]);
 
   const generateStatusView = useCallback(
     (provider: Provider): React.JSX.Element => {
@@ -315,8 +305,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         case ConnectionState.STATES.CONNECTED:
           return (
             <Stack direction="row" sx={{ alignItems: "center" }}>
-              {/* <div style={{ color: 'green' }}>{provider.connectionState}</div> */}
-              <CheckIcon style={{ color: "green", fontSize: "0.6em" }} />
+              <CheckIcon style={{ color: theme.palette.success.main, fontSize: "0.6em" }} />
 
               <Tooltip title="Disconnect" placement="bottom" disableInteractive>
                 <IconButton
@@ -395,7 +384,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
         default:
           return (
             <Stack direction="row" sx={{ alignItems: "center" }}>
-              <div style={{ color: "grey" }}>{provider.connectionState}</div>
+              <div style={{ color: theme.palette.neutral[7] }}>{provider.connectionState}</div>
               {window.commandExecutor && rosCtx.rosInfo?.version === "2" && (
                 <Tooltip title="Show daemon log" placement="bottom" disableInteractive>
                   <IconButton
@@ -422,7 +411,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
           );
       }
     },
-    [closeProviderHandler, handleJoinProvider, rosCtx.rosInfo, showDaemonLog]
+    [closeProviderHandler, handleJoinProvider, rosCtx.rosInfo, showDaemonLog, theme]
   );
 
   const generateWarningsView = useCallback(
@@ -489,25 +478,28 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     return false;
   }, [provider]);
 
-  const getVersionColor = useCallback((): string => {
-    try {
-      if (provider.getDaemonReleaseVersion().indexOf("unknown") > -1) {
-        return "grey";
+  const getVersionColor = useCallback(
+    (theme: Theme): string => {
+      try {
+        if (provider.getDaemonReleaseVersion().indexOf("unknown") > -1) {
+          return theme.palette.neutral[7];
+        }
+        if (semver.major(MIN_VERSION_DAEMON) !== semver.major(provider.getDaemonReleaseVersion())) {
+          return theme.palette.error.main;
+        }
+        if (semver.minor(MIN_VERSION_DAEMON) !== semver.minor(provider.getDaemonReleaseVersion())) {
+          return theme.palette.hues.pink;
+        }
+        if (semver.patch(MIN_VERSION_DAEMON) !== semver.patch(provider.getDaemonReleaseVersion())) {
+          return theme.palette.warning.main;
+        }
+      } catch {
+        // no output on version errors
       }
-      if (semver.major(MIN_VERSION_DAEMON) !== semver.major(provider.getDaemonReleaseVersion())) {
-        return "red";
-      }
-      if (semver.minor(MIN_VERSION_DAEMON) !== semver.minor(provider.getDaemonReleaseVersion())) {
-        return "HotPink";
-      }
-      if (semver.patch(MIN_VERSION_DAEMON) !== semver.patch(provider.getDaemonReleaseVersion())) {
-        return "orange";
-      }
-    } catch {
-      // no output on version errors
-    }
-    return "grey";
-  }, [provider]);
+      return theme.palette.neutral[7];
+    },
+    [provider]
+  );
 
   const createTableRow = useMemo(() => {
     const domainTitle = provider.rosVersion === "2" ? "ROS_DOMAIN_ID" : "Network ID";
@@ -580,7 +572,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
                   <Typography
                     variant="body2"
                     sx={{
-                      color: "grey",
+                      color: theme.palette.neutral[7],
                       flexShrink: 1,
                       minWidth: 20,
                       overflow: "hidden",
@@ -610,7 +602,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
               <Typography
                 variant="body2"
                 sx={{
-                  color: getDelayColor(provider.currentDelay),
+                  color: getDelayColor(provider.currentDelay, theme),
                   paddingTop: "0.5em",
                   paddingLeft: "0.5em",
                   paddingRight: "0.5em",
@@ -643,7 +635,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
                   });
                 }}
               >
-                <UpgradeIcon style={{ fontSize: "inherit", color: getVersionColor() }} />
+                <UpgradeIcon style={{ fontSize: "inherit", color: getVersionColor(theme) }} />
               </IconButton>
             </Tooltip>
           )}
@@ -667,7 +659,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
                   });
                 }}
               >
-                <VerticalAlignBottomIcon sx={{ fontSize: "inherit", color: getVersionColor() }} />
+                <VerticalAlignBottomIcon sx={{ fontSize: "inherit", color: getVersionColor(theme) }} />
               </IconButton>
             </Tooltip>
           )}
@@ -702,6 +694,7 @@ export default function ProviderPanelRow(props: ProviderPanelRowProps): React.JS
     provider,
     providersActivity,
     updated,
+    theme,
     // systemDiagnostics,
     auCtx.getUpdateCli,
     generateDiagnosticsView,

@@ -163,7 +163,7 @@ export default function NodeItem(props: NodeItemProps): React.JSX.Element {
         case RosNodeStatus.RUNNING: {
           const IconType = node.isLocal ? CircleIcon : ReportIcon;
           if (!lifecycle) {
-            if (node.pid !== -1 || (node.screens || []).length > 0) {
+            if ((!Number.isNaN(node.pid) && node.pid !== -1) || (node.screens || []).length > 0) {
               return <IconType style={{ marginRight: 0.5, width: 20, color: diagnosticColor }} />;
             }
             return (

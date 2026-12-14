@@ -28,7 +28,7 @@ export default function MessageFrame(props: MessageFrameProps): React.JSX.Elemen
     initRootCollapsed = false,
     initCollapsed = ["stamp", "covariance"],
   } = props;
-  const useDarkMode = useTheme().palette.mode === "dark";
+  const theme = useTheme();
 
   const isCtrlPressed = useRef(false);
   const [rootIsCollapsed, setRootIsCollapsed] = useState(initRootCollapsed);
@@ -114,12 +114,12 @@ export default function MessageFrame(props: MessageFrameProps): React.JSX.Elemen
       <Divider sx={{ borderStyle: "dashed" }} textAlign="left" flexItem>
         <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {event.seq === undefined && (
-            <Typography sx={{ color: "gray", fontStyle: "italic", fontSize: "0.8em" }}>
+            <Typography sx={{ color: theme.palette.neutral[7], fontStyle: "italic", fontSize: "0.8em" }}>
               {event.receivedIndex} --- {new Date(event.timestamp).toLocaleTimeString()}
             </Typography>
           )}
           {event.seq !== undefined && (
-            <Typography sx={{ color: "gray", fontStyle: "italic", fontSize: "0.8em" }}>
+            <Typography sx={{ color: theme.palette.neutral[7], fontStyle: "italic", fontSize: "0.8em" }}>
               {event.seq} --- {new Date(event.timestamp).toLocaleTimeString()}
             </Typography>
           )}
@@ -138,7 +138,7 @@ export default function MessageFrame(props: MessageFrameProps): React.JSX.Elemen
         <JsonView
           key={`${event.key}`}
           src={filterJson(event?.data, filter)}
-          dark={useDarkMode}
+          dark={theme.palette.mode === "dark"}
           theme="a11y"
           enableClipboard={false}
           ignoreLargeArray={false}

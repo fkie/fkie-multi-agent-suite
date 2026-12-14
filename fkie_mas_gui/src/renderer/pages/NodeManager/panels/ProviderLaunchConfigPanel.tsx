@@ -27,8 +27,7 @@ import {
 import MuiAccordion, { AccordionProps } from "@mui/material/Accordion";
 import MuiAccordionDetails from "@mui/material/AccordionDetails";
 import MuiAccordionSummary from "@mui/material/AccordionSummary";
-import { grey } from "@mui/material/colors";
-import { styled } from "@mui/material/styles";
+import { styled, useTheme } from "@mui/material/styles";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { CopyButton } from "@/renderer/components/UI";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
@@ -118,6 +117,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   const { config } = props;
 
   const rosCtx = useRosContext();
+  const grey = useTheme().palette.neutral[7];
   const launchCfgRef = useRef<ProviderLaunchConfiguration>(config);
   const launchCfg = launchCfgRef.current;
   const [_valuesChanged, forceValuesUpdate] = useReducer((x) => x + 1, 0);
@@ -549,7 +549,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           }}
         />
 
-        <Typography style={{ color: "grey", whiteSpace: "nowrap", flexGrow: 1 }}>
+        <Typography style={{ color: grey, whiteSpace: "nowrap", flexGrow: 1 }}>
           {selectedRmw === "RMW_IMPLEMENTATION"
             ? rosCtx.rosInfo?.rmwImplementation
               ? `from environment: ${rosCtx.rosInfo?.rmwImplementation}`
@@ -558,7 +558,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         </Typography>
       </Stack>
     );
-  }, [selectedRmw, rosCtx.rosInfo]);
+  }, [selectedRmw, rosCtx.rosInfo, grey]);
 
   const createZenohEnvSelector = useMemo(() => {
     return (
@@ -944,7 +944,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -956,7 +956,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1079,7 +1079,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1091,7 +1091,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1221,7 +1221,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                         <Typography
                           variant="body2"
                           sx={{
-                            color: grey[700],
+                            color: grey,
                             fontWeight: "inherit",
                             flexGrow: 1,
                             ml: 0.5,
@@ -1232,7 +1232,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                         <Typography
                           variant="body2"
                           sx={{
-                            color: grey[700],
+                            color: grey,
                             fontWeight: "inherit",
                             flexGrow: 1,
                             ml: 0.5,
@@ -1312,7 +1312,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,

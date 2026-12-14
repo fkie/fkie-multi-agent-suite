@@ -213,7 +213,7 @@ export default function ActionPanel(props: ActionPanelProps): React.JSX.Element 
 
   // Copy goal to clipboard
   const onCopyToClipboard = useCallback(() => {
-    const json = goalStruct ? rosMessageStructToString(goalStruct, false, false) : "{}";
+    const json = goalStruct ? rosMessageStructToString(goalStruct, false, false, true) : "{}";
     navigator.clipboard.writeText(`${actionName} ${actionType} "${json}"`);
     logCtx.success("Action goal copied to clipboard!", "", "action goal copied");
   }, [goalStruct, actionName, actionType, logCtx.success]);
