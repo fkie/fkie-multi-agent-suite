@@ -111,7 +111,7 @@ export default function TerminalClient(props: ITerminalClient): React.JSX.Elemen
   );
 
   return (
-    <Box sx={{ width: "100%", flexGrow: 1, minHeight: 0, overflow: "hidden" }}>
+    <Box sx={{ width: "100%", height: "100%", flexGrow: 1, minHeight: 0, overflow: "hidden" }}>
       <Terminal
         key={`xterm-${wsUrl}-${sessionId}`}
         id={`xterm-${wsUrl}-${sessionId}`}

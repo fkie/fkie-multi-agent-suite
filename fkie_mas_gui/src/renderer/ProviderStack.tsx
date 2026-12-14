@@ -51,37 +51,37 @@ export default function ProviderStack({
     };
   }, []);
 
-  // Custom title bar
-  const content =
-    windowState && !windowState.frame ? (
+  // Custom title bar is only used in frameless mode
+  const customFrame = Boolean(windowState && !windowState.frame);
+
+  const content = (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        width: "100%",
+        overflow: "hidden",
+        bgcolor: customFrame ? (theme) => getChromeColor(theme, theme.palette.background.paper) : undefined,
+      }}
+    >
+      {/* Conditional slot: the position in the tree stays stable, so children are not remounted */}
+      {customFrame && windowState && <TitleBar state={windowState} icon={icon} />}
       <Box
         sx={{
-          display: "flex",
-          flexDirection: "column",
-          height: "100vh",
-          width: "100vw",
+          flex: 1,
+          minHeight: 0, // allow shrinking below the content height
+          position: "relative",
           overflow: "hidden",
-          bgcolor: (theme) => getChromeColor(theme, theme.palette.background.paper),
+          bgcolor: customFrame ? "background.default" : undefined,
+          mx: customFrame ? `${FRAME_WIDTH}px` : 0,
+          mb: customFrame ? `${FRAME_WIDTH}px` : 0,
         }}
       >
-        <TitleBar state={windowState} icon={icon} />
-        <Box
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            position: "relative",
-            overflow: "hidden",
-            bgcolor: "background.default",
-            mx: `${FRAME_WIDTH}px`,
-            mb: `${FRAME_WIDTH}px`,
-          }}
-        >
-          {children}
-        </Box>
+        {children}
       </Box>
-    ) : (
-      children
-    );
+    </Box>
+  );
 
   return (
     <ThemeProvider theme={muiTheme}>
