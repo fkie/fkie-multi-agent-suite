@@ -1165,12 +1165,17 @@ class LaunchServicer:
             # Convert input dictionary into a proper python object
             request = request_json
             Log.debug(f"{self.__class__.__name__}: Request to [ros.launch.publish_message]: msg [{request.msg_type}]")
+            # keep a latched publisher node alive (about one year), it is stopped via ros.publisher.stop
+            LATCHED_KEEP_ALIVE_SEC = 31536000
             opt_str = ""
+            latched_qos = ""
             if request.once:
                 opt_str = "-1"
             elif request.latched:
-                # quality of service for latched topics
-                opt_str = "--qos-durability transient_local --qos-reliability reliable"
+                # publish exactly one message and keep the node alive,
+                # otherwise 'ros2 topic pub' falls back to its default rate of 1 Hz
+                opt_str = f"-1 --keep-alive {LATCHED_KEEP_ALIVE_SEC}"
+                latched_qos = "--qos-durability transient_local --qos-reliability reliable "
             elif request.rate != 0.0:
                 opt_str = f"-r {request.rate}"
             if request.verbose:
@@ -1209,6 +1214,7 @@ class LaunchServicer:
                         qos_params += (
                             f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration.sec} "
                         )
+            qos_params += latched_qos
             pub_cmd = f'pub {opt_str} {qos_params} {request.topic_name} {request.msg_type} "{topic_params}"'
             screen_prefix = screen.get_cmd(fullname)
             cmd = " ".join([screen_prefix, "ros2", "topic", pub_cmd])

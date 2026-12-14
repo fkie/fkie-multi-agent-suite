@@ -720,8 +720,8 @@ class RosStateServicer:
             result = False
         return json.dumps({"result": result, "message": reason}, cls=SelfEncoder)
 
-    def stop_node(self, name: str) -> str:
-        Log.info(f"{self.__class__.__name__}: Request to stop node '{name}'")
+    def stop_node(self, name: str, kill: bool = False) -> str:
+        Log.info(f"{self.__class__.__name__}: Request to stop node '{name}'{' (kill)' if kill else ''}")
         node: RosNode = self.get_ros_node(name)
         if node is None:
             node = self.get_ros_node_by_id(name)
@@ -744,7 +744,9 @@ class RosStateServicer:
             result = json.dumps({"result": True, "message": ""}, cls=SelfEncoder)
         else:
             # it was not a composable node -> try to stop
-            result = nmd.launcher.server.screen_servicer.kill_node(node.name, signal.SIGTERM)
+            result = nmd.launcher.server.screen_servicer.kill_node(
+                node.name, signal.SIGKILL if kill else signal.SIGTERM
+            )
         nmd.launcher.server.screen_servicer.system_change()
         nmd.launcher.server.launch_servicer.node_stopped(node.name)
         return result
@@ -775,7 +777,7 @@ class RosStateServicer:
         Log.debug(f"{self.__class__.__name__}: Request to [ros.publisher.stop]: {str(topic_name)}")
         fullname = self._publisher_node_name(topic_name)
         # stop_node() returns already a json encoded result
-        return self.stop_node(fullname)
+        return self.stop_node(fullname, True)
 
     def stop_subscriber(self, topic_name: str) -> str:
         Log.debug(f"{self.__class__.__name__}: Request to [ros.subscriber.stop]: {str(topic_name)}")
