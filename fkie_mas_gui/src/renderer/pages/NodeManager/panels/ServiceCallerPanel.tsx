@@ -105,7 +105,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): Reac
 
   // create string from message struct and copy it to clipboard
   const onCopyToClipboard = useCallback(() => {
-    const json = serviceStruct ? rosMessageStructToString(serviceStruct, false, false) : "{}";
+    const json = serviceStruct ? rosMessageStructToString(serviceStruct, false, false, true) : "{}";
     navigator.clipboard.writeText(`${serviceName} ${serviceType} "${json}"`);
     logCtx.success("service call input copied!", "", "service call input copied");
   }, [serviceStruct]);

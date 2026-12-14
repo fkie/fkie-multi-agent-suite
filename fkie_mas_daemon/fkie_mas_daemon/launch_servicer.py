@@ -89,7 +89,6 @@ ARRAY_TYPE_RE = re.compile(r"(.*)\[(\d*)\]")
 # simple type conversion dispatch, checked in this order
 _TYPE_CONVERTERS = (
     ("int", int),
-    ("octet", int),
     ("float", float),
     ("double", float),
 )
@@ -1107,6 +1106,18 @@ class LaunchServicer:
                 return value.lower() in ("yes", "true", "t", "y", "1")
             except AttributeError:
                 return value
+        if "octet" in value_type:
+            # 'ros2 topic pub' converts a byte field with bytes(value).
+            # An int N would become N zero bytes, a list [N] becomes the single byte N.
+            try:
+                number = int(value)
+            except (TypeError, ValueError):
+                Log.warn(f"LaunchServicer: invalid octet value '{value}'")
+                return value
+            if not 0 <= number <= 255:
+                Log.warn(f"LaunchServicer: octet value out of range (0..255): {number}")
+                return value
+            return [number]
         for marker, converter in _TYPE_CONVERTERS:
             if marker in value_type:
                 try:
@@ -1196,7 +1207,7 @@ class LaunchServicer:
                         and request.qos.liveliness_lease_duration.sec != default_qos.liveliness_lease_duration.sec
                     ):
                         qos_params += (
-                            f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration} "
+                            f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration.sec} "
                         )
             pub_cmd = f'pub {opt_str} {qos_params} {request.topic_name} {request.msg_type} "{topic_params}"'
             screen_prefix = screen.get_cmd(fullname)

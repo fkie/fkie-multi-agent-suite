@@ -13,7 +13,8 @@ export type TRosMessageStruct = {
 export function rosMessageStructToString(
   msgStruct: TRosMessageStruct | TRosMessageStruct[] | undefined,
   asDict: boolean,
-  withEmptyFields: boolean
+  withEmptyFields: boolean,
+  cliBytes = false // true: format octet values as [N] for 'ros2 topic pub'
 ): string | JSONValue {
   if (!msgStruct) return "{}";
   const result: { [fieldName: string]: JSONValue | JSONValue[] } = {};
@@ -33,10 +34,10 @@ export function rosMessageStructToString(
               : [];
             // TODO: add check for arrays with constant length
             result[field.name] = values.map((element) => {
-              return str2typedValue(element, field.type);
+              return str2typedValue(element, field.type, cliBytes);
             });
           } else {
-            result[field.name] = str2typedValue(field.value, field.type);
+            result[field.name] = str2typedValue(field.value, field.type, cliBytes);
           }
         } else if (field.default_value) {
           result[field.name] = field.default_value;
@@ -49,21 +50,21 @@ export function rosMessageStructToString(
       // it is a complex field type
       const val: TRosMessageStruct[] = (field?.value ? field?.value : field.def) as TRosMessageStruct[];
       for (const arrayElement of val) {
-        resultArray.push(rosMessageStructToString(arrayElement, true, withEmptyFields));
+        resultArray.push(rosMessageStructToString(arrayElement, true, withEmptyFields, cliBytes));
       }
       // append created array
       if (resultArray.length > 0) {
         result[field.name] = resultArray;
       } else if (withEmptyFields) {
         // value array is empty: create a new array from definition
-        result[field.name] = [rosMessageStructToString(field.def, true, withEmptyFields)];
+        result[field.name] = [rosMessageStructToString(field.def, true, withEmptyFields, cliBytes)];
       }
     } else {
       // it is a complex type, call subroutine
       if (field.useNow) {
         result[field.name] = "now";
       } else {
-        const subResult = rosMessageStructToString(field.def, true, withEmptyFields);
+        const subResult = rosMessageStructToString(field.def, true, withEmptyFields, cliBytes);
         if (Object.keys(subResult).length > 0) {
           result[field.name] = subResult;
         }
@@ -75,15 +76,25 @@ export function rosMessageStructToString(
 
 function str2typedValue(
   value: TRosMessageStruct[] | JSONValue | undefined,
-  valueType: string
-): number | boolean | string {
-  let result: number | boolean | string = `${value}`;
+  valueType: string,
+  cliBytes = false
+): number | number[] | boolean | string {
+  let result: number | number[] | boolean | string = `${value}`;
   if (valueType.search("int") !== -1) {
     result = Number(value);
   } else if (valueType.search("float") !== -1 || valueType.search("double") !== -1) {
     result = Number(value);
   } else if (valueType.search("octet") !== -1) {
-    result = Number(value);
+    const num = Number(value);
+    if (cliBytes && Number.isInteger(num) && num >= 0 && num <= 255) {
+      // 'ros2 topic pub' converts byte fields with bytes(value): [N] gives one byte, N gives N zero bytes
+      result = [num];
+    } else {
+      if (cliBytes) {
+        console.warn(`invalid octet value '${value}', expected an integer in 0..255`);
+      }
+      result = num;
+    }
   } else if (valueType.startsWith("bool")) {
     try {
       result = ["yes", "true", "t", "y", "1"].includes(result.toLowerCase());

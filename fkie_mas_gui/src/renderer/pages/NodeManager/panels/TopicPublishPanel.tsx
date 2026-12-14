@@ -298,7 +298,8 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): React.
   // create string from message struct and copy it to clipboard
   const onCopyToClipboard = useCallback((): void => {
     if (!messageStruct) return;
-    const json: string = rosMessageStructToString(messageStruct, false, false) as string;
+    // cliBytes = true: octet values are formatted as [N] for 'ros2 topic pub'
+    const json: string = rosMessageStructToString(messageStruct, false, false, true) as string;
     const qos: RosQos | undefined = findQoSFromSub();
     navigator.clipboard.writeText(
       `${currentTopicName} ${qos ? qosFromJson(qos).toString() : ""} ${currentMessageType} '${json}'`
