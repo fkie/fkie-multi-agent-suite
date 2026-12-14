@@ -44,7 +44,9 @@ import {
   TProviderLaunchParams,
   WS_SELECTIONS,
   WsSelection,
+  ZENOH_DAEMON_SELECTIONS,
   ZENOH_SELECTIONS,
+  ZenohDaemonEnvSelection,
   ZenohEnvSelection,
 } from "@/renderer/models/ProviderLaunchConfiguration";
 import { emitCloseComponent } from "../../../components/layout/events";
@@ -149,6 +151,9 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   const [selectedWs, setSelectedWs] = useState<WsSelection>(launchCfg.params.workspace ?? "");
   const [selectedZenohEnv, setSelectedZenohEnv] = useState<ZenohEnvSelection>(
     launchCfg.params.rmw.zenoh?.overrideEnv || ""
+  );
+  const [selectedZenohDaemonEnv, setSelectedZenohDaemonEnv] = useState<ZenohEnvSelection>(
+    launchCfg.params.rmw.zenoh?.overrideDaemonEnv || ""
   );
   const [selectedCycloneEnv, setSelectedCycloneEnv] = useState<CycloneEnvSelection>(
     launchCfg.params.rmw.cyclone?.overrideEnv || ""
@@ -414,6 +419,11 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }, [selectedZenohEnv, launchCfg, updateStartParameter]);
 
   useEffect(() => {
+    launchCfg.params.rmw.zenoh.overrideDaemonEnv = selectedZenohDaemonEnv;
+    updateStartParameter();
+  }, [selectedZenohDaemonEnv, launchCfg, updateStartParameter]);
+
+  useEffect(() => {
     launchCfg.params.rmw.zenoh.remoteHosts = selectedZenohHosts.map((item) => item.host || item.ip || "");
     updateStartParameter();
   }, [selectedZenohHosts, launchCfg, updateStartParameter]);
@@ -577,7 +587,9 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           options={ZENOH_SELECTIONS}
           value={selectedZenohEnv}
           sx={{ minWidth: 250 }} // optional: horizontales Scrollen erlauben
-          renderInput={(params) => <TextField {...params} variant="standard" label="zenoh override configuration" />}
+          renderInput={(params) => (
+            <TextField {...params} variant="standard" label="zenoh override node configuration" />
+          )}
           onInputChange={(_event, newInputValue) => {
             setSelectedZenohEnv(newInputValue as ZenohEnvSelection);
           }}
@@ -653,6 +665,34 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
       </Stack>
     );
   }, [selectedZenohEnv, selectedZenohHosts, hostList]);
+
+  const createZenohDaemonEnvSelector = useMemo(() => {
+    return (
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ flexGrow: 1, paddingRight: 2, alignItems: "center" }} // optional: horizontales Scrollen erlauben
+      >
+        <Autocomplete
+          id="autocomplete-zenoh-env"
+          size="small"
+          autoHighlight
+          freeSolo
+          fullWidth
+          handleHomeEndKeys={false}
+          options={ZENOH_DAEMON_SELECTIONS}
+          value={selectedZenohDaemonEnv}
+          sx={{ minWidth: 250 }} // optional: horizontales Scrollen erlauben
+          renderInput={(params) => (
+            <TextField {...params} variant="standard" label="zenoh override daemon configuration" />
+          )}
+          onInputChange={(_event, newInputValue) => {
+            setSelectedZenohDaemonEnv(newInputValue as ZenohDaemonEnvSelection);
+          }}
+        />
+      </Stack>
+    );
+  }, [selectedZenohDaemonEnv]);
 
   const createCycloneEnvSelector = useMemo(() => {
     return (
@@ -1395,80 +1435,85 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       !ZENOH_SELECTIONS.includes(
                         launchCfg.params.rmw.zenoh.overrideEnv as (typeof ZENOH_SELECTIONS)[number]
                       )) && (
-                      <FormGroup
-                        aria-label="position"
-                        row
-                        sx={{ "&:hover": { backgroundColor: (theme) => theme.palette.action.hover } }}
-                      >
-                        <FormControlLabel
-                          control={
-                            <Checkbox
-                              size="small"
-                              checked={!!launchCfg.params.rmw.zenoh.startDaemon}
-                              onChange={(event) => {
-                                launchCfg.params.rmw.zenoh.startDaemon = event.target.checked;
-                                updateStartParameter();
-                              }}
-                            />
-                          }
-                          label={"start zenoh daemon"}
-                          labelPlacement="end"
-                        />
-                        {!!launchCfg.params.rmw.zenoh.startDaemon && !showZenohEnvWarning && (
-                          <Tooltip
-                            title="ZENOH_CONFIG_OVERRIDE may change the daemon configuration."
-                            placement="top"
-                            disableInteractive
-                          >
-                            <Stack
-                              direction="row"
-                              spacing={0.5}
-                              sx={{
-                                px: 0.75,
-                                py: 0.25,
-                                borderRadius: 1,
-                                color: (theme) => theme.palette.info.dark,
-                                alignItems: "center",
-                              }}
+                      <Stack direction="column" spacing={0.5}>
+                        <FormGroup
+                          aria-label="position"
+                          row
+                          sx={{ "&:hover": { backgroundColor: (theme) => theme.palette.action.hover } }}
+                        >
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                size="small"
+                                checked={!!launchCfg.params.rmw.zenoh.startDaemon}
+                                onChange={(event) => {
+                                  launchCfg.params.rmw.zenoh.startDaemon = event.target.checked;
+                                  updateStartParameter();
+                                }}
+                              />
+                            }
+                            label={"start zenoh daemon"}
+                            labelPlacement="end"
+                          />
+                          {!!launchCfg.params.rmw.zenoh.startDaemon && !showZenohEnvWarning && (
+                            <Tooltip
+                              title="ZENOH_CONFIG_OVERRIDE may change the daemon configuration."
+                              placement="top"
+                              disableInteractive
                             >
-                              <InfoOutlinedIcon fontSize="inherit" />
-                              <Typography variant="caption" sx={{ fontWeight: "bold" }}>
-                                Make sure that ZENOH_CONFIG_OVERRIDE is unset or set correctly
-                              </Typography>
-                            </Stack>
-                          </Tooltip>
-                        )}
+                              <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{
+                                  px: 0.75,
+                                  py: 0.25,
+                                  borderRadius: 1,
+                                  color: (theme) => theme.palette.info.dark,
+                                  alignItems: "center",
+                                }}
+                              >
+                                <InfoOutlinedIcon fontSize="inherit" />
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>
+                                  Make sure that ZENOH_CONFIG_OVERRIDE is unset or set correctly
+                                </Typography>
+                              </Stack>
+                            </Tooltip>
+                          )}
 
-                        {!!launchCfg.params.rmw.zenoh.startDaemon && showZenohEnvWarning && (
-                          <Alert
-                            severity="warning"
-                            variant="outlined"
-                            sx={{ mt: 1, mb: 1, "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}
-                            action={<CopyButton value={zenohConfigOverrideEnv as string} fontSize="inherit" />}
-                          >
-                            <AlertTitle sx={{ mb: 0.5 }}>ZENOH_CONFIG_OVERRIDE is set in the environment</AlertTitle>
-                            <Typography variant="body2">
-                              The environment variable may conflict with the zenoh override configuration selected
-                              above.
-                            </Typography>
-                            <Typography
-                              variant="body2"
-                              component="pre"
-                              sx={{
-                                fontFamily: "monospace",
-                                mt: 0.5,
-                                p: 1,
-                                borderRadius: 1,
-                                backgroundColor: (theme) => theme.palette.action.hover,
-                                whiteSpace: "pre-wrap",
-                                wordBreak: "break-word",
-                              }}
+                          {!!launchCfg.params.rmw.zenoh.startDaemon && showZenohEnvWarning && (
+                            <Alert
+                              severity="warning"
+                              variant="outlined"
+                              sx={{ mt: 1, mb: 1, "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}
+                              action={<CopyButton value={zenohConfigOverrideEnv as string} fontSize="inherit" />}
                             >
-                              {zenohConfigOverrideEnv}
-                            </Typography>
-                          </Alert>
+                              <AlertTitle sx={{ mb: 0.5 }}>ZENOH_CONFIG_OVERRIDE is set in the environment</AlertTitle>
+                              <Typography variant="body2">
+                                The environment variable may conflict with the zenoh override configuration selected
+                                above.
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                component="pre"
+                                sx={{
+                                  fontFamily: "monospace",
+                                  mt: 0.5,
+                                  p: 1,
+                                  borderRadius: 1,
+                                  backgroundColor: (theme) => theme.palette.action.hover,
+                                  whiteSpace: "pre-wrap",
+                                  wordBreak: "break-word",
+                                }}
+                              >
+                                {zenohConfigOverrideEnv}
+                              </Typography>
+                            </Alert>
+                          )}
+                        </FormGroup>
+                        {!!launchCfg.params.rmw.zenoh.startDaemon && (
+                          <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: "auto" }}>{createZenohDaemonEnvSelector}</Box>
                         )}
-                      </FormGroup>
+                      </Stack>
                     )}
                   </Box>
                 )}

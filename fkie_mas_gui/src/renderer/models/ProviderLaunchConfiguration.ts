@@ -20,7 +20,16 @@ export const WS_SELECTIONS = [
   "/opt/ros/default/setup.bash",
 ] as const;
 
-export const ZENOH_SELECTIONS = ["local", "multicast", "remote"] as const;
+export const ZENOH_SELECTIONS = [
+  "",
+  `ZENOH_CONFIG_OVERRIDE='mode="client";connect/endpoints=["tcp/0.0.0.0:7447"]'`,
+  "multicast",
+] as const;
+export const ZENOH_DAEMON_SELECTIONS = [
+  "",
+  `ZENOH_CONFIG_OVERRIDE=mode="router";connect/endpoints=["tcp/0.0.0.0:7447"]`,
+] as const;
+
 export const CYCLONE_SELECTIONS = ["from file", "env"] as const;
 export const CYCLONE_MAX_PARTICIPANTS = ["default", "100", "80", "32"] as const;
 export const CYCLONE_ALLOW_MULTICAST = ["default", "false", "spdp", "asm", "ssm", "true"] as const;
@@ -28,6 +37,7 @@ export const CYCLONE_ALLOW_MULTICAST = ["default", "false", "spdp", "asm", "ssm"
 export type WsSelection = (typeof WS_SELECTIONS)[number];
 export type RmwSelection = (typeof RMW_SELECTIONS)[number];
 export type ZenohEnvSelection = (typeof ZENOH_SELECTIONS)[number] | string;
+export type ZenohDaemonEnvSelection = (typeof ZENOH_DAEMON_SELECTIONS)[number] | string;
 export type CycloneEnvSelection = (typeof CYCLONE_SELECTIONS)[number] | string;
 export type CycloneMaxParticipants = (typeof CYCLONE_MAX_PARTICIPANTS)[number] | string;
 export type CycloneAllowMulticast = (typeof CYCLONE_ALLOW_MULTICAST)[number];
@@ -74,6 +84,7 @@ export type TProviderLaunchParams = {
       overrideEnv: string;
       remoteHosts: string[];
       startDaemon: boolean;
+      overrideDaemonEnv: string;
     };
     fastrtps: {
       overrideEnv: string;
@@ -186,9 +197,10 @@ export default class ProviderLaunchConfiguration {
           allowMulticast: "spdp",
         },
         zenoh: {
-          overrideEnv: "local",
+          overrideEnv: "",
           remoteHosts: [],
           startDaemon: true,
+          overrideDaemonEnv: "",
         },
         fastrtps: {
           overrideEnv: "",
@@ -370,15 +382,8 @@ export default class ProviderLaunchConfiguration {
     if (!this.params.rmw.zenoh.startDaemon) {
       return { result: false, message: "" };
     }
-    if (
-      this.params.rmw.zenoh.overrideEnv !== "local" &&
-      this.params.rmw.zenoh.overrideEnv !== "remote" &&
-      ZENOH_SELECTIONS.includes(this.params.rmw.zenoh.overrideEnv as (typeof ZENOH_SELECTIONS)[number])
-    ) {
-      return { result: false, message: "" };
-    }
     const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
-    const env = this.params.rmw.zenoh.overrideEnv === "remote" ? this.getZenohRouterOverride() : "";
+    const env = this.getZenohRouterOverride();
     const cmd = `${sourceWs}${env} ros2 run fkie_mas_daemon mas-remote-node.py --name='zenoh-daemon' --command='ros2 run rmw_zenoh_cpp rmw_zenohd'`;
     return { result: true, message: cmd } as TResult;
   }
@@ -507,11 +512,11 @@ export default class ProviderLaunchConfiguration {
   }
 
   public getZenohRouterOverride(): string {
-    if (this.params.rmw.current !== "rmw_zenoh_cpp" && this.params.rmw.zenoh.remoteHosts.length === 0) return "";
-    const remoteList = this.params.rmw.zenoh.remoteHosts.map((hostname) => {
-      return '"tcp/<REMOTE-IP>:7447"'.replace("<REMOTE-IP>", hostname);
-    });
-    return `ZENOH_CONFIG_OVERRIDE='mode="router";connect/endpoints=[${remoteList.join(",")}]'`;
+    const { current, zenoh } = this.params.rmw;
+
+    // Return empty if Zenoh is not used or no remote hosts are configured
+    if (current !== "rmw_zenoh_cpp") return "";
+    return zenoh.overrideDaemonEnv;
   }
 
   public getZenohNodeOverride(): string {

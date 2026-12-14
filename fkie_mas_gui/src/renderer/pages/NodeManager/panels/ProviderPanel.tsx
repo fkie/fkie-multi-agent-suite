@@ -116,11 +116,13 @@ export default function ProviderPanel(): React.JSX.Element {
             overrideZenoEnv: ZenohEnvSelection;
             remoteZenohHost: string;
             startZenohDaemon: boolean;
+            overrideDaemonEnv: string;
           };
           cfg.rmw.zenoh = {
             overrideEnv: rmw.overrideZenoEnv,
             remoteHosts: rmw.remoteZenohHost ? [rmw.remoteZenohHost] : [],
             startDaemon: rmw.startZenohDaemon,
+            overrideDaemonEnv: rmw.overrideDaemonEnv,
           };
         }
         if (!cfg.rmw.zenoh.remoteHosts) {
