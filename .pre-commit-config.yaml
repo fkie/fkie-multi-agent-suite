@@ -48,6 +48,7 @@ repos:
               (.*/)?\.vscode/.*\.json|
               (.*/)?biome\.jsonc?
           )$
+      - id: debug-statements
 
   # ------------------------------------------------------------------ python
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -56,6 +57,34 @@ repos:
       - id: ruff-check
         args: [--fix, --exit-non-zero-on-fix]
       - id: ruff-format
+
+  # Runs in the local environment so that ROS 2 packages can be resolved.
+  # Requires: pip install basedpyright and a sourced ROS 2 setup.bash
+  # - repo: local
+  #   hooks:
+  #     - id: basedpyright
+  #       name: basedpyright
+  #       language: system
+  #       entry: basedpyright
+  #       types_or: [python, pyi]
+  #       exclude: ^fkie_mas_gui/
+  #       require_serial: true
+  #       # Slow gate like tsc; remove this line to run on every commit
+  #       stages: [pre-push]
+
+  - repo: https://github.com/DetachHead/basedpyright-prek-mirror
+    rev: 1.40.1
+    hooks:
+      - id: basedpyright
+        # pass_filenames defaults to true -> only staged files are checked
+        name: basedpyright
+        entry: basedpyright
+        types_or: [python, pyi]
+        # optional: limit to the package
+        exclude: ^fkie_mas_gui/
+        additional_dependencies: [setuptools, types-setuptools, pytest]
+        require_serial: true
+
 
   # ------------------------------------------------- javascript / typescript
   # Biome owns formatting, import sorting and non type-aware linting.
@@ -87,6 +116,8 @@ repos:
     rev: v2.4.3
     hooks:
       - id: codespell
+        # Needed to read [tool.codespell] from pyproject.toml on Python < 3.11
+        additional_dependencies: [tomli]
         exclude: ^fkie_mas_gui/package-lock\.json$
 
   # --------------------------------------------------------------- secrets
