@@ -34,7 +34,7 @@ export function LoadingScreen({ message = "Initializing..." }: LoadingScreenProp
           <CircularProgress
             size={72}
             thickness={2}
-            sx={{
+            style={{
               color: theme.palette.primary.main,
             }}
           />
@@ -48,7 +48,7 @@ export function LoadingScreen({ message = "Initializing..." }: LoadingScreenProp
             }}
           >
             <StorageRoundedIcon
-              sx={{
+              style={{
                 fontSize: 28,
                 color: theme.palette.primary.main,
                 opacity: 0.85,

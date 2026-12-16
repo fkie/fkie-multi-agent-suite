@@ -1,113 +1,105 @@
-// load default style for flexlayout-react. Dark/Light theme changes are in ./themes
-import { CssBaseline, createTheme } from "@mui/material";
+import { getChromeColor } from "@app-theme/renderer";
+import { Box, CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { SnackbarProvider } from "notistack";
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { BrowserRouter } from "react-router-dom";
-
-import packageJson from "../../package.json";
-import darkThemeUrl from "./assets/flexlayout/alpha_dark.css?url";
-import lightThemeUrl from "./assets/flexlayout/alpha_light.css?url";
+import ThemeFolderScan from "./components/SettingsModal/ThemeFolderScan";
+import TitleBar from "./components/TitleBar/TitleBar";
+import WindowPrefsSync from "./components/TitleBar/WindowPrefsSync";
 import { ElectronProvider } from "./context/ElectronContext";
-import { LoggingProvider } from "./context/LoggingContext";
+import { LoggingProvider } from "./context/LoggingProvider";
 import { NavigationProvider } from "./context/NavigationContext";
 import { RosProviderReact } from "./context/RosContext";
-import { useSetting } from "./hooks/useSetting";
+import { useAppMuiTheme } from "./hooks/useAppMuiTheme";
+import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
-import { darkThemeDef, lightThemeDef } from "./themes";
 
-export default function ProviderStack({ children }: { children: React.ReactNode }): JSX.Element {
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
-  const [fontSize] = useSetting<number>("fontSize");
-  const [tooltipDelay] = useSetting<number>("tooltipEnterDelay");
-  const [lightTheme, setLightTheme] = useState(createTheme(lightThemeDef));
-  const [darkTheme, setDarkTheme] = useState(createTheme(darkThemeDef));
+// Width of the frame around the content (px)
+const FRAME_WIDTH = 2;
 
-  const handleWindowError = (e): void => {
-    // fix "ResizeObserver loop limit exceeded" while change size of the editor
-    if (
-      ["ResizeObserver loop limit exceeded", "ResizeObserver loop completed with undelivered notifications."].includes(
-        e.message
-      )
-    ) {
-      const resizeObserverErrDiv = document.getElementById("webpack-dev-server-client-overlay-div");
-      const resizeObserverErr = document.getElementById("webpack-dev-server-client-overlay");
-      if (resizeObserverErr) {
-        resizeObserverErr.setAttribute("style", "display: none");
-      }
-      if (resizeObserverErrDiv) {
-        resizeObserverErrDiv.setAttribute("style", "display: none");
-      }
-    }
-  };
+const RESIZE_OBSERVER_MESSAGES = [
+  "ResizeObserver loop limit exceeded",
+  "ResizeObserver loop completed with undelivered notifications.",
+];
 
-  useEffect(() => {
-    lightThemeDef.typography.fontSize = fontSize;
-    lightThemeDef.components.MuiCssBaseline.styleOverrides.body["& .flexlayout__layout"]["--font-size"] = fontSize;
-    darkThemeDef.typography.fontSize = fontSize;
-    darkThemeDef.components.MuiCssBaseline.styleOverrides.body["& .flexlayout__layout"]["--font-size"] = fontSize;
-    setDarkTheme(createTheme(darkThemeDef));
-    setLightTheme(createTheme(lightThemeDef));
-  }, [fontSize]);
+const handleWindowError = (e: ErrorEvent): void => {
+  // fix "ResizeObserver loop limit exceeded" while change size of the editor
+  if (!RESIZE_OBSERVER_MESSAGES.includes(e.message)) return;
+  for (const id of ["webpack-dev-server-client-overlay-div", "webpack-dev-server-client-overlay"]) {
+    document.getElementById(id)?.setAttribute("style", "display: none");
+  }
+};
+
+/** Must be rendered inside SettingsProvider, AppStateProvider and AppThemeProvider. */
+export default function ProviderStack({
+  children,
+  icon,
+}: {
+  children: React.ReactNode /** Icon URL for the custom title bar */;
+  icon: string;
+}): React.JSX.Element {
+  const muiTheme = useAppMuiTheme();
+  const windowState = useWindowState();
 
   useEffect(() => {
-    if (tooltipDelay === undefined) return;
-    if (lightThemeDef.components.MuiTooltip?.defaultProps) {
-      lightThemeDef.components.MuiTooltip.defaultProps.enterDelay = tooltipDelay;
-      lightThemeDef.components.MuiTooltip.defaultProps.enterNextDelay = tooltipDelay;
-    }
-    if (darkThemeDef.components.MuiTooltip?.defaultProps) {
-      darkThemeDef.components.MuiTooltip.defaultProps.enterDelay = tooltipDelay;
-      darkThemeDef.components.MuiTooltip.defaultProps.enterNextDelay = tooltipDelay;
-    }
-    setDarkTheme(createTheme(darkThemeDef));
-    setLightTheme(createTheme(lightThemeDef));
-  }, [tooltipDelay]);
-
-  // FlexLayout-Theme umschalten
-  useEffect(() => {
-    const link = document.getElementById("flexlayout-theme") as HTMLLinkElement | null;
-    if (!link) return;
-
-    link.href = useDarkMode ? darkThemeUrl : lightThemeUrl;
-  }, [useDarkMode]);
-
-  useEffect(() => {
-    // Anything in here is fired on component mount.
-    window.APP_VERSION = packageJson.version;
     window.addEventListener("error", handleWindowError);
-    setupEditorWindowBridge();
+    const disposeEditorBridge = setupEditorWindowBridge();
     return (): void => {
-      // Anything in here is fired on component unmount.
       window.removeEventListener("error", handleWindowError);
+      disposeEditorBridge();
     };
   }, []);
 
+  // Custom title bar is only used in frameless mode
+  const customFrame = Boolean(windowState && !windowState.frame);
+
+  const content = (
+    <Box
+      sx={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        width: "100%",
+        overflow: "hidden",
+        bgcolor: customFrame ? (theme) => getChromeColor(theme, theme.palette.background.paper) : undefined,
+      }}
+    >
+      {/* Conditional slot: the position in the tree stays stable, so children are not remounted */}
+      {customFrame && windowState && <TitleBar state={windowState} icon={icon} />}
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: 0, // allow shrinking below the content height
+          position: "relative",
+          overflow: "hidden",
+          bgcolor: customFrame ? "background.default" : undefined,
+          mx: customFrame ? `${FRAME_WIDTH}px` : 0,
+          mb: customFrame ? `${FRAME_WIDTH}px` : 0,
+        }}
+      >
+        {children}
+      </Box>
+    </Box>
+  );
+
   return (
-    <ThemeProvider theme={useDarkMode ? darkTheme : lightTheme}>
+    <ThemeProvider theme={muiTheme}>
       <CssBaseline />
       <SnackbarProvider
         maxSnack={4}
         autoHideDuration={5000}
-        anchorOrigin={{
-          vertical: "bottom",
-          horizontal: "right",
-        }}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         dense
         // preventDuplicate <= Do not use here: this causes the editor to lose focus. Use in enqueueSnackbar instead.
       >
+        <WindowPrefsSync />
         <LoggingProvider>
+          <ThemeFolderScan />
           <ElectronProvider>
             <RosProviderReact>
               <NavigationProvider>
-                <BrowserRouter
-                  future={{
-                    v7_startTransition: true,
-                    v7_relativeSplatPath: true,
-                  }}
-                >
-                  {children}
-                </BrowserRouter>
+                <BrowserRouter>{content}</BrowserRouter>
               </NavigationProvider>
             </RosProviderReact>
           </ElectronProvider>

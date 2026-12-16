@@ -14,7 +14,7 @@ interface FolderTreeItemProps {
   onDoubleClick?: (directoryName: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function FolderTreeItem(props: FolderTreeItemProps): JSX.Element {
+export default function FolderTreeItem(props: FolderTreeItemProps): React.JSX.Element {
   const { itemId, directoryName, path, onClick = (): void => {}, onDoubleClick = (): void => {}, ...children } = props;
 
   return (

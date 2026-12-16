@@ -6,7 +6,7 @@ import { fileFromUriPath } from "../utils";
 
 export function configureContextMenu(
   m: MonacoReact.Monaco,
-  editorRef: React.MutableRefObject<editor.IStandaloneCodeEditor | undefined>,
+  editorRef: React.RefObject<editor.IStandaloneCodeEditor | undefined>,
   saveModel: (model: editor.ITextModel) => void
 ): IDisposable[] {
   if (!m) return [];

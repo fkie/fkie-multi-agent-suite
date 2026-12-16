@@ -6,6 +6,8 @@ export const ServiceManagerEvents = {
 };
 
 export type ServiceCloseCallback = (id: string) => void;
+/** Function that removes exactly the listener it was returned for */
+export type ServiceUnsubscribe = () => void;
 
 export type TServiceConfig = {
   id: string;
@@ -21,5 +23,5 @@ export type TServiceManager = {
   start: (props: TServiceConfig) => Promise<string | null>;
   close: (id: string) => Promise<boolean>;
   has: (id: string) => Promise<boolean>;
-  onClose: (callback: ServiceCloseCallback) => void;
+  onClose: (callback: ServiceCloseCallback) => ServiceUnsubscribe;
 };

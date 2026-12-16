@@ -11,7 +11,7 @@ interface ConfirmModalProps {
   showCancelButton?: boolean;
 }
 
-export default function ConfirmModal(props: ConfirmModalProps): JSX.Element {
+export default function ConfirmModal(props: ConfirmModalProps): React.JSX.Element {
   const {
     title,
     message,

@@ -1,16 +1,15 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { useSetting } from "@app-settings/renderer";
 import SyncAltOutlinedIcon from "@mui/icons-material/SyncAltOutlined";
 import { Button, IconButton, Stack, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosService, RosTopicId, ServiceExtendedInfo, TServiceNodeInfo } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_SERVICES } from "@/renderer/providers/eventTypes";
 import { removeDDSuid } from "@/renderer/utils";
@@ -22,10 +21,10 @@ type ServiceDetailsItemsProps = {
   nodeName: string;
 };
 
-export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX.Element {
+export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): React.JSX.Element {
   const { providerId, serviceId, nodeName = "" } = props;
 
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
   const [serviceInfo, setServiceInfo] = useState<ServiceExtendedInfo | undefined>();
@@ -67,7 +66,7 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
     updateServiceList();
   });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providerId, rosCtx.providers are trigger
   useEffect(() => {
     updateServiceList();
   }, [providerId, rosCtx.providers]);
@@ -88,9 +87,9 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
     [colorizeHosts, rosCtx.providerColor]
   );
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onServiceCallClick changes on every re-render
   const createInfo = useMemo(() => {
-    if (!serviceInfo) return <></>;
+    if (!serviceInfo) return null;
     let serviceName = serviceId.name;
     const fullNodeName = nodeName ? `${nodeName}/` : "";
     if (fullNodeName && serviceName.startsWith(fullNodeName)) {
@@ -98,13 +97,12 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
     }
 
     return (
-      <Stack direction="row" alignItems="center" spacing={0}>
+      <Stack direction="row" spacing={0} sx={{ alignItems: "center" }}>
         <Stack
           key={`service-${serviceInfo.id}`}
-          alignItems="center"
           direction="row"
-          margin={0}
           spacing={"0.1em"}
+          sx={{ alignItems: "center", margin: 0 }}
           style={{ display: "flex", flexGrow: 1, borderBottom: `1px solid ${alpha(grey[600], 0.4)}` }}
         >
           <IconButton
@@ -136,24 +134,21 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
         </Stack>
       </Stack>
     );
-  }, [serviceInfo, showInfo]);
+  }, [serviceInfo, showInfo, logCtx, nodeName, serviceId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
   const createExtendedInfo = useMemo(() => {
-    if (!serviceInfo) return <></>;
+    if (!serviceInfo) return null;
     return (
       <Stack
         key={`info-${serviceInfo.id}`}
         style={{ marginLeft: 15, paddingLeft: 5, borderLeft: `1px dashed ${alpha(grey[600], 0.4)}` }}
       >
-        <Stack direction="row" alignItems="center" spacing="0.3em">
-          <Typography fontWeight="500" fontStyle="italic" fontSize="small">
-            Type:
-          </Typography>
-          <Typography fontSize="small">{serviceInfo.srvType}</Typography>
+        <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center" }}>
+          <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>Type:</Typography>
+          <Typography sx={{ fontSize: "small" }}>{serviceInfo.srvType}</Typography>
           <CopyButton value={serviceInfo.srvType} fontSize="0.7em" />
         </Stack>
-        <Typography fontWeight="500" fontStyle="italic" fontSize="small">
+        <Typography sx={{ fontWeight: "500", fontStyle: "italic", fontSize: "small" }}>
           Provider [{serviceInfo.nodeProviders?.length || 0}]:
         </Typography>
         {serviceInfo.nodeProviders?.map((item: TServiceNodeInfo) => {
@@ -161,10 +156,9 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
           return (
             <Stack
               key={item.nodeId}
-              paddingLeft={"0.5em"}
-              alignItems="center"
               direction="row"
               spacing="0.5em"
+              sx={{ paddingLeft: "0.5em", alignItems: "center" }}
               style={getHostStyle(item.providerId)}
             >
               <Button
@@ -197,10 +191,10 @@ export default function ServiceDetailsItem(props: ServiceDetailsItemsProps): JSX
         })}
       </Stack>
     );
-  }, [serviceInfo]);
+  }, [serviceInfo, getHostStyle, navCtx.setSelected]);
 
   return (
-    <Stack direction="column" alignItems="left" spacing={0}>
+    <Stack direction="column" spacing={0} sx={{ alignItems: "left" }}>
       {createInfo}
       {showInfo && createExtendedInfo}
     </Stack>

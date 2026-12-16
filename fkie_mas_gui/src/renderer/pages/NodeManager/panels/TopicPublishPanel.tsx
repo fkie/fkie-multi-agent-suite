@@ -1,12 +1,15 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { SearchBar, useSetting } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { StopCircleOutlined } from "@mui/icons-material";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditIcon from "@mui/icons-material/Edit";
 import EditNoteIcon from "@mui/icons-material/EditNote";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined";
 import ScheduleIcon from "@mui/icons-material/Schedule";
 import StarIcon from "@mui/icons-material/Star";
-import StarOutlineIcon from "@mui/icons-material/StarOutline";
+import StarOutlinedIcon from "@mui/icons-material/StarOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import {
   Alert,
@@ -27,17 +30,12 @@ import {
   Typography,
 } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
-
 import ProviderSelector from "@/renderer/components/UI/ProviderSelector";
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LaunchPublishMessage, RosQos, rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";
 import { qosFromJson } from "@/renderer/models/RosQos";
 import { Provider } from "@/renderer/providers";
-import { JSONObject } from "@/types";
 import InputElements from "./MessageDialogPanel/InputElements";
 
 interface TopicPublishPanelProps {
@@ -46,9 +44,9 @@ interface TopicPublishPanelProps {
   providerId?: string;
 }
 
-export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.Element {
+export default function TopicPublishPanel(props: TopicPublishPanelProps): React.JSX.Element {
   const { topicName = undefined, topicType = undefined, providerId = undefined } = props;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const rosCtx = useRosContext();
   const [currentMessageType, setCurrentMessageType] = useState<string>(topicType || "unknown");
   const {
@@ -83,7 +81,6 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
   const publishRateSelections = ["1", "once", "latched"];
 
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     if (history.length === 0) setHistoryEditMode(false);
@@ -301,7 +298,8 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
   // create string from message struct and copy it to clipboard
   const onCopyToClipboard = useCallback((): void => {
     if (!messageStruct) return;
-    const json: string = rosMessageStructToString(messageStruct, false, false) as string;
+    // cliBytes = true: octet values are formatted as [N] for 'ros2 topic pub'
+    const json: string = rosMessageStructToString(messageStruct, false, false, true) as string;
     const qos: RosQos | undefined = findQoSFromSub();
     navigator.clipboard.writeText(
       `${currentTopicName} ${qos ? qosFromJson(qos).toString() : ""} ${currentMessageType} '${json}'`
@@ -373,7 +371,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
   }, [hasPublisher]);
 
   // create input mask for an element of the array
-  function createHistoryButton(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryButton(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Tooltip key={`history-button-${entry.id}`} title={`${entry.name}`} placement="bottom" disableInteractive>
         <Button
@@ -390,7 +388,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
     );
   }
   // create edit mask for an element of the history array
-  function createHistoryEditItem(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryEditItem(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Stack key={`history-edit-item-${entry.id}`} direction="row" spacing="0.5em">
         <Tooltip title="favorite entries are not automatically deleted" placement="bottom" disableInteractive>
@@ -402,7 +400,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
             }}
             size="small"
           >
-            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlineIcon />}
+            {entry.favorite ? <StarIcon sx={{ color: "orange" }} /> : <StarOutlinedIcon />}
           </IconButton>
         </Tooltip>
         <TextField
@@ -425,7 +423,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
           }}
           size="small"
         >
-          <RemoveCircleOutlineIcon />
+          <RemoveCircleOutlinedIcon />
         </IconButton>
       </Stack>
     );
@@ -439,17 +437,16 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
           borderTopStyle: "solid",
           borderTopColor: rosCtx.providerColor(currentProviderId),
           borderTopWidth: "0.3em",
-          backgroundColor: backgroundColor,
         };
       }
-      return { flexGrow: 1, backgroundColor: backgroundColor };
+      return { flexGrow: 1 };
     },
-    [currentProviderId, colorizeHosts, rosCtx, backgroundColor]
+    [currentProviderId, colorizeHosts, rosCtx]
   );
 
   return (
-    <Box height="100%" overflow="auto" alignItems="center" sx={getHostStyle()}>
-      <Stack spacing={1} margin={0.5}>
+    <Box sx={getHostStyle()} style={{ height: "100%", overflow: "auto", alignItems: "center" }}>
+      <Stack spacing={1} sx={{ margin: 0.5 }}>
         <Stack direction="row" spacing={1}>
           {messageStruct && (messageStruct.def || []).length > 0 && (
             <SearchBar
@@ -462,7 +459,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
             />
           )}
         </Stack>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {editTopicName ? (
             <Autocomplete
               key={"autocomplete-topic-name"}
@@ -517,14 +514,14 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
             />
           ) : (
             <>
-              <Typography fontWeight="bold">{currentTopicName}</Typography>
+              <Typography sx={{ fontWeight: "bold" }}>{currentTopicName}</Typography>
               <IconButton onClick={() => setEditTopicName(true)}>
                 <EditIcon sx={{ fontSize: "inherit" }} />
               </IconButton>
             </>
           )}
         </Stack>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <FormControl sx={{ m: 1, width: "100%" }} variant="standard">
             <ProviderSelector
               defaultProvider={currentProviderId || ""}
@@ -532,7 +529,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
             />
           </FormControl>
         </Stack>
-        <Stack direction="row" spacing={1} display="flex" alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ display: "flex", alignItems: "center" }}>
           {!historyEditMode && (
             <Autocomplete
               id={`publish-rate-${topicName}`}
@@ -581,12 +578,12 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
             </Tooltip>
           )}
           {history.length > 0 && (
-            <Stack direction="column" spacing={1} alignItems="left">
+            <Stack direction="column" spacing={1} sx={{ alignItems: "left" }}>
               {/* <FormLabel sx={{ fontSize: "0.8em", lineHeight: "1em" }}>Publish history</FormLabel> */}
               <ButtonGroup sx={{ maxHeight: "24px" }}>
                 <Tooltip title="edit history" enterDelay={500}>
                   <Button
-                    color="success"
+                    color="primary"
                     onClick={(event) => {
                       setMessageStruct(messageStructOrg);
                       setPublishRate("1");
@@ -603,8 +600,8 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
                 {history.map((entry) => createHistoryButton(entry))}
               </ButtonGroup>
               {historyEditMode && (
-                <Stack direction="column" alignContent="start">
-                  <Stack direction="row" alignContent="start">
+                <Stack direction="column" sx={{ alignContent: "start" }}>
+                  <Stack direction="row" sx={{ alignContent: "start" }}>
                     <Slider
                       aria-label="Temperature"
                       value={maxHistoryLength}
@@ -648,8 +645,8 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
           ) : (
             <Button
               type="submit"
-              variant="contained"
-              color="success"
+              variant="outlined"
+              color="primary"
               onClick={() => handleStartPublisher()}
               disabled={messageStruct?.type === undefined}
             >
@@ -685,7 +682,7 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
           )}
         </Box>
         <Divider />
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {editMessageType ? (
             <Autocomplete
               key={"autocomplete-publisher-type"}
@@ -739,8 +736,8 @@ export default function TopicPublishPanel(props: TopicPublishPanelProps): JSX.El
               }}
             />
           ) : (
-            <Stack direction="row" alignItems="center">
-              <Typography fontWeight="bold">{currentMessageType}</Typography>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography sx={{ fontWeight: "bold" }}>{currentMessageType}</Typography>
               <IconButton
                 onClick={() => {
                   setInputElements(null);

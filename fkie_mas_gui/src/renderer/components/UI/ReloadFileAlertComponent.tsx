@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import {
@@ -16,8 +17,6 @@ import {
 import { SnackbarContent, SnackbarKey, SnackbarMessage, useSnackbar } from "notistack";
 import { forwardRef, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { PATH_EVENT_TYPE } from "@/renderer/models";
 import { EventProviderLaunchLoaded } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_LAUNCH_LOADED } from "@/renderer/providers/eventTypes";
@@ -104,11 +103,9 @@ const ReloadFileAlertComponent = forwardRef<HTMLDivElement, ReloadFileComponentP
         >
           <CardActions>
             <Stack
-              sx={{ width: "100%" }}
               direction="row"
               spacing="0.5em"
-              justifyContent="space-around"
-              alignItems="center"
+              sx={{ width: "100%", justifyContent: "space-around", alignItems: "center" }}
             >
               <Box sx={{ flexGrow: 1 }} />
               <IconButton
@@ -146,8 +143,8 @@ const ReloadFileAlertComponent = forwardRef<HTMLDivElement, ReloadFileComponentP
               </Stack>
               <Button
                 size="small"
-                color="success"
-                variant="contained"
+                color="primary"
+                variant="outlined"
                 onClick={() => {
                   handleReload();
                 }}

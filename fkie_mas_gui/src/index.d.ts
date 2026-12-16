@@ -1,8 +1,7 @@
 import {
   TAutoUpdateManager,
   TCommandExecutor,
-  TCommandLine,
-  TDialogManager,
+  TDialogManagerApi,
   TEditorManager,
   TPublishManager,
   TRosInfo,
@@ -11,12 +10,12 @@ import {
   TSubscriberManager,
   TSystemInfo,
   TTerminalManager,
+  TWindowControlsApi,
 } from "@/types";
 
 declare global {
   interface Window {
-    APP_VERSION?: string;
-    dialogManager?: TDialogManager;
+    dialogManager?: TDialogManagerApi;
     editorManager?: TEditorManager;
     publishManager?: TPublishManager;
     serviceManager?: TServiceManager;
@@ -27,7 +26,7 @@ declare global {
     terminalManager?: TTerminalManager;
     autoUpdate?: TAutoUpdateManager;
     commandExecutor?: TCommandExecutor;
-    commandLine?: TCommandLine;
     ttydApi?: { fetchToken: (url: string) => string };
+    windowControls?: TWindowControlsApi;
   }
 }

@@ -31,7 +31,7 @@ export default function ActionGroupTreeItem({
   depth,
   onToggle,
   onSelect,
-}: ActionGroupTreeItemProps): JSX.Element {
+}: ActionGroupTreeItemProps): React.JSX.Element {
   const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
     event.stopPropagation();
     onToggle();
@@ -86,7 +86,11 @@ export default function ActionGroupTreeItem({
             justifyContent: "center",
           }}
         >
-          {expanded ? <ArrowDropDownIcon fontSize="inherit" /> : <ArrowRightIcon fontSize="inherit" />}
+          {expanded ? (
+            <ArrowDropDownIcon sx={{ fontSize: "inherit" }} />
+          ) : (
+            <ArrowRightIcon sx={{ fontSize: "inherit" }} />
+          )}
         </Box>
 
         <Stack direction="column" sx={{ flexGrow: 1 }}>
@@ -101,7 +105,7 @@ export default function ActionGroupTreeItem({
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
               {countChildren > 0 && (
-                <Typography variant="caption" color="inherit" padding={0.2}>
+                <Typography variant="caption" sx={{ padding: 0.2, color: "inherit" }}>
                   [{countChildren}]
                 </Typography>
               )}

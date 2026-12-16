@@ -1,15 +1,14 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { useAppState, useSetting } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { ProgressInfo, UpdateInfo } from "electron-updater";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import semver from "semver";
-
 import GithubCredentialsDialog from "@/renderer/components/PasswordModal/GithubCredentialsDialog";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { CmdTypes, JSONObject, TAutoUpdateManager } from "@/types";
+import { CmdTypes, TAutoUpdateManager } from "@/types";
 import packageJson from "../../../package.json";
-import { useAppState } from "../hooks/useAppState";
-import { useSetting } from "../hooks/useSetting";
 
 export type TAvailableVersion = {
   version: string;
@@ -33,8 +32,9 @@ export interface IAutoUpdateContext {
   requestInstallUpdate: () => void;
   requestedInstallUpdate: boolean;
   isAppImage: boolean | null;
-  getUpdateCli: (gui: boolean, ros: boolean) => string;
-  installDebian: (gui: boolean, ros: boolean) => void;
+  // runAsUser: if set, the command is wrapped into "su <user> -c"
+  getUpdateCli: (gui: boolean, ros: boolean, runAsUser?: string) => string;
+  installDebian: (gui: boolean, ros: boolean, runAsUser?: string) => void;
   installing: boolean;
   setLocalProviderId: (providerId: string) => void;
   availableVersions: TAvailableVersion[];
@@ -49,6 +49,20 @@ function autoCheckAllowed(timestamp: number): boolean {
   return Math.floor(Date.now() / 1000) - timestamp > MIN_DELAY_AUTO_CHECK;
 }
 
+/** A pinned version looks like "1.2.3" (valid semver, not a channel name) */
+function isPinnedVersion(channel: string): boolean {
+  return semver.valid(channel) !== null;
+}
+
+/** Stored update info, tagged with the channel it was found for */
+type TStoredUpdate = UpdateInfo & { channel?: string };
+
+/** True if both versions are valid semver and differ (newer OR older) */
+function isOtherVersion(candidate: string | undefined, current: string): boolean {
+  if (!candidate || !semver.valid(candidate) || !semver.valid(current)) return false;
+  return !semver.eq(candidate, current);
+}
+
 interface IAutoUpdateProviderProps {
   children: React.ReactNode;
 }
@@ -56,17 +70,19 @@ interface IAutoUpdateProviderProps {
 export const AutoUpdateProvider = ({
   children,
 }: IAutoUpdateProviderProps): ReturnType<React.FC<IAutoUpdateProviderProps>> => {
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
 
   const [checkForUpdates] = useSetting<boolean>("checkForUpdates");
 
   // ==== State ====
+  // Channel for which the automatic check already ran in this app session
+  const autoCheckChannelRef = useRef<string | null>(null);
   const [autoUpdateManager, setAutoUpdateManager] = useState<TAutoUpdateManager | null>(null);
   const [checkingForUpdate, setCheckingForUpdate] = useState(false);
   const [checkedThisRun, setCheckedThisRun] = useState(false);
-  const { value: storedUpdateAvailable, set: setStoredUpdateAvailable } = useAppState<UpdateInfo | null>(
+  const { value: storedUpdateAvailable, set: setStoredUpdateAvailable } = useAppState<TStoredUpdate | null>(
     "updater",
     "update-available",
     null
@@ -168,17 +184,23 @@ export const AutoUpdateProvider = ({
 
   /** Builds CLI command for updating MAS */
   const getUpdateCli = useCallback(
-    (gui: boolean, ros: boolean): string => {
+    (gui: boolean, ros: boolean, runAsUser?: string): string => {
       const channelOpt =
         updateChannel === "prerelease" ? " -p" : updateChannel !== "release" ? ` -s ${updateChannel}` : "";
       const args = `${!gui ? " -r" : ""}${!ros ? " -g" : ""}`;
       const branch = updateChannel === "prerelease" ? "devel" : "master";
       const installUrl = `https://raw.githubusercontent.com/fkie/fkie-multi-agent-suite/refs/heads/${branch}/scripts/install_mas_debs.sh`;
-      return `wget -O /tmp/install_mas_debs.sh ${installUrl} && bash /tmp/install_mas_debs.sh${channelOpt}${args}`;
+      const download = `wget -O /tmp/install_mas_debs.sh ${installUrl}`;
+      if (runAsUser) {
+        // -n: daemon/gui are restarted by the normal user afterwards
+        // $ROS_DISTRO is expanded by the user's shell and handed over to the other shell
+        const script = `bash /tmp/install_mas_debs.sh -n${channelOpt}${args}`;
+        return `${download} && su ${runAsUser} -c "ROS_DISTRO=$ROS_DISTRO ${script}"`;
+      }
+      return `${download} && bash /tmp/install_mas_debs.sh${channelOpt}${args}`;
     },
     [updateChannel]
   );
-
   const getTitle = useCallback((release: JSONObject) => {
     return `Changes in version ${release.name} (${(release.published_at as string).split("T")[0]})${release.prerelease ? " prerelease" : ""}:`;
   }, []);
@@ -224,8 +246,8 @@ export const AutoUpdateProvider = ({
         const versions: TAvailableVersion[] = [];
         for (const r of data) {
           const version = (r.name || r.tag_name) as string;
-          if (!version || !semver.valid(version)) return;
-          if (versions.some((v) => v.version === version)) return;
+          if (!version || !semver.valid(version)) continue;
+          if (versions.some((v) => v.version === version)) continue; // skip duplicates
           versions.push({ version: version, prerelease: !!r.prerelease || !!semver.prerelease(version) });
         }
         setAvailableVersions(versions.sort((a, b) => semver.rcompare(a.version, b.version)));
@@ -238,20 +260,28 @@ export const AutoUpdateProvider = ({
         if (!release) throw new Error(`No ${channel} release found`);
         const pkgVersion = packageJson.version;
         console.log("Latest release:", release.name, "Current version:", pkgVersion, " data:", JSON.stringify(release));
-        const newRelease = !autoUpdateManager ? semver.gt(release.name, pkgVersion) : pkgVersion !== release.name;
-        if (newRelease) {
-          // build changelog for all newer versions
-          const changes = data
-            .filter((r) => {
-              if (!r.name) return false;
-              return semver.gt(r.name, pkgVersion);
-            })
-            .map((r) => r.body?.replace("Changes", getTitle(r)));
+        const target = release.name as string;
+        if (isOtherVersion(target, pkgVersion)) {
+          const isDowngrade = semver.lt(target, pkgVersion);
+          // newer: changelog of all newer versions; older: notes of the target release only
+          const sources: JSONObject[] = isDowngrade
+            ? [release]
+            : data.filter(
+                (r: JSONObject) => !!r.name && semver.valid(r.name as string) && semver.gt(r.name as string, pkgVersion)
+              );
+          const changes: string[] = sources
+            .map((r) => (r.body as string | undefined)?.replace("Changes", getTitle(r)))
+            .filter((c): c is string => !!c);
+          // GitHub data only fills a subset of UpdateInfo (files, path, sha512 are not available)
           setStoredUpdateAvailable({
-            version: release.name,
-            releaseDate: release.published_at,
+            version: target,
+            releaseDate: release.published_at as string,
             releaseNotes: changes,
-          } as UpdateInfo);
+            channel, // bind the result to the channel it was found for
+          } as unknown as TStoredUpdate);
+        } else {
+          // target equals installed version -> drop a stale entry
+          setStoredUpdateAvailable(null);
         }
       } catch (e) {
         setUpdateError(e instanceof Error ? e.message : "Unknown error during fetchRelease()");
@@ -302,7 +332,7 @@ export const AutoUpdateProvider = ({
   }, [rosCtx]);
 
   const installDebian = useCallback(
-    async (gui: boolean, ros: boolean): Promise<void> => {
+    async (gui: boolean, ros: boolean, runAsUser?: string): Promise<void> => {
       logCtx.info(`Starting Debian update to ${updateAvailable?.version}`, "", "install update");
       setUpdateError("");
       const providerId = getLocalProviderId();
@@ -316,13 +346,17 @@ export const AutoUpdateProvider = ({
         await navCtx.openTerminal({
           type: CmdTypes.CMD,
           providerId,
-          cmd: getUpdateCli(gui, ros),
+          cmd: getUpdateCli(gui, ros, runAsUser),
           externalKeyModifier: false,
           forceOpenTerminal: false,
           insideDomainLayout: false,
         });
       } else {
-        const result = await window.commandExecutor?.execTerminal(null, "update mas", `${getUpdateCli(gui, ros)} -w`);
+        const result = await window.commandExecutor?.execTerminal(
+          null,
+          "update mas",
+          `${getUpdateCli(gui, ros, runAsUser)} -w`
+        );
         if (result) {
           if (!result.result) setUpdateError(result.message);
         } else {
@@ -343,49 +377,91 @@ export const AutoUpdateProvider = ({
   const setUpdateChannel = useCallback(
     (channel: "prerelease" | "release" | string): void => {
       if (updateChannel === channel) return;
-      // a pinned version may be older than the installed one
       setStoredChannel(channel);
+      // the stored update belongs to the old channel -> discard it
+      setStoredUpdateAvailable(null);
+      setUpdateAvailable(null);
       if (["prerelease", "release"].includes(channel))
         autoUpdateManager?.setChannel(channel as "prerelease" | "release");
     },
-    [updateChannel, autoUpdateManager, setStoredChannel]
+    [updateChannel, autoUpdateManager, setStoredChannel, setStoredUpdateAvailable]
   );
 
   /** Determine if we are using AppImage and maybe trigger background check */
-  const updateIsAppImage = useCallback(
-    async (manager: TAutoUpdateManager): Promise<void> => {
-      const result = await manager.isAppImage();
-      setIsAppImage(result);
-      if (checkForUpdates && result && autoCheckAllowed(checkTimestamp)) {
-        checkForUpdate(updateChannel);
-      }
-    },
-    [checkForUpdates, checkTimestamp, updateChannel, checkForUpdate]
-  );
+  // const updateIsAppImage = useCallback(
+  //   async (manager: TAutoUpdateManager): Promise<void> => {
+  //     const result = await manager.isAppImage();
+  //     setIsAppImage(result);
+  //     if (checkForUpdates && result && autoCheckAllowed(checkTimestamp)) {
+  //       checkForUpdate(updateChannel);
+  //     }
+  //   },
+  //   [checkForUpdates, checkTimestamp, updateChannel, checkForUpdate]
+  // );
 
   // ==== Effects ====
   useEffect(() => {
     if (window.autoUpdate) setAutoUpdateManager(window.autoUpdate);
   }, []);
 
+  const updateChannelRef = useRef(updateChannel);
+  useEffect(() => {
+    updateChannelRef.current = updateChannel;
+  }, [updateChannel]);
+
+  // Latest refs: the IPC listeners stay registered while the callbacks always see current values
+  const logCtxRef = useRef(logCtx);
+  const setStoredUpdateAvailableRef = useRef(setStoredUpdateAvailable);
+  useEffect(() => {
+    logCtxRef.current = logCtx;
+    setStoredUpdateAvailableRef.current = setStoredUpdateAvailable;
+  }, [logCtx, setStoredUpdateAvailable]);
+
+  // Register the IPC listeners exactly once per manager and remove them on cleanup
   useEffect(() => {
     if (!autoUpdateManager) return;
 
-    autoUpdateManager.onCheckingForUpdate(setCheckingForUpdate);
-    autoUpdateManager.onUpdateAvailable((info) => {
-      setStoredUpdateAvailable(info);
-      logCtx.info(`New version ${info.version} available`, "", "update available");
-    });
-    autoUpdateManager.onUpdateNotAvailable(() => setStoredUpdateAvailable(null));
-    autoUpdateManager.onDownloadProgress(setDownloadProgress);
-    autoUpdateManager.onUpdateDownloaded(setStoredUpdateAvailable);
-    autoUpdateManager.onUpdateError((msg) => {
-      setUpdateError(msg);
-      if (msg.includes("APPIMAGE")) setIsAppImage(false);
-    });
+    const unsubscribers = [
+      autoUpdateManager.onCheckingForUpdate(setCheckingForUpdate),
+      autoUpdateManager.onUpdateAvailable((info) => {
+        setStoredUpdateAvailableRef.current({ ...info, channel: updateChannelRef.current });
+        logCtxRef.current.info(`Version ${info.version} available`, "", "update available");
+      }),
+      autoUpdateManager.onUpdateNotAvailable(() => setStoredUpdateAvailableRef.current(null)),
+      autoUpdateManager.onDownloadProgress(setDownloadProgress),
+      autoUpdateManager.onUpdateDownloaded((info) =>
+        setStoredUpdateAvailableRef.current({ ...info, channel: updateChannelRef.current })
+      ),
+      autoUpdateManager.onUpdateError((msg) => {
+        setUpdateError(msg);
+        if (msg.includes("APPIMAGE")) setIsAppImage(false);
+      }),
+    ];
 
-    updateIsAppImage(autoUpdateManager);
-  }, [autoUpdateManager, logCtx, setStoredUpdateAvailable, updateIsAppImage]);
+    return () => {
+      for (const unsubscribe of unsubscribers) unsubscribe?.();
+    };
+  }, [autoUpdateManager]);
+
+  // Detect the package type once per manager
+  useEffect(() => {
+    if (!autoUpdateManager) return;
+    let cancelled = false;
+
+    autoUpdateManager
+      .isAppImage()
+      .then((result) => {
+        if (!cancelled) setIsAppImage(result);
+      })
+      .catch((e) => {
+        console.error("isAppImage() failed:", e);
+        if (!cancelled) setIsAppImage(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [autoUpdateManager]);
 
   const updateLocalProviderId = useCallback(() => {
     if (!localProviderId) {
@@ -400,25 +476,33 @@ export const AutoUpdateProvider = ({
   }, [rosCtx.providers, updateLocalProviderId]);
 
   useEffect(() => {
-    if (
-      autoUpdateManager &&
-      localProviderId &&
-      (autoCheckAllowed(checkTimestamp) || updateChannel.split(".").length === 3)
-    )
-      checkForUpdate(updateChannel);
-  }, [autoUpdateManager, localProviderId, updateChannel, checkTimestamp, checkForUpdate]);
+    // only show entries found for the currently selected channel and differing from the installed version
+    const valid =
+      !!storedUpdateAvailable &&
+      storedUpdateAvailable.channel === updateChannel &&
+      isOtherVersion(storedUpdateAvailable.version, packageJson.version);
+    setUpdateAvailable(valid ? storedUpdateAvailable : null);
+  }, [storedUpdateAvailable, updateChannel]);
 
+  // Single automatic check: runs once per channel, after the package type is known
   useEffect(() => {
-    if (!storedUpdateAvailable || storedUpdateAvailable.version === packageJson.version) {
-      setUpdateAvailable(null);
-      return;
-    }
-    const pkgVersion = packageJson.version;
-    const newRelease = !autoUpdateManager
-      ? semver.gt(storedUpdateAvailable?.version, pkgVersion)
-      : pkgVersion !== storedUpdateAvailable?.version;
-    if (newRelease) setUpdateAvailable(storedUpdateAvailable);
-  }, [storedUpdateAvailable, autoUpdateManager]);
+    if (!autoUpdateManager || isAppImage === null) return;
+    if (autoCheckChannelRef.current === updateChannel) return;
+
+    const allowed = autoCheckAllowed(checkTimestamp);
+    const pinned = isPinnedVersion(updateChannel);
+
+    // AppImage: background check if enabled in the settings
+    const appImageCheck = isAppImage && checkForUpdates && allowed;
+    // Fetch via GitHub: needs the local provider
+    const providerCheck = !!localProviderId && (allowed || pinned);
+
+    if (!appImageCheck && !providerCheck) return;
+
+    // Mark before the call: checkForUpdate() changes checkTimestamp and re-triggers this effect
+    autoCheckChannelRef.current = updateChannel;
+    checkForUpdate(updateChannel);
+  }, [autoUpdateManager, isAppImage, checkForUpdates, localProviderId, updateChannel, checkTimestamp, checkForUpdate]);
 
   const contextValue = useMemo(
     () => ({

@@ -38,6 +38,7 @@ Each URI has one of the following types:
 | [ros.provider.warnings](#rosproviderwarnings-pub)                             | PUB  |
 | [ros.provider.get_warnings](#rosproviderget_warnings-rpc)                     | RPC  |
 | [ros.packages.get_list](#rospackagesget_list-rpc)                             | RPC  |
+| [ros.packages.get_executables](#rospackagesget_executables-rpc)               | RPC  |
 | [ros.path.get_list](#rospathget_list-rpc)                                     | RPC  |
 | [ros.path.get_log_paths](#rospathget_log_paths-rpc)                           | RPC  |
 | [ros.path.clear_log_paths](#rospathclear_log_paths-rpc)                       | RPC  |
@@ -288,6 +289,14 @@ Requests all packages. If provided parameter is True, daemon rebuild the list.
 `Request`: `bool` _clear cache_
 
 `Reply`: [RosPackage](#rospackage)[]
+
+### ros.packages.get_executables `RPC`
+
+Requests all executables of a package (files in `<prefix>/lib/<package>`).
+
+`Request`: `str` _package name_
+
+`Reply`: `str[]`
 
 ### ros.path.get_list `RPC`
 

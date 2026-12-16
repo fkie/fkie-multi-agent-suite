@@ -1,38 +1,16 @@
 // Add polyfills for backward compatibility with older browsers
 import "react-app-polyfill/ie11";
 import "react-app-polyfill/stable";
-import { createRoot } from "react-dom/client";
+import "@app-theme/renderer/styles/flexlayout.css";
+import { type CliArgsDefinitions, CliArgsProvider } from "@app-cli/renderer";
 import App from "./App";
-import { LoadingScreen } from "./components/loading/LoadingScreen";
-import { PersistenceGate } from "./components/loading/PersistenceGate";
-import { AppStateProvider } from "./context/AppStateContext";
-import CliArgsProvider from "./context/CliArgsContext";
-import { SettingsProvider } from "./context/SettingsContext";
-import ProviderStack from "./ProviderStack";
+import CliArgs from "./assets/cliArgs.json";
+import { bootstrap } from "./bootstrap";
 
-// add link for flexlayout theme
-// enables dark theme in headless mode
-const link = document.createElement("link");
-link.id = "flexlayout-theme";
-link.rel = "stylesheet";
-link.href = new URL("assets/flexlayout/alpha_light.css", import.meta.url).href;
-document.head.appendChild(link);
+// module constant: the provider reloads when the reference changes
+const DEFINITIONS = CliArgs as CliArgsDefinitions;
 
-const container = document.getElementById("root");
-
-if (container) {
-  const root = createRoot(container);
-  root.render(
-    <CliArgsProvider>
-      <SettingsProvider>
-        <AppStateProvider>
-          <ProviderStack>
-            <PersistenceGate fallback={<LoadingScreen message="Loading settings..." />}>
-              <App />
-            </PersistenceGate>
-          </ProviderStack>
-        </AppStateProvider>
-      </SettingsProvider>
-    </CliArgsProvider>
-  );
-}
+bootstrap(App, {
+  wrap: (children) => <CliArgsProvider definitions={DEFINITIONS}>{children}</CliArgsProvider>,
+  loadingMessage: "Loading settings...",
+});

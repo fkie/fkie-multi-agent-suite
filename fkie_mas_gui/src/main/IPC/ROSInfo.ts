@@ -30,7 +30,7 @@ export class ROSInfo {
 
   constructor() {
     // check if running in NodeJs Node
-    if (!process || !process.env) return;
+    if (!process?.env) return;
 
     // TODO: Shall we clean up / validate environment variables?
     this.version = process.env.ROS_VERSION;

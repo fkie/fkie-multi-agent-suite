@@ -1,27 +1,8 @@
 // Add polyfills for backward compatibility with older browsers
 import "react-app-polyfill/ie11";
 import "react-app-polyfill/stable";
-import { createRoot } from "react-dom/client";
-import { LoadingScreen } from "@/renderer/components/loading/LoadingScreen";
-import { PersistenceGate } from "@/renderer/components/loading/PersistenceGate";
-import { AppStateProvider } from "@/renderer/context/AppStateContext";
-import { SettingsProvider } from "@/renderer/context/SettingsContext";
-// imports
-import ProviderStack from "@/renderer/ProviderStack";
+import pubIcon from "@/renderer/assets/google_play_circle.png";
+import { bootstrap } from "@/renderer/bootstrap";
 import PublisherApp from "./App";
 
-const container = document.getElementById("root");
-if (container) {
-  const root = createRoot(container);
-  root.render(
-    <SettingsProvider>
-      <AppStateProvider>
-        <ProviderStack>
-          <PersistenceGate fallback={<LoadingScreen message="Loading settings..." />}>
-            <PublisherApp />
-          </PersistenceGate>
-        </ProviderStack>
-      </AppStateProvider>
-    </SettingsProvider>
-  );
-}
+bootstrap(PublisherApp, { loadingMessage: "Loading settings...", icon: pubIcon });

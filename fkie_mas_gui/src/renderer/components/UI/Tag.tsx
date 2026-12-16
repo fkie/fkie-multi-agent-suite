@@ -22,12 +22,12 @@ interface TagProps {
   copyButtonPrefix?: string;
   wrap?: boolean;
   direction?: ResponsiveStyleValue<"row" | "row-reverse" | "column" | "column-reverse"> | undefined;
-  tooltip?: string | JSX.Element;
+  tooltip?: string | React.JSX.Element;
   onClick?: (event: React.MouseEvent) => void;
   onDoubleClick?: (event: React.MouseEvent) => void;
 }
 
-export default function Tag(props: TagProps): JSX.Element {
+export default function Tag(props: TagProps): React.JSX.Element {
   const {
     className,
     title = "",
@@ -64,7 +64,7 @@ export default function Tag(props: TagProps): JSX.Element {
       <Chip
         className={className}
         size="small"
-        color={isDefaultColor ? (color as TagColor) : "default"}
+        sx={{ ...chipSX, color: isDefaultColor ? (color as TagColor) : "default" }}
         style={isDefaultColor ? {} : { backgroundColor: color }}
         label={
           <Stack direction={direction} spacing="0.3em">
@@ -78,7 +78,6 @@ export default function Tag(props: TagProps): JSX.Element {
             {copyButton && <CopyButton value={copyButton} fontSize="0.6em" />}
           </Stack>
         }
-        sx={chipSX}
       />
     </Tooltip>
   );

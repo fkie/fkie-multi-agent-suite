@@ -38,6 +38,7 @@ class FileServicer:
         Log.info("Create ROS2 file manager servicer")
         # TODO: clear cache after detected change or time?
         self.CB_DIR_CACHE = {}
+        websocket.register("ros.packages.get_executables", self.getPackageExecutables)
         websocket.register("ros.packages.get_list", self.getPackageList)
         websocket.register("ros.path.get_log_paths", self.getLogPaths)
         websocket.register("ros.path.clear_log_paths", self.clearLogPaths)
@@ -48,6 +49,38 @@ class FileServicer:
     def stop(self):
         """ """
         pass
+
+    def _getPackagePrefix(self, package_name: str) -> str:
+        """Return the install prefix of a package or an empty string if not found."""
+        try:
+            from ament_index_python.packages import get_package_prefix
+
+            return get_package_prefix(package_name)
+        except Exception:
+            # fallback to the package list of the daemon
+            try:
+                return ros_pkg.get_packages(None).get(package_name, "")
+            except Exception as err:
+                Log.warn(f"{self.__class__.__name__}: Cannot determine prefix of '{package_name}': {err}")
+        return ""
+
+    def getPackageExecutables(self, package_name: str) -> list[str]:
+        Log.info(f"{self.__class__.__name__}: Request to [ros.packages.get_executables] for {package_name}")
+        executables: set[str] = set()
+        prefix = self._getPackagePrefix(package_name)
+        if not prefix:
+            Log.warn(f"{self.__class__.__name__}: Package '{package_name}' not found")
+            return json.dumps([], cls=SelfEncoder)
+        base_path = os.path.join(prefix, "lib", package_name)
+        for dirpath, _dirnames, filenames in os.walk(base_path):
+            for filename in filenames:
+                # skip hidden files and shared libraries
+                if filename.startswith(".") or re.search(r"\.so(\.\d+)*$", filename):
+                    continue
+                filepath = os.path.join(dirpath, filename)
+                if os.path.isfile(filepath) and os.access(filepath, os.X_OK):
+                    executables.add(filename)
+        return json.dumps(sorted(executables), cls=SelfEncoder)
 
     def getPackageList(
         self, clear_cache: bool = False, ignore_env_updates_for: list[str] = IGNORE_ENV_UPDATED_FOR
@@ -164,8 +197,9 @@ class FileServicer:
         inputPath: str,
         recursive: bool = True,
         withHidden: bool = False,
-        filter: list[str] = [],
+        filter: list[str] | None = None,
     ) -> list[PathItem]:
+        name_filter: list[str] = [] if filter is None else filter
         path_list: list[PathItem] = []
         dir_list: list[str] = []
         for name in os.listdir(inputPath):
@@ -182,7 +216,7 @@ class FileServicer:
                     )
                 )
             elif os.path.isdir(filename):
-                if name not in filter:
+                if name not in name_filter:
                     path_list.append(
                         PathItem(
                             path=filename,
@@ -214,7 +248,7 @@ class FileServicer:
         return json.dumps(path_list, cls=SelfEncoder)
 
     def getFileContent(self, requestPath: str) -> FileItem:
-        Log.info("Request to [ros.file.get] for %s" % requestPath)
+        Log.info(f"Request to [ros.file.get] for {requestPath}")
         with FileIO(requestPath, "r") as outfile:
             mTime = os.path.getmtime(requestPath)
             fSize = os.path.getsize(requestPath)
@@ -223,7 +257,7 @@ class FileServicer:
             encoding = "utf-8"
             try:
                 content = content.decode(encoding)
-            except:
+            except Exception:
                 content = content.hex()
                 encoding = "hex"
             return json.dumps(
@@ -232,12 +266,12 @@ class FileServicer:
             )
 
     def saveFileContent(self, request_json: FileItem) -> int:
-        # Covert input dictionary into a proper python object
+        # Convert input dictionary into a proper python object
         file = request_json
         # file = json.loads(
         #     json.dumps(request_json), object_hook=lambda d: SimpleNamespace(**d)
         # )
-        Log.info("Request to [ros.file.save] for %s" % file.path)
+        Log.info(f"Request to [ros.file.save] for {file.path}")
         with FileIO(file.path, "w+") as outfile:
             content = file.value
             if file.encoding == "utf-8":

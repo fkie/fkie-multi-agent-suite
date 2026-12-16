@@ -3,7 +3,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import { IconButton, Paper, Stack, Tooltip } from "@mui/material";
 import { IDisposable, editor as monacoEditor } from "monaco-editor";
-import { JSX, MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { TParameterInsert } from "@/renderer/monaco/ParameterEditing";
@@ -41,11 +41,11 @@ export type TUsePendingParameterEdit = {
   /** drop decorations and widget, but keep the inserted text (e.g. on save) */
   clearPendingState: () => void;
   /** portal with the confirm/discard buttons - must be rendered by the owner component */
-  pendingEditWidget: JSX.Element | null;
+  pendingEditWidget: React.JSX.Element | null;
 };
 
 export function usePendingParameterEdit(
-  editorRef: MutableRefObject<monacoEditor.IStandaloneCodeEditor | undefined>,
+  editorRef: RefObject<monacoEditor.IStandaloneCodeEditor | undefined>,
   monaco: Monaco | null,
   /** called after the insert was confirmed */
   onAccepted?: (request: TParameterRequest) => void,
@@ -339,7 +339,7 @@ export function usePendingParameterEdit(
             <Tooltip title="Apply insert (Alt+Enter)" placement="top" disableInteractive>
               <IconButton
                 size="small"
-                color="success"
+                sx={{ color: "success" }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={acceptPendingEdit}
               >
@@ -349,7 +349,7 @@ export function usePendingParameterEdit(
             <Tooltip title="Discard insert (Alt+Backspace)" placement="top" disableInteractive>
               <IconButton
                 size="small"
-                color="error"
+                sx={{ color: "error" }}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={rejectPendingEdit}
               >

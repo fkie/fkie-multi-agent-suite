@@ -167,12 +167,12 @@ export function extractPythonInclude(text: string, start: number): string | unde
 export function extractPythonIncludeFiles(block: string, blockOffset: number, resolved: ResolveType): IncludeMatch[] {
   const matches: IncludeMatch[] = [];
 
-  // Kommentare ignorieren
+  // ignore comments
   const lines = block.split("\n").filter((l) => !l.trimStart().startsWith("#"));
   const cleanBlock = lines.join("\n");
 
-  // Alle Strings matchen, die wie Dateien aussehen
-  // Das hier ist ein einfacher heuristischer Filter: endet auf .py, .launch.py etc.
+  // All strings match, which looks like files
+  // simple filter ends with .py, .launch.py etc.
   const FILE_STRING_REGEX = /['"]([^'"]+\.(?:py|launch\.py|xml|yaml))['"]/g;
 
   for (const match of cleanBlock.matchAll(FILE_STRING_REGEX)) {

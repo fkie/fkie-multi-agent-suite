@@ -78,7 +78,7 @@ interface OverflowMenuExternalAppsProps {
   provider: Provider;
 }
 
-export default function OverflowMenuExternalApps(props: OverflowMenuExternalAppsProps): JSX.Element | null {
+export default function OverflowMenuExternalApps(props: OverflowMenuExternalAppsProps): React.JSX.Element | null {
   const { provider } = props;
 
   const runApp = useCallback(

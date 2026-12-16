@@ -1,3 +1,4 @@
+import { useSetting } from "@app-settings/renderer";
 import MoreVertSharpIcon from "@mui/icons-material/MoreVert";
 import {
   Badge,
@@ -14,8 +15,6 @@ import {
 import { styled } from "@mui/material/styles";
 import { OverridableStringUnion } from "@mui/types";
 import React, { useState } from "react";
-
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { colorFromHostname } from "./Colors";
 
 const StyledBadge = styled(Badge)((/*{ theme }*/) => ({
@@ -50,7 +49,7 @@ interface OverflowMenuProps {
   tooltip?: string;
 }
 
-export default function OverflowMenu(props: OverflowMenuProps): JSX.Element {
+export default function OverflowMenu(props: OverflowMenuProps): React.JSX.Element {
   const {
     id = "overflow-menu",
     icon = <MoreVertSharpIcon sx={{ fontSize: "inherit" }} />,
@@ -96,10 +95,9 @@ export default function OverflowMenu(props: OverflowMenuProps): JSX.Element {
 
   return (
     <StyledBadge
-      color="default"
       badgeContent={`${options.length}`}
       invisible={!showBadge || options.length === 0}
-      sx={{ fontSize: "inherit" }}
+      sx={{ fontSize: "inherit", color: "default" }}
       onClick={(event) => event.stopPropagation()}
     >
       <Tooltip title={tooltip || ""} disableInteractive>
@@ -122,14 +120,13 @@ export default function OverflowMenu(props: OverflowMenuProps): JSX.Element {
       </Tooltip>
       <Menu
         id={`${id}-menu`}
-        // size="small"
-        MenuListProps={{
-          "aria-labelledby": "long-button",
+        slots={{ transition: Fade }}
+        slotProps={{
+          list: { "aria-labelledby": `${id}-icon` },
         }}
         anchorEl={anchorEl}
         open={open}
         onClose={(event) => handleClose(event)}
-        TransitionComponent={Fade}
       >
         {options.map((option: OverflowMenuItem) => {
           return (

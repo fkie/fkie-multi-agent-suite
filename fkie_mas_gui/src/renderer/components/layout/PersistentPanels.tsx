@@ -63,14 +63,14 @@ class PersistentPanelStore {
 export const persistentPanelStore = new PersistentPanelStore();
 
 /** Renders all persistent panels once. Must be mounted above every layout. */
-export function PersistentPanelPortals(): JSX.Element {
+export function PersistentPanelPortals(): React.JSX.Element {
   const entries = useSyncExternalStore(persistentPanelStore.subscribe, persistentPanelStore.getSnapshot);
   // container per entry is stable -> react does not remount the children
   return <>{entries.map((entry) => createPortal(entry.element, entry.host, entry.id))}</>;
 }
 
 /** Placeholder inside a layout tab; adopts the persistent host element. */
-export function PanelMount({ id }: { id: string }): JSX.Element {
+export function PanelMount({ id }: { id: string }): React.JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {

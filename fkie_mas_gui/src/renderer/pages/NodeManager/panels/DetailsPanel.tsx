@@ -1,20 +1,19 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
 import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, AlertTitle, Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
-
 import ServiceDetailsItem from "@/renderer/components/NodeDetails/ServiceDetailsItem";
 import { default as TopicDetailsItem } from "@/renderer/components/NodeDetails/TopicDetailsItem";
 import { getDiagnosticStyle } from "@/renderer/components/UI/Colors";
 import CopyButton from "@/renderer/components/UI/CopyButton";
 import Tag from "@/renderer/components/UI/Tag";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import {
   getDiagnosticLevelName,
   getFileName,
@@ -48,9 +47,10 @@ function compareTopics(a: RosTopicId | RosTopic, b: RosTopicId | RosTopic): numb
   return 0;
 }
 
-export default function DetailsPanel(): JSX.Element {
+export default function DetailsPanel(): React.JSX.Element {
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
+  const theme = useTheme();
 
   const [indexOfSelected, setIndexOfSelected] = useState<number>(0);
   const [nodeShow, setNodeShow] = useState<RosNode | undefined>(undefined);
@@ -118,8 +118,7 @@ export default function DetailsPanel(): JSX.Element {
       },
     }
   );
-  const [backgroundColor] = useSetting<string>("backgroundColor");
-  const [isDarkMode] = useSetting<boolean>("useDarkMode");
+  const isDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
 
   useEffect(() => {
@@ -173,13 +172,13 @@ export default function DetailsPanel(): JSX.Element {
   );
 
   const createDiagnostics = useMemo(() => {
-    if (!nodeShow) return <></>;
-    if ((nodeShow.diagnostic?.diagnosticLevel || 0) > 0 || nodeShow.diagnostic?.getColor(isDarkMode)) {
+    if (!nodeShow) return null;
+    if ((nodeShow.diagnostic?.diagnosticLevel || 0) > 0 || nodeShow.diagnostic?.getColor(theme)) {
       return (
-        <Stack paddingTop="0.5em">
+        <Stack sx={{ paddingTop: "0.5em" }}>
           <Stack
             direction="row"
-            alignItems="center"
+            sx={{ alignItems: "center" }}
             onClick={() => {
               setShowDiagnosticHistory((prev) => !prev);
             }}
@@ -190,15 +189,15 @@ export default function DetailsPanel(): JSX.Element {
             />
             <Button
               size="small"
+              color="inherit"
               style={{
                 textTransform: "none",
-                color: "inherit",
               }}
             >
               <Typography
                 variant="body1"
-                style={getDiagnosticStyle(nodeShow.diagnostic?.diagnosticLevel || 0)}
-                marginBottom={1}
+                style={getDiagnosticStyle(nodeShow.diagnostic?.diagnosticLevel || 0, theme)}
+                sx={{ marginBottom: 1 }}
               >
                 {getDiagnosticLevelName(nodeShow.diagnostic?.diagnosticLevel || 0)}:{" "}
                 {nodeShow.diagnostic?.diagnosticMessage}
@@ -210,15 +209,19 @@ export default function DetailsPanel(): JSX.Element {
               return da.status?.map((ds, dsIndex) => {
                 return (
                   <Stack
-                    // biome-ignore lint/suspicious/noArrayIndexKey: <explanation>
+                    // biome-ignore lint/suspicious/noArrayIndexKey: multiple
                     key={`${daIndex}-${dsIndex}-diagnostic-status`}
                     direction="column"
                   >
-                    <Stack direction="row" width="100%" display="flex" flexGrow={1} flexDirection="row">
-                      <Typography variant="body1" marginLeft="1.5em" marginRight="0.5em">
+                    <Stack direction="row" sx={{ width: "100%", display: "flex", flexGrow: 1, flexDirection: "row" }}>
+                      <Typography variant="body1" sx={{ marginLeft: "1.5em", marginRight: "0.5em" }}>
                         {daIndex + 1}:
                       </Typography>
-                      <Typography variant="body1" style={getDiagnosticStyle(ds.level || 0)} paddingLeft="0.5em">
+                      <Typography
+                        variant="body1"
+                        style={getDiagnosticStyle(ds.level || 0, theme)}
+                        sx={{ paddingLeft: "0.5em" }}
+                      >
                         {getDiagnosticLevelName(ds.level || 0)}: {ds.message}
                       </Typography>
                     </Stack>
@@ -227,19 +230,18 @@ export default function DetailsPanel(): JSX.Element {
                         <Stack
                           key={`${dsItem.key}-diagnostic-keyvalue`}
                           direction="row"
-                          width="100%"
-                          display="flex"
-                          flexGrow={1}
-                          flexDirection="row"
+                          sx={{ width: "100%", display: "flex", flexGrow: 1, flexDirection: "row" }}
                         >
-                          <Typography variant="body1" marginLeft="3em" marginRight="0.5em" marginBottom={1}>
+                          <Typography variant="body1" sx={{ marginLeft: "3em", marginRight: "0.5em", marginBottom: 1 }}>
                             {dsItem.key}:
                           </Typography>
                           <Typography
                             variant="body1"
-                            paddingLeft="0.5em"
-                            marginBottom={1}
-                            color={dsItem.key === "color" ? dsItem.value : undefined}
+                            sx={{
+                              paddingLeft: "0.5em",
+                              marginBottom: 1,
+                              color: { xs: "text.primary", sm: "text.primary" },
+                            }}
                           >
                             {dsItem.value}
                           </Typography>
@@ -253,20 +255,20 @@ export default function DetailsPanel(): JSX.Element {
         </Stack>
       );
     }
-    return <></>;
+    return null;
   }, [nodeShow, updateDiagnostics, showDiagnosticHistory, isDarkMode]);
 
   const createNodeDetailsInfo = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     return (
       <Stack
         key={nodeShow.idGlobal}
         // spacing={1}
-        alignItems="left"
+        sx={{ alignItems: "left" }}
       >
         <Stack
           direction="row"
-          alignItems="center"
+          sx={{ alignItems: "center" }}
           onClick={() => {
             setShowNodeInfo((prev) => !prev);
           }}
@@ -274,12 +276,12 @@ export default function DetailsPanel(): JSX.Element {
           <ExpandMoreIcon style={{ transform: `${showNodeInfo ? "" : "rotate(-90deg)"}` }} fontSize="small" />
           <Button
             size="small"
+            color="inherit"
             style={{
               textTransform: "none",
-              color: "inherit",
             }}
           >
-            <Typography variant="caption" fontWeight="bold">
+            <Typography variant="caption" sx={{ fontWeight: "bold" }}>
               Node Details:
             </Typography>
           </Button>
@@ -390,13 +392,13 @@ export default function DetailsPanel(): JSX.Element {
             )}
             <Stack direction="column" spacing={0.5}>
               {!logPaths[nodeShow.idGlobal] || logPaths[nodeShow.idGlobal]?.error ? (
-                <Stack direction="column" padding={0} spacing={0.5}>
+                <Stack direction="column" spacing={0.5} sx={{ padding: 0 }}>
                   <Button
                     type="submit"
-                    // variant="contained"
+                    variant="outlined"
+                    color="primary"
                     sx={{ justifyContent: "flex-start", textTransform: "none" }}
                     size="small"
-                    color="warning"
                     onClick={async () => {
                       const logs = await rosCtx.getProviderById(nodeShow.providerId)?.getLogPaths([nodeShow.name]);
                       logPaths[nodeShow.idGlobal] = logs;
@@ -406,7 +408,7 @@ export default function DetailsPanel(): JSX.Element {
                     get log paths
                   </Button>
                   {logPaths[nodeShow.idGlobal]?.error && (
-                    <Typography variant="body2" color="warning">
+                    <Typography variant="body2" sx={{ color: "warning" }}>
                       {logPaths[nodeShow.idGlobal]?.error}
                     </Typography>
                   )}
@@ -447,15 +449,15 @@ export default function DetailsPanel(): JSX.Element {
   }, [nodeShow, showNodeInfo, logPaths, lifecycle]);
 
   const createTopicsView = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     const provider = rosCtx.getProviderById(nodeShow.providerId);
     return (
       <Stack spacing="0">
         {nodeShow.subscribers && (
-          <Stack paddingTop="0.5em" spacing={0}>
+          <Stack spacing={0} sx={{ paddingTop: "0.5em" }}>
             <Stack
               direction="row"
-              alignItems="center"
+              sx={{ alignItems: "center" }}
               onClick={() => {
                 setShowSubscribers((prev) => !prev);
               }}
@@ -463,12 +465,12 @@ export default function DetailsPanel(): JSX.Element {
               <ExpandMoreIcon style={{ transform: `${showSubscribers ? "" : "rotate(-90deg)"}` }} fontSize="small" />
               <Button
                 size="small"
+                color="inherit"
                 style={{
                   textTransform: "none",
-                  color: "inherit",
                 }}
               >
-                <Typography variant="caption" fontWeight="bold">
+                <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                   Subscribed topics:
                   {` [${nodeShow.subscribers.length}]`}
                 </Typography>
@@ -490,10 +492,10 @@ export default function DetailsPanel(): JSX.Element {
         )}
 
         {nodeShow.publishers && (
-          <Stack paddingTop="0.5em" spacing={0}>
+          <Stack spacing={0} sx={{ paddingTop: "0.5em" }}>
             <Stack
               direction="row"
-              alignItems="center"
+              sx={{ alignItems: "center" }}
               onClick={() => {
                 setShowPublishers((prev) => !prev);
               }}
@@ -501,12 +503,12 @@ export default function DetailsPanel(): JSX.Element {
               <ExpandMoreIcon style={{ transform: `${showPublishers ? "" : "rotate(-90deg)"}` }} fontSize="small" />
               <Button
                 size="small"
+                color="inherit"
                 style={{
                   textTransform: "none",
-                  color: "inherit",
                 }}
               >
-                <Typography variant="caption" fontWeight="bold">
+                <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                   Published topics:
                   {` [${nodeShow.publishers.length}]`}
                 </Typography>
@@ -531,13 +533,13 @@ export default function DetailsPanel(): JSX.Element {
   }, [nodeShow, updateTopics, showPublishers, showSubscribers, showConnections]);
 
   const createServicesView = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     const provider = rosCtx.getProviderById(nodeShow.providerId);
     return (
-      <Stack paddingTop="0.5em" spacing={0}>
+      <Stack spacing={0} sx={{ paddingTop: "0.5em" }}>
         <Stack
           direction="row"
-          alignItems="center"
+          sx={{ alignItems: "center" }}
           onClick={() => {
             setShowServices((prev) => !prev);
           }}
@@ -545,12 +547,12 @@ export default function DetailsPanel(): JSX.Element {
           <ExpandMoreIcon style={{ transform: `${showServices ? "" : "rotate(-90deg)"}` }} fontSize="small" />
           <Button
             size="small"
+            color="inherit"
             style={{
               textTransform: "none",
-              color: "inherit",
             }}
           >
-            <Typography variant="caption" fontWeight="bold">
+            <Typography variant="caption" sx={{ fontWeight: "bold" }}>
               Services:
               {` [${nodeShow.services?.length || 0}]`}
             </Typography>
@@ -573,12 +575,12 @@ export default function DetailsPanel(): JSX.Element {
   }, [nodeShow, updateServices, showServices]);
 
   const createLaunchView = useMemo(() => {
-    if (!nodeShow || !nodeShow.services) return <></>;
+    if (!nodeShow?.services) return null;
     return (
-      <Stack paddingTop="0.5em" spacing={0}>
+      <Stack spacing={0} sx={{ paddingTop: "0.5em" }}>
         <Stack
           direction="row"
-          alignItems="center"
+          sx={{ alignItems: "center" }}
           onClick={() => {
             setShowLaunchParameter((prev) => !prev);
           }}
@@ -586,12 +588,12 @@ export default function DetailsPanel(): JSX.Element {
           <ExpandMoreIcon style={{ transform: `${showLaunchParameter ? "" : "rotate(-90deg)"}` }} fontSize="small" />
           <Button
             size="small"
+            color="inherit"
             style={{
               textTransform: "none",
-              color: "inherit",
             }}
           >
-            <Typography variant="caption" fontWeight="bold">
+            <Typography variant="caption" sx={{ fontWeight: "bold" }}>
               Launch Info:
             </Typography>
           </Button>
@@ -613,14 +615,14 @@ export default function DetailsPanel(): JSX.Element {
             const launchPrefix = launchInfo?.launch_prefix ? launchInfo?.launch_prefix : "";
             if (launchInfo) {
               return (
-                <Stack key={launchPath} marginTop={"0.5em"}>
+                <Stack key={launchPath} sx={{ marginTop: "0.5em" }}>
                   <Typography variant="caption">
                     <Box sx={{ fontWeight: "bold" }}>
                       {`${launchPath.split("/").slice(-1)} [${launchInfo.parametersJoined?.length}]`}
                     </Box>
                   </Typography>
                   {launchInfo.cmd && (
-                    <Stack direction="column" paddingBottom={0.5}>
+                    <Stack direction="column" sx={{ paddingBottom: 0.5 }}>
                       {launchInfo.timer_period !== null && launchInfo.timer_period > 0 && (
                         <Typography variant="caption">
                           <Stack direction="row" spacing={0.5}>
@@ -639,9 +641,11 @@ export default function DetailsPanel(): JSX.Element {
                       )}
                       <Stack
                         direction="column"
-                        spacing="0"
-                        paddingLeft="0.3em"
-                        sx={{ background: (theme) => theme.palette.background.default }}
+                        sx={{
+                          background: (theme) => theme.palette.background.default,
+                          spacing: "0",
+                          paddingLeft: "0.3em",
+                        }}
                       >
                         {(envPrefix || launchPrefix) && (
                           <Tooltip title={`${envPrefix} ${launchPrefix} ${launchInfo.cmd}`} disableInteractive>
@@ -690,8 +694,8 @@ export default function DetailsPanel(): JSX.Element {
                     </Stack>
                   )}
                   {launchInfo.additional_env && (
-                    <Stack pt={1}>
-                      <Typography variant="caption" fontWeight="bold">
+                    <Stack sx={{ pt: 1 }}>
+                      <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                         additional environment:
                       </Typography>
                       <JsonView
@@ -722,8 +726,8 @@ export default function DetailsPanel(): JSX.Element {
                     </Stack>
                   )}
                   {launchInfo.remove_environment && launchInfo.remove_environment.length > 0 && (
-                    <Stack pt={1}>
-                      <Typography variant="caption" fontWeight="bold">
+                    <Stack sx={{ pt: 1 }}>
+                      <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                         removed environment:
                       </Typography>
                       <JsonView
@@ -739,8 +743,8 @@ export default function DetailsPanel(): JSX.Element {
                     </Stack>
                   )}
                   {launchInfo.parametersJoined && launchInfo.parametersJoined.length > 0 && (
-                    <Stack pt={1}>
-                      <Typography variant="caption" fontWeight="bold">
+                    <Stack sx={{ pt: 1 }}>
+                      <Typography variant="caption" sx={{ fontWeight: "bold" }}>
                         parameter:{" "}
                       </Typography>
                       <JsonView
@@ -776,34 +780,30 @@ export default function DetailsPanel(): JSX.Element {
                 </Stack>
               );
             }
-            // biome-ignore lint/correctness/useJsxKeyInIterable: <explanation>
-            return <></>;
+            return null;
           })}
       </Stack>
     );
   }, [nodeShow, showServices, showLaunchParameter, isDarkMode]);
 
   const createDetailsView = useMemo(() => {
-    if (!nodeShow) return <></>;
+    if (!nodeShow) return null;
     return (
       <Stack
         key={nodeShow.idGlobal}
         // spacing={1}
-        alignItems="left"
-        height="100%"
+        sx={{ alignItems: "left", height: "100%" }}
       >
         {(navCtx.selection.selectedNodes?.length ?? 0) > 1 && (
-          <Stack direction="row" justifyContent="center">
-            <Typography color="grey" variant="body2">
+          <Stack direction="row" sx={{ justifyContent: "center" }}>
+            <Typography sx={{ color: "grey" }} variant="body2">
               selected: {navCtx.selection.selectedNodes.length}, displayed: 1
             </Typography>
           </Stack>
         )}
         <Stack
           direction="row"
-          alignItems="center"
-          paddingTop={0}
-          marginBottom={0.5}
+          style={{ alignItems: "center", paddingTop: 0, marginBottom: 0.5 }}
           sx={getHostStyle(nodeShow.providerId)}
         >
           {navCtx.history.length > 0 ? (
@@ -837,10 +837,10 @@ export default function DetailsPanel(): JSX.Element {
           )}
           <Typography
             variant="subtitle1"
-            style={{
+            sx={{
               // cursor: "pointer",
               color: "#fff",
-              backgroundColor: "#2196f3",
+              backgroundColor: (theme) => theme.palette.windowHint,
               flexGrow: 1,
             }}
             align="center"
@@ -876,7 +876,7 @@ export default function DetailsPanel(): JSX.Element {
             </Tooltip>
           )}
         </Stack>
-        <Box height="100%" overflow="auto">
+        <Box sx={{ height: "100%", overflow: "auto", marginTop: "0.3em" }}>
           <Stack direction="row" spacing={0.5}>
             <Tag
               color={nodeShow.status === RosNodeStatus.RUNNING ? "success" : "default"}
@@ -918,17 +918,16 @@ export default function DetailsPanel(): JSX.Element {
   ]);
 
   return (
-    <Box width="100%" height="100%" sx={{ backgroundColor: backgroundColor }}>
+    <Box sx={{ width: "100%", height: "100%" }}>
       {navCtx.selection.selectedProviders.length > 0 ? (
         <Stack
           // spacing={1}
           key={navCtx.selection.selectedProviders[0]}
-          alignItems="left"
-          height="100%"
+          sx={{ alignItems: "left", height: "100%" }}
         >
           {navCtx.selection.selectedProviders.length > 1 && (
-            <Stack direction="row" justifyContent="center">
-              <Typography color="grey" variant="body2">
+            <Stack direction="row" sx={{ justifyContent: "center" }}>
+              <Typography sx={{ color: "grey" }} variant="body2">
                 selected: {navCtx.selection.selectedProviders.length}, displayed: 1
               </Typography>
             </Stack>

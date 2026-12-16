@@ -16,7 +16,6 @@ import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/Accord
 import { blue } from "@mui/material/colors";
 import { styled } from "@mui/material/styles";
 import React, { useCallback, useEffect, useState } from "react";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { TRosMessageStruct } from "@/renderer/models";
 import BoolInput from "./BoolInput";
 import StringInput from "./StringInput";
@@ -83,7 +82,7 @@ interface InputElementsProps {
   showRoot?: boolean;
 }
 
-export default function InputElements(props: InputElementsProps): JSX.Element {
+export default function InputElements(props: InputElementsProps): React.JSX.Element | null {
   const { messageStruct, parentName = "undefined", filterText = "", expanded = true, showRoot = true } = props;
 
   const [arrayCount, setArrayCount] = useState<number>(0);
@@ -92,7 +91,6 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
     expanded || (messageStruct.type !== "std_msgs/Header" && messageStruct.type !== "builtin_interfaces/Time")
   );
   const [useNow, setUseNow] = useState<boolean>(messageStruct.useNow || false);
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     if (messageStruct?.value !== undefined) {
@@ -148,7 +146,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
   }, [filterText, messageStruct]);
 
   if (messageStruct === undefined || messageStruct === null) {
-    return <></>;
+    return null;
   }
 
   if (messageStruct.def === undefined) {
@@ -175,7 +173,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
   // create element depending on the base type defined in Components
   if (fieldType in Components) {
     if (isVisible !== "") {
-      return <></>;
+      return null;
     }
     const component = Components[fieldType as keyof typeof Components];
     return React.createElement(component, {
@@ -185,7 +183,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
     });
   }
   // create input mask for an element of the array
-  function createListEntry(element: TRosMessageStruct[], index: number): JSX.Element {
+  function createListEntry(element: TRosMessageStruct[], index: number): React.JSX.Element {
     return (
       <Stack direction="column" spacing={1} key={`liststack-${messageStruct.name}-${index}`}>
         <Divider textAlign="left">{`${messageStruct.name}[${index}]`}</Divider>
@@ -215,7 +213,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
           }}
           sx={{ display: `${isVisible}` }}
         >
-          <Stack direction="row" alignItems="center" sx={{ backgroundColor: backgroundColor }}>
+          <Stack direction="row" sx={{ alignItems: "center" }}>
             <AccordionSummary
               // aria-controls="ttyd_panel-content"
               id={`accordion-summary-${idSuffix}`}
@@ -230,7 +228,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
                 />
               }
             >
-              <Stack direction="row" spacing={1} sx={{ width: "100%" }} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ width: "100%", alignItems: "center" }}>
                 <FormLabel
                   sx={{
                     typography: "body1",
@@ -355,7 +353,7 @@ export default function InputElements(props: InputElementsProps): JSX.Element {
   }
   if (!messageStruct.name) {
     // {`No input for "${messageStruct.type}" defined.`}
-    return <></>;
+    return null;
   }
   // component doesn't exist yet
   return (

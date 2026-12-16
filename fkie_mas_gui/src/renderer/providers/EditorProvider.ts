@@ -1,7 +1,7 @@
+import { ILoggingActions } from "@app-logger/renderer";
+import { ISettingsContext } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { emitCustomEvent } from "react-custom-events";
-import { JSONObject } from "@/types";
-import { ILoggingContext } from "../context/LoggingContext";
-import { ISettingsContext } from "../context/SettingsContext";
 import { URI } from "../models";
 import ConnectionState from "./ConnectionState";
 import { EventProviderLaunchLoaded } from "./events";
@@ -20,8 +20,8 @@ export default class EditorProvider extends Provider {
    * @param port - Port of a remote server on remote host. If zero, it depends on the ros version.
    */
   constructor(
-    logCtxRef: React.MutableRefObject<ILoggingContext>,
-    settingsCtxRef: React.MutableRefObject<ISettingsContext>,
+    logCtxRef: React.RefObject<ILoggingActions>,
+    settingsCtxRef: React.RefObject<ISettingsContext>,
     host: string,
     rosVersion: string,
     port: number = 0,

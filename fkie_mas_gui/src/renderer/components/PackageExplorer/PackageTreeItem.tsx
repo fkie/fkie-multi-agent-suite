@@ -1,10 +1,9 @@
+import { useSetting } from "@app-settings/renderer";
 import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { blue, red } from "@mui/material/colors";
 import { useCallback } from "react";
-
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import CopyButton from "../UI/CopyButton";
 import StyledRootTreeItem from "./StyledRootTreeItem";
 
@@ -20,7 +19,7 @@ interface PackageTreeItemProps {
   onDoubleClick?: (labelText: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function PackageTreeItem(props: PackageTreeItemProps): JSX.Element {
+export default function PackageTreeItem(props: PackageTreeItemProps): React.JSX.Element {
   const {
     itemId,
     packageName,
@@ -95,8 +94,7 @@ export default function PackageTreeItem(props: PackageTreeItemProps): JSX.Elemen
                 <Typography
                   // noWrap
                   variant="body2"
-                  sx={{ fontWeight: "normal", flexGrow: 1, ml: 0.5 }}
-                  color="grey"
+                  sx={{ fontWeight: "normal", flexGrow: 1, ml: 0.5, color: "grey" }}
                   noWrap
                 >
                   | {providerName}

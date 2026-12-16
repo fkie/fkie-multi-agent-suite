@@ -3,7 +3,7 @@
  */
 export default class LaunchReturnStatus {
   /**
-   * Return code, one of follow stings
+   * Return code, one of follow strings
    * OK
    * ERROR
    * ALREADY_OPEN

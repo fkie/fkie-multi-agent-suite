@@ -2,6 +2,7 @@ import {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
   AutoUpdateManagerEvents,
+  AutoUpdateUnsubscribe,
   AuUpdateAvailableCallback,
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
@@ -9,8 +10,14 @@ import {
 } from "./AutoUpdateManager";
 import { CmdType, CmdTypes, cmdTypeFromString } from "./CmdType";
 import { CommandExecutorEvents, TCommandExecutor } from "./CommandExecutor";
-import { CommandLineEvents, TCommandLine } from "./CommandLine";
-import { DialogManagerEvents, TDialogManager } from "./DialogManager";
+import {
+  DialogManagerEvents,
+  TDialogManager,
+  TDialogManagerApi,
+  TDirectoryEntry,
+  TDirectoryListing,
+  TTextFileResult,
+} from "./DialogManager";
 import {
   EditorCloseCallback,
   EditorManagerEvents,
@@ -19,7 +26,6 @@ import {
   TEditorManager,
 } from "./EditorManager";
 import { TFileRange } from "./FileRange";
-import JSONObject, { JSONValue } from "./JsonObject";
 import { TLaunchArg } from "./LaunchArg";
 import { PopoutParams } from "./PopoutParams";
 import { PublishCloseCallback, PublishManagerEvents, TPublisherConfig, TPublishManager } from "./PublishManager";
@@ -43,25 +49,30 @@ import { TRosMessageStruct } from "./TRosMessageStruct";
 import { TSystemInfo } from "./TSystemInfo";
 import { TTag } from "./TTag";
 
+export * from "@app-cli/shared";
+export * from "@app-settings/shared";
+export * from "@app-window/shared";
+
 export type {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
+  AutoUpdateUnsubscribe,
   AuUpdateAvailableCallback,
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
   CmdType,
   EditorCloseCallback,
   FileRangeCallback,
-  JSONObject,
-  JSONValue,
   PopoutParams,
   PublishCloseCallback,
   ServiceCloseCallback,
   SubscriberCloseCallback,
   TAutoUpdateManager,
   TCommandExecutor,
-  TCommandLine,
   TDialogManager,
+  TDialogManagerApi,
+  TDirectoryEntry,
+  TDirectoryListing,
   TEditorConfig,
   TEditorManager,
   TEnvEntry,
@@ -85,12 +96,12 @@ export type {
   TSystemInfo,
   TTag,
   TTerminalManager,
+  TTextFileResult,
 };
 export {
   AutoUpdateManagerEvents,
   CmdTypes,
   CommandExecutorEvents,
-  CommandLineEvents,
   cmdTypeFromString,
   DialogManagerEvents,
   EditorManagerEvents,

@@ -1,10 +1,10 @@
+import { useAppState } from "@app-settings/renderer";
 import { Divider, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useEffect, useRef, useState } from "react";
 import { emitCustomEvent, useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { CopyButton } from "@/renderer/components/UI";
-import { useAppState } from "@/renderer/hooks/useAppState";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosQos, TSubscriberEventExt } from "@/renderer/models";
 import { qosFromJson } from "@/renderer/models/RosQos";
 import { findIn } from "@/renderer/utils";
@@ -19,7 +19,7 @@ interface MessageFrameProps {
   initCollapsed?: (string | number)[];
 }
 
-export default function MessageFrame(props: MessageFrameProps): JSX.Element {
+export default function MessageFrame(props: MessageFrameProps): React.JSX.Element {
   const {
     event,
     domainId = 0,
@@ -28,7 +28,7 @@ export default function MessageFrame(props: MessageFrameProps): JSX.Element {
     initRootCollapsed = false,
     initCollapsed = ["stamp", "covariance"],
   } = props;
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const theme = useTheme();
 
   const isCtrlPressed = useRef(false);
   const [rootIsCollapsed, setRootIsCollapsed] = useState(initRootCollapsed);
@@ -112,14 +112,14 @@ export default function MessageFrame(props: MessageFrameProps): JSX.Element {
   return (
     <Stack key={`box-${event.key}`} direction="column">
       <Divider sx={{ borderStyle: "dashed" }} textAlign="left" flexItem>
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           {event.seq === undefined && (
-            <Typography fontStyle="italic" fontSize="0.8em" color="gray">
+            <Typography sx={{ color: theme.palette.neutral[7], fontStyle: "italic", fontSize: "0.8em" }}>
               {event.receivedIndex} --- {new Date(event.timestamp).toLocaleTimeString()}
             </Typography>
           )}
           {event.seq !== undefined && (
-            <Typography fontStyle="italic" fontSize="0.8em" color="gray">
+            <Typography sx={{ color: theme.palette.neutral[7], fontStyle: "italic", fontSize: "0.8em" }}>
               {event.seq} --- {new Date(event.timestamp).toLocaleTimeString()}
             </Typography>
           )}
@@ -138,7 +138,7 @@ export default function MessageFrame(props: MessageFrameProps): JSX.Element {
         <JsonView
           key={`${event.key}`}
           src={filterJson(event?.data, filter)}
-          dark={useDarkMode}
+          dark={theme.palette.mode === "dark"}
           theme="a11y"
           enableClipboard={false}
           ignoreLargeArray={false}

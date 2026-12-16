@@ -9,7 +9,7 @@ interface BoolInputProps {
   filterText?: string;
 }
 
-export default function BoolInput(props: BoolInputProps): JSX.Element {
+export default function BoolInput(props: BoolInputProps): React.JSX.Element {
   const { id, messageStruct, filterText = "" } = props;
   const [value, setValue] = useState<string | boolean>(messageStruct.is_array ? "" : false);
   const [isVisible, setVisible] = useState("");

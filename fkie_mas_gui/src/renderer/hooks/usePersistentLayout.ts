@@ -1,7 +1,8 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { useAppState } from "@app-settings/renderer";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { IJsonModel, Model } from "flexlayout-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-
 import {
   asBorderNode,
   asRowNode,
@@ -10,8 +11,6 @@ import {
   TJsonNode,
   TKeepTabFn,
 } from "@/renderer/components/layout/LayoutPersistance";
-import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 
 export type TUsePersistentLayoutOptions = {
   collection?: string;
@@ -52,7 +51,7 @@ export function usePersistentLayout(options: TUsePersistentLayoutOptions): TUseP
     hydrationTimeoutMs = 300,
   } = options;
 
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const { value: layoutJson, set: setLayoutJson } = useAppState<IJsonModel>(collection, stateKey, defaultLayout, {
     version,

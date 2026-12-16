@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/suspicious/noTemplateCurlyInString: same template as for typescript */
 import { Monaco } from "@monaco-editor/react";
 import { languages } from "monaco-editor";
 import { TFileRange } from "@/types/FileRange";
@@ -49,7 +50,11 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
       tag: "include",
       proposals: [
         ...all,
-        createProposal("file", 'file="$(find ${1:PACKAGE})${2:FILE_PATH}"', "Path to the launch file to be included"),
+        createProposal(
+          "file",
+          'file="$(find-pkg-share ${1:PACKAGE})${2:FILE_PATH}"',
+          "Path to the launch file to be included"
+        ),
       ],
     },
     {
@@ -87,7 +92,7 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
     },
     {
       tag: "unset_env",
-      proposals: [...all, value],
+      proposals: [...all, name],
     },
     {
       tag: "executable",
@@ -114,7 +119,7 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
         ...all,
         name,
         value,
-        createProposal("from", 'from="${1:TOPIC_NAME}"', "Path to the parameters file to be loaded"),
+        createProposal("from", 'from="${1:FILE_PATH}"', "Path to the parameters file to be loaded"),
         createProposal(
           "value-sep",
           'value-sep="${1:SEPARATOR}"',
@@ -158,6 +163,31 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
         ...all,
         name,
         createProposal("pkg", 'pkg="${1:PACKAGE}"', "Name of the package where the node is to be found"),
+        createProposal("plugin", 'plugin="${1:PLUGIN}"', "Plugin (class) name of the composable node"),
+        createProposal("namespace", 'namespace="${1:NAMESPACE}"', "Assigned namespace"),
+      ],
+    },
+    {
+      tag: "load_composable_node",
+      proposals: [...all, createProposal("target", 'target="${1:CONTAINER_NAME}"', "Name of the target container")],
+    },
+    { tag: "extra_arg", proposals: [name, value] },
+    { tag: "timer", proposals: [createProposal("period", 'period="${1:5}"', "Timer period in seconds")] },
+    {
+      tag: "node_container",
+      proposals: [
+        ...all,
+        name,
+        args,
+        launch_prefix,
+        output,
+        createProposal("pkg", 'pkg="${1:PACKAGE}"', "Name of the package where the node is to be found"),
+        createProposal("exec", 'exec="${1:NODE_EXECUTABLE_NAME}"', "Name of the node executable"),
+        createProposal(
+          "ros_args",
+          'ros_args="${1:ARGUMENTS}"',
+          "ROS-specific 'command-line' arguments for the ROS node"
+        ),
         createProposal("namespace", 'namespace="${1:NAMESPACE}"', "Assigned namespace"),
       ],
     },
@@ -222,9 +252,9 @@ export async function getTagProposals(
       "Add a new ROS parameter with value separator"
     ),
     createProposal(
-      "param yaml",
-      `${open}param from="$(find-pkg-share \${2:PACKAGE})/file.yaml" allow_substs="True" /${close}`,
-      "Add a new ROS parameter with value separator"
+      "param from",
+      `${open}param from="$(find-pkg-share \${1:PACKAGE})/" allow_substs="True" /${close}`,
+      "Add parameter from file"
     ),
     createProposal(
       "arg value",
@@ -238,7 +268,7 @@ export async function getTagProposals(
     ),
     createProposal(
       "include",
-      `${open}include file="$(find \${1:PACKAGE})/launch/\${2:FILE}" /${close}`,
+      `${open}include file="$(find-pkg-share \${1:PACKAGE})/launch/\${2:FILE}" /${close}`,
       "Add a new include statement"
     ),
     createProposal("group", `${open}group>\n  \n</group${close}`, "Add a new group statement"),
@@ -277,8 +307,8 @@ export async function getTagProposals(
     ),
     createProposal(
       "find-pkg-share",
-      "find-pkg-prefix ${1:PACKAGE})",
-      "Substituted by the share directory path of the given package. The share directory includes the package’s name, e.g. <prefix>/share/<pkg-name>. Forward and backwards slashes will be resolved to the local filesystem convention. Substitution will fail if the package cannot be found"
+      "find-pkg-share ${1:PACKAGE})",
+      "Substituted by the share directory path of the given package. The share directory includes the package's name, e.g. <prefix>/share/<pkg-name>. Forward and backwards slashes will be resolved to the local filesystem convention. Substitution will fail if the package cannot be found"
     ),
     createProposal(
       "find-exec",
@@ -297,7 +327,7 @@ export async function getTagProposals(
     ),
     createProposal(
       "env",
-      "env ${1:ENV_VAR} ${2:[DEFAULT_VALUE]})",
+      "env ${1:ENV_VAR} ${2:DEFAULT_VALUE})",
       "Substituted by the value of the given environment variable Substitution will fail if the variable is not set, unless a default value is provided"
     ),
     createProposal(

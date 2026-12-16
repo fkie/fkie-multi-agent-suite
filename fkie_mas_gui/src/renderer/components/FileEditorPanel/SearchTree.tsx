@@ -23,7 +23,7 @@ interface SearchTreeProps {
   searchTerm: string;
 }
 
-export default function SearchTree(props: SearchTreeProps): JSX.Element {
+export default function SearchTree(props: SearchTreeProps): React.JSX.Element {
   const { editorId, provider, rootFilePath, includedFiles, searchTerm = "" } = props;
 
   const monacoCtx = useMonacoContext();
@@ -113,7 +113,7 @@ export default function SearchTree(props: SearchTreeProps): JSX.Element {
   return (
     <Stack spacing="0.5em">
       {currentIndex < ownUriPaths.length && (
-        <Stack padding="0.5em" spacing="0.5em" direction="row" justifyItems="center" alignItems="center">
+        <Stack spacing="0.5em" direction="row" sx={{ padding: "0.5em", justifyItems: "center", alignItems: "center" }}>
           <Box sx={{ position: "relative", display: "inline-flex" }}>
             <CircularProgress size="1.2em" variant="determinate" value={progress} />
             <Box
@@ -130,7 +130,7 @@ export default function SearchTree(props: SearchTreeProps): JSX.Element {
             >
               <Tooltip title="stop searching" placement="bottom">
                 <IconButton
-                  color="primary"
+                  style={{ color: "primary" }}
                   onClick={() => {
                     setCurrentIndex(ownUriPaths.length);
                   }}

@@ -54,7 +54,7 @@ function preferredTarget(node: TabNode): string {
  */
 export function takeOutTab(model: Model, tabId: string): TMovableTab | undefined {
   const node = model.getNodeById(tabId) as TabNode | undefined;
-  if (!node || node.getType() !== "tab") return undefined;
+  if (node?.getType() !== "tab") return undefined;
 
   const tab: TMovableTab = {
     id: node.getId(),

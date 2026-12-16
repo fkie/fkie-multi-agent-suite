@@ -1,11 +1,32 @@
 [tool.ruff]
 line-length = 120
 target-version = "py310"
-extend-exclude = ["fkie_mas_gui"]
+extend-exclude = ["fkie_mas_gui", "build", "install", "log", "typings"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+preview = true
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
+ignore = [
+  "E501", # Line too long (the formatter handles line length)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/test/**" = ["B011"] # assert False is fine in tests
+
+[tool.ruff.lint.isort]
+# Adjust to the Python packages of this repository
+known-first-party = ["fkie_mas_pylib"]
 
 [tool.codespell]
-skip = "*.min.js,*.min.css,package-lock.json,./.git,./fkie_mas_gui/out,./fkie_mas_gui/dist"
-ignore-words-list = "iff,nd,childs,ba,te"
+skip = "*.min.js,*.min.css,*.pyi,package-lock.json,./.git,./fkie_mas_gui/out,./fkie_mas_gui/dist,./build,./install,./log,./typings"
+ignore-words-list = "iff,nd,childs,ba,te,respawn"
+
+[tool.basedpyright]
+pythonVersion = "3.10"
+# Explicit exclude replaces the defaults, so list them again
+exclude = ["**/node_modules", "**/__pycache__", "fkie_mas_gui", "build", "install", "log", ".codespellrc", "fkie_mas_sync"]
+typeCheckingMode = "recommended"
+# ROS 2 and local packages ship no type stubs
+reportMissingTypeStubs = "none"
+reportUnusedCallResult = "none"
+reportUnannotatedClassAttribute = "none"

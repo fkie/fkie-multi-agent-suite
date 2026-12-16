@@ -1,10 +1,12 @@
+import { ILoggingActions } from "@app-logger/renderer";
+import { ISettingsContext } from "@app-settings/renderer";
+import { JSONObject } from "@app-settings/shared";
 import { emitCustomEvent } from "react-custom-events";
 import {
   CmdType,
   CmdTypes,
   envEntryToExportStr,
   envEntryToStr,
-  JSONObject,
   TEnvEntry,
   TResult,
   TResultData,
@@ -12,8 +14,7 @@ import {
   TSystemInfo,
 } from "@/types";
 import { TResultParam } from "@/types/TResultParam";
-import { DEFAULT_BUG_TEXT, ILoggingContext } from "../context/LoggingContext";
-import { getDefaultPortFromRos, ISettingsContext } from "../context/SettingsContext";
+import { DEFAULT_BUG_TEXT } from "../context/LoggingProvider";
 import {
   ActionEvent,
   ActionGoalRequest,
@@ -61,6 +62,7 @@ import {
 } from "../models";
 import { parseDiagnostics } from "../models/Diagnostics";
 import { envFromSystemEnv } from "../models/ProviderLaunchConfiguration";
+import { getDefaultPortFromRos } from "../settings/definitions";
 import { delay, generateUniqueId } from "../utils";
 import ConnectionState from "./ConnectionState";
 import {
@@ -120,6 +122,14 @@ import WebsocketConnection from "./websocket/WebsocketConnection";
 export function generateProviderId(host: string, port: number, rosVersion: string, domainId: number) {
   const providerPort = port !== 0 ? port : getDefaultPortFromRos(WebsocketConnection.type, rosVersion, "", domainId);
   return `${host}:${providerPort}`;
+}
+
+/** Returns true for null/undefined, empty arrays and empty objects */
+function isEmptyMessage(msg: unknown): boolean {
+  if (msg === null || msg === undefined) return true;
+  if (Array.isArray(msg)) return msg.length === 0;
+  if (typeof msg === "object") return Object.keys(msg).length === 0;
+  return false;
 }
 
 type TProviderDaemonReady = {
@@ -268,6 +278,8 @@ export default class Provider implements IProvider {
   private activeActions: string[] = [];
 
   private activeIntrospections: string[] = [];
+  /** Cache of executables per package (stores the promise to avoid duplicated requests) */
+  private executablesCache = new Map<string, Promise<string[]>>();
 
   /** Timer to determine the delay to provider */
   private currentDelayTimer: NodeJS.Timeout | null = null;
@@ -290,8 +302,8 @@ export default class Provider implements IProvider {
    * @param logger - External logger
    */
   constructor(
-    private logCtxRef: React.MutableRefObject<ILoggingContext>,
-    private settingsCtxRef: React.MutableRefObject<ISettingsContext>,
+    private logCtxRef: React.RefObject<ILoggingActions>,
+    private settingsCtxRef: React.RefObject<ISettingsContext>,
     host: string,
     rosVersion: string,
     port: number = 0,
@@ -325,7 +337,7 @@ export default class Provider implements IProvider {
     this.id = generateProviderId(host, port, rosVersion, domainId);
   }
 
-  protected log(): ILoggingContext {
+  protected log(): ILoggingActions {
     return this.logCtxRef.current;
   }
 
@@ -523,7 +535,7 @@ export default class Provider implements IProvider {
       case CmdTypes.CMD:
       case CmdTypes.TERMINAL: {
         const prefix = this.createRosEnvExportPrefix(env);
-        result.cmd = cmd ? `${prefix} ${cmd}${KEEP_OPEN}` : `${prefix}; exec "\${SHELL:-/bin/bash}" -i`;
+        result.cmd = cmd ? `${prefix} ${cmd}${KEEP_OPEN}` : `${prefix} exec "\${SHELL:-/bin/bash}" -i`;
         result.displayCmd = cmd;
         break;
       }
@@ -607,15 +619,15 @@ export default class Provider implements IProvider {
       // this.connection.open();
     } else if (state === ConnectionState.STATES.SERVER_CONNECTED) {
       this.registerCallbacks()
-        .then(() => {
-          if (this.isAvailable()) {
+        .then((registered) => {
+          if (registered && this.isAvailable()) {
             this.setConnectionState(ConnectionState.STATES.SUBSCRIPTIONS_REGISTERED, "");
             return true;
           }
           return false;
         })
         .catch((error) => {
-          this.setConnectionState(ConnectionState.STATES.ERRORED, error);
+          this.setConnectionState(ConnectionState.STATES.ERRORED, `${error}`);
         });
     } else if (state === ConnectionState.STATES.SUBSCRIPTIONS_REGISTERED) {
       // wait until daemon.ready received
@@ -642,6 +654,7 @@ export default class Provider implements IProvider {
    * Close the connection to the websocket
    */
   public close: () => void = async () => {
+    this.stopDelayTimer();
     let closeError = "";
     await this.connection.close().catch((error) => {
       console.error("Provider: error when close:", error);
@@ -1134,6 +1147,7 @@ export default class Provider implements IProvider {
    * Get list of available packages using the uri 'ros.packages.get_list'
    */
   public getPackageList: (force: boolean) => Promise<RosPackage[]> = async (force) => {
+    if (force) this.executablesCache.clear();
     const comparePackages: (a: RosPackage, b: RosPackage) => number = (a, b) => {
       if (a.path < b.path) {
         return -1;
@@ -1176,6 +1190,30 @@ export default class Provider implements IProvider {
   };
 
   /**
+   * Get list of executables of a package using the uri 'ros.packages.get_executables'.
+   * The result is cached until the package list is forced to refresh or the connection is closed.
+   */
+  public getPackageExecutables: (pkg: string) => Promise<string[]> = async (pkg) => {
+    if (!pkg || !this.isAvailable()) return [];
+    const pending = this.executablesCache.get(pkg);
+    if (pending) return pending;
+
+    const request: Promise<string[]> = this.makeCall(URI.ROS_PACKAGES_GET_EXECUTABLES, [pkg], false).then(
+      (value: TResultData) => {
+        if (value.result) {
+          return Array.isArray(value.data) ? (value.data as string[]) : [];
+        }
+        this.log().error(`Provider [${this.id}]: Error at getPackageExecutables()`, `${value.message}`);
+        // do not cache failed requests
+        if (this.executablesCache.get(pkg) === request) this.executablesCache.delete(pkg);
+        return [];
+      }
+    );
+    this.executablesCache.set(pkg, request);
+    return request;
+  };
+
+  /**
    * Get list of files available for a given path
    *
    * @param path - Folder path to retrieve content from.
@@ -1202,6 +1240,26 @@ export default class Provider implements IProvider {
       return [];
     });
     return Promise.resolve(result);
+  };
+
+  /**
+   * Get the content of a single directory (not recursive) using the uri 'ros.path.get_list'.
+   * Used for completion, therefore no request lock and no error log for missing directories.
+   */
+  public getDirectoryList: (path: string) => Promise<PathItem[]> = async (path) => {
+    const result = await this.makeCall(URI.ROS_PATH_GET_LIST, [path, false], false).then((value: TResultData) => {
+      if (value.result) {
+        return ((value.data as PathItem[]) || []).map((p) => {
+          const pathItem = new PathItem(p.path, p.mtime, p.size, p.type, this.connection.host);
+          pathItem.providerId = this.id;
+          pathItem.providerName = this.name();
+          return pathItem;
+        });
+      }
+      this.log().debug(`Provider [${this.id}]: Can not list directory ${path}`, `${value.message}`);
+      return [];
+    });
+    return result;
   };
 
   /**
@@ -1559,12 +1617,12 @@ export default class Provider implements IProvider {
       });
       if (idxNode >= 0) {
         this.rosNodes[idxNode].cmdState = "none";
-        let oScr = this.rosNodes[idxNode].screens;
-        if (oScr === undefined) oScr = [];
-        const nScr = screen.screens ? screen.screens : [];
-        if (JSON.stringify(oScr.sort()) !== JSON.stringify(nScr.sort())) {
+        const oScr = this.rosNodes[idxNode].screens ?? [];
+        const nScr = screen.screens ?? [];
+        // compare sorted copies, do not mutate the original arrays
+        if (JSON.stringify([...oScr].sort()) !== JSON.stringify([...nScr].sort())) {
           nodesUpdated = true;
-          this.rosNodes[idxNode].screens = nScr;
+          this.rosNodes[idxNode].screens = [...nScr].sort();
         }
         if (nScr.length > 0) {
           if (this.rosNodes[idxNode].status === RosNodeStatus.INACTIVE) {
@@ -1953,9 +2011,7 @@ export default class Provider implements IProvider {
     this.log().debugInterface(URI.ROS_SUBSCRIBER_EVENT_PREFIX, msg, "", this.id);
 
     // ignore empty and duplicated messages
-    if (msg.length === 0) {
-      return;
-    }
+    if (isEmptyMessage(msg)) return;
 
     try {
       const msgParsed: SubscriberEvent = msg as unknown as SubscriberEvent;
@@ -1986,7 +2042,7 @@ export default class Provider implements IProvider {
         return parsed;
       }
       this.log().error(`Provider [${this.id}]: Error at startSubscriber()`, `${value.message}`);
-      return { result: result.result, message: value.message } as TResult;
+      return { result: false, message: value.message } as TResult;
     });
     if (result.result) {
       const cbTopic = this.generateSubscriberUri(request.topic);
@@ -1995,6 +2051,9 @@ export default class Provider implements IProvider {
         `Started subscriber node for '${request.topic} [${request.message_type}]' on '${this.name()}'`,
         ""
       );
+    } else {
+      // allow a new start attempt after a failure
+      this.echoTopics = this.echoTopics.filter((t) => t !== request.topic);
     }
     return Promise.resolve(result.result);
   };
@@ -2057,7 +2116,7 @@ export default class Provider implements IProvider {
    */
   private callbackNewActionEvent: (msg: JSONObject) => void = (msg) => {
     this.log().debugInterface(URI.ROS_ACTION_EVENT_FEEDBACK_PREFIX, msg, "", this.id);
-    if (msg.length === 0) return;
+    if (isEmptyMessage(msg)) return;
 
     try {
       const msgParsed: ActionEvent = msg as unknown as ActionEvent;
@@ -2152,7 +2211,7 @@ export default class Provider implements IProvider {
   };
 
   private callbackNewIntrospectionEvent: (msg: JSONObject) => void = (msg) => {
-    if (msg.length === 0) return;
+    if (isEmptyMessage(msg)) return;
     try {
       const parsed = msg as unknown as ActionIntrospectionEvent;
       emitCustomEvent(
@@ -2211,7 +2270,8 @@ export default class Provider implements IProvider {
   };
 
   private callbackNewServiceIntrospectionEvent = (msg: JSONObject) => {
-    if (msg.length === 0) return;
+    if (isEmptyMessage(msg)) return;
+
     try {
       const parsed = msg as unknown as ServiceIntrospectionEvent;
       emitCustomEvent(`EVENT_PROVIDER_SERVICE_INTROSPECTION_${parsed.service_name}`, { provider: this, event: parsed });
@@ -2682,7 +2742,16 @@ export default class Provider implements IProvider {
 
   /* Publisher handler */
 
+  /** Stops the timer which determines the delay to the provider */
+  private stopDelayTimer: () => void = () => {
+    if (this.currentDelayTimer) {
+      clearTimeout(this.currentDelayTimer);
+      this.currentDelayTimer = null;
+    }
+  };
+
   private updateTimeoutTimer: (timeout: number) => void = (timeout) => {
+    this.stopDelayTimer();
     this.currentDelayTimer = setTimeout(() => {
       this.currentDelay += timeout;
       emitCustomEvent(EVENT_PROVIDER_DELAY, new EventProviderDelay(this, this.currentDelay));
@@ -2695,10 +2764,8 @@ export default class Provider implements IProvider {
    */
   private callbackDaemonReady: (msg: JSONObject) => void = (msg) => {
     // this.log().debugInterface(URI.ROS_DAEMON_READY, msg, "", this.id);
-    if (this.currentDelayTimer) {
-      clearTimeout(this.currentDelayTimer);
-      this.currentDelayTimer = null;
-    }
+    this.stopDelayTimer();
+
     const msgObj = msg as unknown as TProviderDaemonReady;
     if (msgObj.status && !this.daemon) {
       this.updateDaemonInit();
@@ -3123,22 +3190,18 @@ export default class Provider implements IProvider {
     if (!this.isAvailable()) {
       return false;
     }
-    await this.connection
-      .closeSubscriptions()
-      .catch((error) => {
-        this.setConnectionState(ConnectionState.STATES.ERRORED, error);
-        return false;
-      })
-      .then(() => {
-        // await this.connection.connection.closeRegistrations();
-        this.log().info(`register callbacks for ${this.id}`, "");
-        for (const item of this.getCallbacks()) {
-          this.log().info(`  register callback for ${item.uri}`, "");
-          this.registerCallback(item.uri, item.callback);
-        }
-        return true;
-      });
-    return false;
+    try {
+      await this.connection.closeSubscriptions();
+    } catch (error) {
+      this.setConnectionState(ConnectionState.STATES.ERRORED, `${error}`);
+      return false;
+    }
+    this.log().info(`register callbacks for ${this.id}`, "");
+    for (const item of this.getCallbacks()) {
+      this.log().info(`  register callback for ${item.uri}`, "");
+      this.registerCallback(item.uri, item.callback);
+    }
+    return true;
   };
 
   /* Generic functions */
@@ -3168,6 +3231,10 @@ export default class Provider implements IProvider {
       const requestId = `${uri}-${generateUniqueId()}`;
       this.currentRequestRunningList.add(requestId);
       emitCustomEvent(EVENT_PROVIDER_ACTIVITY, new EventProviderActivity(this, true, requestId));
+      // release the lock only if this call has acquired it
+      const unlock = (): void => {
+        if (lockRequest) this.unlockRequest(uri);
+      };
       const callRequest: (
         _uri: string,
         _args: unknown[],
@@ -3186,20 +3253,27 @@ export default class Provider implements IProvider {
           });
           return r;
         } catch (err) {
-          if (`${err}`.includes("{")) {
-            const errorObj = JSON.parse(`${err}`);
-            if (errorObj.error?.includes("wamp.error.runtime_error")) {
-              // do not re-try on runtime errors
-              this.unlockRequest(uri);
-              return {
-                result: false,
-                message: `[${this.id}]: request to [${uri}] failed: ${err}`,
-                data: null,
-                error: "runtime_error",
-              } as TResultData;
+          const errText = `${err}`;
+          let errorCode = "";
+          if (errText.includes("{")) {
+            try {
+              errorCode = `${JSON.parse(errText)?.error ?? ""}`;
+            } catch {
+              // not a JSON text, handle it as a generic error
             }
-          } else if (err === "Connection is closed") {
-            this.unlockRequest(uri);
+          }
+          if (errorCode.includes("wamp.error.runtime_error")) {
+            // do not re-try on runtime errors
+            unlock();
+            return {
+              result: false,
+              message: `[${this.id}]: request to [${uri}] failed: ${err}`,
+              data: null,
+              error: "runtime_error",
+            } as TResultData;
+          }
+          if (errText === "Connection is closed") {
+            unlock();
             return {
               result: false,
               message: `[${this.id}]: request to [${uri}] failed: ${err}`,
@@ -3208,7 +3282,7 @@ export default class Provider implements IProvider {
             } as TResultData;
           }
           if (currentAttempt >= this.callAttempts) {
-            this.unlockRequest(uri);
+            unlock();
             return {
               result: false,
               message: `ws://${uri} [${this.id}]: max call attempts (${this.callAttempts}) reached!`,
@@ -3228,8 +3302,8 @@ export default class Provider implements IProvider {
       };
       this.log().debugInterface(uri, args as unknown as JSONObject, "request", this.id);
       const result = await callRequest(uri, args, undefined, timeout);
+      unlock();
       // const result = await this.connection.call(uri, args);
-      this.unlockRequest(uri);
       this.currentRequestRunningList.delete(requestId);
       if (this.currentRequestRunningList.size === 0) {
         emitCustomEvent(EVENT_PROVIDER_ACTIVITY, new EventProviderActivity(this, false, ""));
@@ -3239,12 +3313,15 @@ export default class Provider implements IProvider {
     };
 
   private onCloseConnection: (reason: string, details: string) => void = (_reason, details) => {
+    this.stopDelayTimer();
+
     if (this.connectionState !== ConnectionState.STATES.STARTING) {
       this.setConnectionState(ConnectionState.STATES.CLOSED, details);
       emitCustomEvent(EVENT_PROVIDER_ACTIVITY, new EventProviderActivity(this, false, ""));
     }
     // clear all activities
     this.currentRequestList.clear();
+    this.executablesCache.clear();
   };
 
   private onOpenConnection: () => void = () => {

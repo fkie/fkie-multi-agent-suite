@@ -12,13 +12,32 @@ export const RMW_SELECTIONS = [
   "rmw_zenoh_cpp",
 ] as const;
 
-export const ZENOH_SELECTIONS = ["local", "multicast", "remote"] as const;
+export const WS_SELECTIONS = [
+  "",
+  "~/ros/install/setup.bash",
+  "/opt/ros/jazzy/setup.bash",
+  "/opt/ros/lyrical/setup.bash",
+  "/opt/ros/default/setup.bash",
+] as const;
+
+export const ZENOH_SELECTIONS = [
+  "",
+  `ZENOH_CONFIG_OVERRIDE='mode="client";connect/endpoints=["tcp/0.0.0.0:7447"]'`,
+  "multicast",
+] as const;
+export const ZENOH_DAEMON_SELECTIONS = [
+  "",
+  `ZENOH_CONFIG_OVERRIDE='mode="router";connect/endpoints=["tcp/0.0.0.0:7447"]'`,
+] as const;
+
 export const CYCLONE_SELECTIONS = ["from file", "env"] as const;
 export const CYCLONE_MAX_PARTICIPANTS = ["default", "100", "80", "32"] as const;
 export const CYCLONE_ALLOW_MULTICAST = ["default", "false", "spdp", "asm", "ssm", "true"] as const;
 
+export type WsSelection = (typeof WS_SELECTIONS)[number];
 export type RmwSelection = (typeof RMW_SELECTIONS)[number];
 export type ZenohEnvSelection = (typeof ZENOH_SELECTIONS)[number] | string;
+export type ZenohDaemonEnvSelection = (typeof ZENOH_DAEMON_SELECTIONS)[number] | string;
 export type CycloneEnvSelection = (typeof CYCLONE_SELECTIONS)[number] | string;
 export type CycloneMaxParticipants = (typeof CYCLONE_MAX_PARTICIPANTS)[number] | string;
 export type CycloneAllowMulticast = (typeof CYCLONE_ALLOW_MULTICAST)[number];
@@ -51,6 +70,8 @@ export type TProviderLaunchParams = {
 
   networkId?: number; // deprecated
 
+  workspace: WsSelection;
+
   rmw: {
     current: RmwSelection;
     selected: RmwSelection;
@@ -63,6 +84,7 @@ export type TProviderLaunchParams = {
       overrideEnv: string;
       remoteHosts: string[];
       startDaemon: boolean;
+      overrideDaemonEnv: string;
     };
     fastrtps: {
       overrideEnv: string;
@@ -165,6 +187,7 @@ export default class ProviderLaunchConfiguration {
       type: "websocket",
       useSSL: false,
       rosVersion: "2",
+      workspace: "",
       rmw: {
         current: "RMW_IMPLEMENTATION",
         selected: "RMW_IMPLEMENTATION",
@@ -174,9 +197,10 @@ export default class ProviderLaunchConfiguration {
           allowMulticast: "spdp",
         },
         zenoh: {
-          overrideEnv: "local",
+          overrideEnv: "",
           remoteHosts: [],
           startDaemon: true,
+          overrideDaemonEnv: "",
         },
         fastrtps: {
           overrideEnv: "",
@@ -207,11 +231,12 @@ export default class ProviderLaunchConfiguration {
     const portNumber = this.params.terminal.port || 8681;
     const ttydPath = this.params.terminal.path || "ttyd";
     const ttydCmd = `${ttydPath} --writable --port ${portNumber} bash`;
+    const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
     let cmd = "";
     if (this.params.rosVersion === "1") {
-      cmd = `rosrun fkie_mas_daemon mas-remote-node.py --respawn --name=ttyd-${portNumber} --command=${ttydCmd} --pre_check_binary=true;`;
+      cmd = `${sourceWs}rosrun fkie_mas_daemon mas-remote-node.py --respawn --name=ttyd-${portNumber} --command=${ttydCmd} --pre_check_binary=true;`;
     } else if (this.params.rosVersion === "2") {
-      cmd = `ros2 run fkie_mas_daemon mas-remote-node.py --respawn --name=ttyd-${portNumber} --command=${ttydCmd} --pre_check_binary=true;`;
+      cmd = `${sourceWs}ros2 run fkie_mas_daemon mas-remote-node.py --respawn --name=ttyd-${portNumber} --command=${ttydCmd} --pre_check_binary=true;`;
     } else {
       return {
         result: false,
@@ -232,6 +257,7 @@ export default class ProviderLaunchConfiguration {
   /** Generate start command for a master discovery node */
   public masterDiscoveryStartCmd(): TResult {
     // Spawn a new Node Manager Master sync node
+    const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
     const hostSuffix = "{HOST}";
     let dName = this.params.rosVersion === "2" ? `discovery_${hostSuffix}` : "mas_discovery";
     if (this.params.rosVersion === "2") {
@@ -252,11 +278,11 @@ export default class ProviderLaunchConfiguration {
       const dGroup = this.params.discovery.group || "226.0.0.0";
       const dHeartbeat = this.params.discovery.heartbeatHz;
       const dRobotHosts = this.params.discovery.robotHosts ? `_robot_hosts:=[${this.params.discovery.robotHosts}]` : "";
-      cmdMasterDiscovery = `${ros1MasterUriPrefix}${this.domainPrefix()} rosrun fkie_mas_daemon mas-remote-node.py ${
+      cmdMasterDiscovery = `${sourceWs}${ros1MasterUriPrefix}${this.domainPrefix()} rosrun fkie_mas_daemon mas-remote-node.py ${
         this.params.respawn ? "--respawn" : ""
       } ${forceArg}${nameArg} --set_name=false --node_type=mas-discovery --package=fkie_mas_discovery _mcast_port:=${dPort} _mcast_group:=${dGroup} ${dRobotHosts} _heartbeat_hz:=${dHeartbeat}`;
     } else if (this.params.rosVersion === "2") {
-      cmdMasterDiscovery = `${this.getEnvPrefix()}ros2 run fkie_mas_daemon mas-remote-node.py ${
+      cmdMasterDiscovery = `${sourceWs}${this.getEnvPrefix()}ros2 run fkie_mas_daemon mas-remote-node.py ${
         this.params.respawn || this.params.discovery.respawn ? "--respawn" : ""
       } ${forceArg}${nameArg} --set_name=false --node_type=mas-discovery --package=fkie_mas_discovery`;
     } else {
@@ -281,6 +307,7 @@ export default class ProviderLaunchConfiguration {
   /** Generate start command for a master sync node */
   public masterSyncStartCmd(): TResult {
     if (this.params.rosVersion === "1") {
+      const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
       // Spawn a new Node Manager Master sync node
       const dName = "mas_sync";
       // uses ROS1 method
@@ -301,7 +328,7 @@ export default class ProviderLaunchConfiguration {
         this.params.respawn ? "--respawn" : ""
       } ${forceArg}${nameArg} --set_name=false --node_type=mas-sync --package=fkie_mas_sync ${doNotSyncParam} ${syncTopicsParam}`;
       // combine commands and execute
-      const cmd = `${cmdMasterSync}`;
+      const cmd = `${sourceWs}${cmdMasterSync}`;
       return { result: true, message: cmd } as TResult;
     }
     return {
@@ -312,6 +339,7 @@ export default class ProviderLaunchConfiguration {
 
   /** Generate start command for a Daemon Node */
   public daemonStartCmd(): TResult {
+    const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
     const hostSuffix = "{HOST}";
     let dName = this.params.rosVersion === "2" ? `daemon_${hostSuffix}` : "mas_daemon";
     if (this.params.rosVersion === "2") {
@@ -333,10 +361,10 @@ export default class ProviderLaunchConfiguration {
 
     if (this.params.rosVersion === "1") {
       const ros1MasterUriPrefix = this.toRos1MasterUriPrefix(this.params.ros1MasterUri);
-      cmdDaemon = `${ros1MasterUriPrefix}${this.domainPrefix()} rosrun ${cmdDaemon}`;
+      cmdDaemon = `${sourceWs}${ros1MasterUriPrefix}${this.domainPrefix()} rosrun ${cmdDaemon}`;
     } else if (this.params.rosVersion === "2") {
       const portStr = this.params.port > 0 ? ` --port ${this.params.port}` : "";
-      cmdDaemon = `${this.getEnvPrefix()}ros2 run ${cmdDaemon}${portStr}; `;
+      cmdDaemon = `${sourceWs}${this.getEnvPrefix()}ros2 run ${cmdDaemon}${portStr}; `;
     } else {
       return {
         result: false,
@@ -354,23 +382,18 @@ export default class ProviderLaunchConfiguration {
     if (!this.params.rmw.zenoh.startDaemon) {
       return { result: false, message: "" };
     }
-    if (
-      this.params.rmw.zenoh.overrideEnv !== "local" &&
-      this.params.rmw.zenoh.overrideEnv !== "remote" &&
-      ZENOH_SELECTIONS.includes(this.params.rmw.zenoh.overrideEnv as (typeof ZENOH_SELECTIONS)[number])
-    ) {
-      return { result: false, message: "" };
-    }
-    const env = this.params.rmw.zenoh.overrideEnv === "remote" ? this.getZenohRouterOverride() : "";
-    const cmd = `${env} ros2 run fkie_mas_daemon mas-remote-node.py --name='zenoh-daemon' --command='ros2 run rmw_zenoh_cpp rmw_zenohd'`;
+    const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
+    const env = this.getZenohRouterOverride();
+    const cmd = `${sourceWs}${env} ros2 run fkie_mas_daemon mas-remote-node.py --name='zenoh-daemon' --command='ros2 run rmw_zenoh_cpp rmw_zenohd'`;
     return { result: true, message: cmd } as TResult;
   }
 
   /** Generate start command for a Dynamic Reconfigure Node */
   public dynamicReconfigureClientCmd(nodeName: string, ros1MasterUri: string): TResult {
+    const sourceWs = this.params.workspace ? `source ${this.params.workspace} && ` : "";
     const nameArg = `--name=/dynamic_reconfigure${nodeName}`;
     const envArg = `ROS_MASTER_URI=${ros1MasterUri}`;
-    const cmd = `${envArg}${this.domainPrefix()} rosrun fkie_mas_daemon mas-remote-node.py ${nameArg} --node_type=dynamic-reconfigure.py --package=fkie_mas_daemon ${nodeName} `;
+    const cmd = `${sourceWs}${envArg}${this.domainPrefix()} rosrun fkie_mas_daemon mas-remote-node.py ${nameArg} --node_type=dynamic-reconfigure.py --package=fkie_mas_daemon ${nodeName} `;
     return { result: true, message: cmd } as TResult;
   }
 
@@ -481,17 +504,19 @@ export default class ProviderLaunchConfiguration {
     const zenohPort = 7448 + this.params.domainId || 0;
     let envParam = "";
     const ZENOH_CONFIG_OVERRIDE =
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: same template as for typescript
       'listen/endpoints=["tcp/0.0.0.0:0"];routing/peer/mode="linkstate";scouting/multicast/enabled=true;scouting/multicast/address="224.0.0.224:${ZENOH_PORT}";scouting/multicast/listen=true';
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: same template as for typescript
     envParam = `ZENOH_CONFIG_OVERRIDE=${ZENOH_CONFIG_OVERRIDE.replace("${ZENOH_PORT}", `${zenohPort}`)}`;
     return envParam;
   }
 
   public getZenohRouterOverride(): string {
-    if (this.params.rmw.current !== "rmw_zenoh_cpp" && this.params.rmw.zenoh.remoteHosts.length === 0) return "";
-    const remoteList = this.params.rmw.zenoh.remoteHosts.map((hostname) => {
-      return '"tcp/<REMOTE-IP>:7447"'.replace("<REMOTE-IP>", hostname);
-    });
-    return `ZENOH_CONFIG_OVERRIDE='mode="router";connect/endpoints=[${remoteList.join(",")}]'`;
+    const { current, zenoh } = this.params.rmw;
+
+    // Return empty if Zenoh is not used or no remote hosts are configured
+    if (current !== "rmw_zenoh_cpp") return "";
+    return zenoh.overrideDaemonEnv;
   }
 
   public getZenohNodeOverride(): string {

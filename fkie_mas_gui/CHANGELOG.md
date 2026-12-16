@@ -1,5 +1,106 @@
 # Changelog
 
+## 5.16.2 - 16.12.2026
+
+- refactor(zenoh): make override environment variable handling more flexible
+
+## 5.16.1 - 14.12.2026
+
+- [fkie_mas_daemon] fix: publish latched topics once instead of at 1 Hz
+- [fkie_mas_daemon] fix: publish octet fields correctly via ros2 topic pub
+- refactor(colors): replace hardcoded color constants with theme colors
+- feat(theme): add color editor dialog for themes
+
+## 5.16.0 - 14.12.2026
+
+- fix(updater): offer differing versions and drop stale update info
+- fix(renderer): fill window height in framed terminal windows
+- refactor(renderer): unify external window apps with shared hooks
+- refactor: extract the logger into src/lib/app-logger
+- refactor: extract command line handling into src/lib/app-cli
+- feat(app-settings): plugin parameters, history, slider and embeddable list
+- fix(terminal): find screen in new window and correct layout
+- fix: configure the libraries in bootstrap() so external windows work
+- refactor: extract theme handling into src/lib/app-theme
+- refactor: extract window state and window controls into src/lib/app-window
+- fix: mask secrets in logs, serve static files with root, return unsubscribe from preload
+- fix(app-settings): validate centrally, avoid lost updates and debounce races
+- refactor: move settings/state persistence to reusable src/lib/app-settings package
+
+## 5.15.0 - 11.12.2026
+
+- refactor(settings): replace per-param renderers with declarative widgets
+- docs(readme): environment variables and config files
+- feat(storage): replace IndexedDB with file-based settings and state
+- fix(layout): detect open tabs across all layouts and avoid border toggle
+- feat(run-node): show history entries vertically
+- feat(renderer): style custom title bar and add window frame
+- refactor(main): detach from terminal
+- feat(renderer): show app icon in custom title bar
+- fix(main): single instance lock
+- feat(titlebar): added frameless mode with own titlebar
+- fix: update tooltip of variable in open launch files editor after reload
+- feat: added tab run node without launch files
+- fix(editor): tooltip for values of variables in xml launch files
+- refactor: improved xml proposals/highlighter for ros2
+- feat: added path proposals
+- [fkie_mas_daemon] feat: added proposals for executables
+- style: updated number input in parameter panel
+- style: improve theme styling and appearance
+
+## 5.14.0 - 09.12.2026
+
+- refactor: centralize status colors in the MUI theme
+- style: improve theme styling and appearance
+- [fkie_mas_daemon] feat(launch): report current arguments of already loaded launch files
+- feat(gui): full reload of launch files with argument dialog on request and argument changes
+- [fkie_mas_pylib] feat(api): added request_loaded_args to LaunchFile interface and fix ruff warnings in launch interface
+- feat(update): allow installing MAS without sudo via su (root or other user)
+- fix(nodes): replace lifecycle context menu with overflow menu
+
+## 5.13.2 - 09.12.2026
+
+- fix(icons): remove desktopName to restore external window taskbar icon
+- fix(layout): tabs not opening in HOSTS mode and several panel issues
+
+## 5.13.1 - 07.12.2026
+
+- fix(theme): import of cosmic themes with same name but different filename
+
+## 5.13.0 - 07.12.2026
+
+- feat(theme): added support for cosmic .ron themes
+- feat(startup): add user defined source file to the start environment
+- chore(pre-commit): updated pre-commit and fixed warnings/errors
+- chore(deps): upgrade dependencies and adapt to their new APIs
+- [fkie_mas_pylib] fix(lyrical): renamed warn to warning
+- fix(logging): improved performance of the logger
+- fix: display topic data from topics with the same name across different domains
+
+## 5.12.1 - 17.11.2026
+
+- [fkie_mas_daemon, fkie_mas_discovery, fkie_mas_meta, fkie_mas_msgs, fkie_mas_pylib, fkie_mas_sync] fix: removed cmake_policy from CMakeLists.txt
+- [fkie_mas_daemon, fkie_mas_pylib] fix(SyntaxWarning): 'return' in a 'finally' block
+- feat: changed view of unassigned host entry
+- [fkie_mas_daemon] fix: logging warning messages in lyrical
+
+## 5.12.0 - 16.11.2026
+
+- fix(updater): fetch available versions
+- [fkie_mas_daemon] fix: defaults referring to other launch arguments
+- fix: use local monaco editor instead download it on startup
+- feat: added menu to start a new terminal for a host
+- fix: environment mit double ";"
+- [fkie_mas_daemon] fix(rosstate_jsonify): query container again after list_nodes timed out
+- [fkie_mas_daemon] fix(rosstate_jsonify): query containers again for components loaded later
+- [fkie_mas_daemon] fix(rosstate_servicer): rebuild node list after container children were queried
+- [fkie_mas_daemon] fix(ros_node): stop callbacks and destroy entities before rclpy shutdown
+- feat(HostTreeView): list nodes no daemon claims once under an unassigned group
+- [fkie_mas_daemon] feat(rosstate_jsonify): add MAS_NS_SCOPED_PID to match only processes in the own mount namespace
+- [fkie_mas_daemon] Fix type annotation
+- fix(deps): resolve security vulnerabilities via npm audit fix
+- fix(readme): install script path
+
 ## 5.11.4 - 30.09.2026
 
 - feat(ui): explain SIGTERM shutdown issue in "Multiple Screens" tooltip
@@ -1019,7 +1120,7 @@ Updated hostname detection for providers
 Changed: showRemoteNodes button removed; unconnected providers with remote nodes are now displayed
 Introduced MAS_CAPABILITY_GROUP environment variable
 Added proposal for MAS_CAPABILITY_GROUP in editor
-Fixed: change launch arguments using wheel in  a dialog with a lot of arguments
+Fixed: change launch arguments using wheel in a dialog with a lot of arguments
 Fixed: close on double ESC or onExit without saving editor changes
 Fixed: highlighting of the push-ros-namespace
 Fixed: detect changed files; return real paths for launch files

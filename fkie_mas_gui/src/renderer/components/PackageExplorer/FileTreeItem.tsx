@@ -3,8 +3,8 @@ import { blue } from "@mui/material/colors";
 import { treeItemClasses } from "@mui/x-tree-view";
 import { useRef, useState } from "react";
 import { FileIcon } from "react-file-icon";
-import { LAUNCH_FILE_EXTENSIONS } from "@/renderer/context/SettingsContext";
 import { getFileExtension, PathItem } from "@/renderer/models";
+import { LAUNCH_FILE_EXTENSIONS } from "@/renderer/settings/definitions";
 import StyledTreeItem from "../PackageExplorer/StyledTreeItem";
 import CopyButton from "../UI/CopyButton";
 import defaultFileIconStyles from "./FileIconDefaultStyles";
@@ -17,7 +17,7 @@ interface PackageItemTreeProps {
   onDoubleClick?: (labelText: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function FileTreeItem(props: PackageItemTreeProps): JSX.Element {
+export default function FileTreeItem(props: PackageItemTreeProps): React.JSX.Element {
   const { itemId, file, showPackage = false, onClick = () => {}, onDoubleClick = () => {} } = props;
 
   const fileExtension = getFileExtension(file.name as string);

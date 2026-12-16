@@ -15,7 +15,7 @@ interface OverflowMenuProviderProps {
   onClick: (type: EMenuProvider, providerName: string, providerId: string) => void;
 }
 
-export default function OverflowMenuProvider(props: OverflowMenuProviderProps): JSX.Element {
+export default function OverflowMenuProvider(props: OverflowMenuProviderProps): React.JSX.Element {
   const { providerName, providerId, onClick } = props;
   const createMenu = useMemo(() => {
     return (

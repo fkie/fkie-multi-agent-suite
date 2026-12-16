@@ -1,13 +1,15 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { SearchBar, useAppState, useSetting } from "@app-settings/renderer";
 import CancelIcon from "@mui/icons-material/Cancel";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditNoteIcon from "@mui/icons-material/EditNote";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import PlaylistRemoveIcon from "@mui/icons-material/PlaylistRemove";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined";
 import SendIcon from "@mui/icons-material/Send";
 import StarIcon from "@mui/icons-material/Star";
-import StarOutlineIcon from "@mui/icons-material/StarOutline";
+import StarOutlinedIcon from "@mui/icons-material/StarOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import {
   Alert,
@@ -28,17 +30,13 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
-
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import { EventProviderActionEvent } from "@/renderer/providers/events";
@@ -68,11 +66,11 @@ interface ActionPanelProps {
   providerId: string;
 }
 
-export default function ActionPanel(props: ActionPanelProps): JSX.Element {
+export default function ActionPanel(props: ActionPanelProps): React.JSX.Element {
   const { showOptions, actionName, actionType: defaultActionType = "", providerId } = props;
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const [actionType, setActionType] = useState(defaultActionType);
   const [actionStatus, setActionStatus] = useState<ActionStatus>("idle");
@@ -95,9 +93,8 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [targetNodeName, setTargetNodeName] = useState<string>("");
 
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   // Goal history via useMsgHistory
   const goalTypeKey = actionType ? `${actionType}_Goal` : `action_goal:${actionName}`;
@@ -177,6 +174,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
     return node?.name || "";
   }, [provider, actionName]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: provider is a trigger
   useEffect(() => {
     setTargetNodeName(resolveTargetNodeName());
   }, [resolveTargetNodeName, provider]);
@@ -184,19 +182,16 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
   useEffect(() => {
     if (!goalStruct) return;
     onUpdateInputElements(searchTerm);
-  }, [goalStruct]);
+  }, [goalStruct, searchTerm, onUpdateInputElements]);
 
   useEffect(() => {
     onUpdateInputElements(searchTerm);
-  }, [searchTerm]);
+  }, [searchTerm, onUpdateInputElements]);
 
   // Load from history
-  const fromHistory = useCallback(
-    (entry: TMsgHistoryEntry) => {
-      setGoalStruct(structuredClone(entry.data));
-    },
-    [setGoalStruct]
-  );
+  const fromHistory = useCallback((entry: TMsgHistoryEntry) => {
+    setGoalStruct(structuredClone(entry.data));
+  }, []);
 
   // Save to history
   const updateGoalHistory = useCallback(() => {
@@ -218,10 +213,10 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
 
   // Copy goal to clipboard
   const onCopyToClipboard = useCallback(() => {
-    const json = goalStruct ? rosMessageStructToString(goalStruct, false, false) : "{}";
+    const json = goalStruct ? rosMessageStructToString(goalStruct, false, false, true) : "{}";
     navigator.clipboard.writeText(`${actionName} ${actionType} "${json}"`);
     logCtx.success("Action goal copied to clipboard!", "", "action goal copied");
-  }, [goalStruct, actionName, actionType]);
+  }, [goalStruct, actionName, actionType, logCtx.success]);
 
   // Listen for feedback events
   useCustomEventListener(
@@ -313,7 +308,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
       logCtx.warn(`Failed to cancel action: ${result.message}`, "");
     }
     setIsSubmitting(false);
-  }, [provider, actionName]);
+  }, [provider, actionName, logCtx.warn]);
 
   // Clear feedback
   const clearFeedback = useCallback(() => {
@@ -351,14 +346,13 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
         borderTopStyle: "solid",
         borderTopColor: rosCtx.providerColor(provider.id),
         borderTopWidth: "0.3em",
-        backgroundColor,
       };
     }
-    return { flexGrow: 1, backgroundColor };
-  }, [provider, backgroundColor, colorizeHosts]);
+    return { flexGrow: 1 };
+  }, [provider, colorizeHosts, rosCtx.providerColor]);
 
   // History button
-  function createHistoryButton(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryButton(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Tooltip key={`history-button-${entry.id}`} title={entry.name || entry.id} placement="bottom" disableInteractive>
         <Button
@@ -376,7 +370,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
   }
 
   // History edit item
-  function createHistoryEditItem(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryEditItem(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Stack key={`history-edit-item-${entry.id}`} direction="row" spacing="0.5em">
         <Tooltip title="favorite entries are not automatically deleted" placement="bottom" disableInteractive>
@@ -387,7 +381,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
             }}
             size="small"
           >
-            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlineIcon />}
+            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlinedIcon />}
           </IconButton>
         </Tooltip>
         <TextField
@@ -408,7 +402,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
           }}
           size="small"
         >
-          <RemoveCircleOutlineIcon />
+          <RemoveCircleOutlinedIcon />
         </IconButton>
       </Stack>
     );
@@ -419,17 +413,17 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
     return (
       <Paper elevation={2} sx={{ p: 1 }}>
         <Stack spacing={0.5}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Typography variant="subtitle2" fontWeight="bold">
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
               Result
             </Typography>
             <Chip label={resultEvent.status} color={statusColor} size="small" />
-            <Typography variant="caption" color="grey">
+            <Typography variant="caption" sx={{ color: "grey" }}>
               {new Date(resultEvent.timestamp).toLocaleTimeString()}
             </Typography>
           </Stack>
           {resultEvent.message && (
-            <Typography variant="body2" color="error">
+            <Typography variant="body2" sx={{ color: "error" }}>
               {resultEvent.message}
             </Typography>
           )}
@@ -452,13 +446,13 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
     if (feedbackHistory.length === 0) return null;
     return (
       <Stack spacing={0.5}>
-        <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <ExpandMoreIcon
             style={{ transform: showFeedbackDetails ? "" : "rotate(-90deg)", cursor: "pointer" }}
             fontSize="small"
             onClick={() => setShowFeedbackDetails((prev) => !prev)}
           />
-          <Typography variant="subtitle2" fontWeight="bold">
+          <Typography variant="subtitle2" sx={{ fontWeight: "bold" }}>
             Feedback ({feedbackHistory.length})
           </Typography>
           <Tooltip title="Clear feedback" placement="bottom" disableInteractive>
@@ -470,7 +464,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
             <Select
               size="small"
               value={maxFeedbackCount.toString()}
-              onChange={(e) => setMaxFeedbackCount(Number.parseInt(e.target.value))}
+              onChange={(e) => setMaxFeedbackCount(Number.parseInt(e.target.value, 10))}
               sx={{ fontSize: "0.7em", minWidth: 50 }}
             >
               {[10, 25, 50, 100, 200].map((v) => (
@@ -485,8 +479,8 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
           <Stack spacing={0.5} sx={{ maxHeight: "300px", overflow: "auto" }}>
             {feedbackHistory.map((fb) => (
               <Paper key={fb.key} elevation={1} sx={{ p: 0.5 }}>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="caption" color="grey">
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <Typography variant="caption" sx={{ color: "grey" }}>
                     #{fb.receivedIndex} {new Date(fb.timestamp).toLocaleTimeString()}
                   </Typography>
                   <Chip label={fb.status} size="small" color="primary" variant="outlined" />
@@ -507,11 +501,11 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
         )}
       </Stack>
     );
-  }, [feedbackHistory, showFeedbackDetails, maxFeedbackCount, useDarkMode]);
+  }, [feedbackHistory, showFeedbackDetails, maxFeedbackCount, useDarkMode, clearFeedback, setMaxFeedbackCount]);
 
   return (
-    <Box height="100%" overflow="auto" alignItems="center" sx={getHostStyle()}>
-      <Stack spacing={1} margin={1}>
+    <Box style={{ height: "100%", overflow: "auto", alignItems: "center" }} sx={getHostStyle()}>
+      <Stack spacing={1} sx={{ margin: 1 }}>
         {/* Search bar for goal fields */}
         {showOptions && goalStruct && (goalStruct.def || []).length > 0 && (
           <SearchBar
@@ -521,38 +515,28 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
           />
         )}{" "}
         {/* Header */}
-        <Stack direction="column" alignItems="left" spacing={0.3}>
-          <Stack direction="row" alignItems="center" spacing={1}>
+        <Stack direction="column" spacing={0.3} sx={{ alignItems: "left" }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <Chip
               label={actionStatus}
-              color={statusColor}
               size="small"
               variant="outlined"
+              color={statusColor}
               sx={{ alignSelf: "flex-start" }}
             />
-            <Typography fontWeight="bold" flexGrow={1}>
-              {actionName}
-            </Typography>
-            <Typography color="grey" fontSize="0.8em">
-              {provider?.name()}
-            </Typography>
+            <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>{actionName}</Typography>
+            <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>
-          <Typography color="grey" fontSize="0.8em">
-            {actionType || "detecting type..."}
-          </Typography>
-          {targetNodeName && (
-            <Typography color="grey" fontSize="0.8em">
-              node: {targetNodeName}
-            </Typography>
-          )}
+          <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{actionType || "detecting type..."}</Typography>
+          {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
         </Stack>
         {/* Goal History */}
         {goalHistory.length > 0 && (
-          <Stack direction="column" spacing={1} alignItems="left">
+          <Stack direction="column" spacing={1} sx={{ alignItems: "left" }}>
             <ButtonGroup sx={{ maxHeight: "24px" }}>
               <Tooltip title="edit history">
                 <Button
-                  color="success"
+                  color="primary"
                   onClick={(event) => {
                     setGoalStruct(structuredClone(goalStructOrg));
                     setHistoryEditMode((prev) => !prev);
@@ -566,8 +550,8 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
               {goalHistory.map((entry) => createHistoryButton(entry))}
             </ButtonGroup>
             {historyEditMode && (
-              <Stack direction="column" alignContent="start">
-                <Stack direction="row" alignContent="start">
+              <Stack direction="column" sx={{ alignItems: "start" }}>
+                <Stack direction="row" sx={{ alignItems: "start" }}>
                   <Slider
                     aria-label="Max history length"
                     value={maxHistoryLength}
@@ -604,7 +588,7 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
         {/* Action buttons */}
         <Box>
           {isSubmitting ? (
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
               <CircularProgress size="1em" />
               <Typography variant="body2">
                 {`Sending goal: ${rosMessageStructToString(goalStruct, false, false)}`}
@@ -616,11 +600,11 @@ export default function ActionPanel(props: ActionPanelProps): JSX.Element {
               </Tooltip>
             </Stack>
           ) : (
-            <Stack direction="row" spacing="0.5em" alignItems="center">
+            <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center" }}>
               <Button
                 type="submit"
-                variant="contained"
-                color="success"
+                variant="outlined"
+                color="primary"
                 onClick={handleSendGoal}
                 disabled={!goalStruct?.type || isActive}
                 startIcon={<SendIcon />}

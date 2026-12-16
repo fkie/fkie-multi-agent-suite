@@ -1,6 +1,5 @@
 #!/bin/bash
 set -e
 
-#source "$ROS_WS/install/setup.bash"
-source "/opt/ros/jazzy/setup.bash"
+source "$ROS_PATH/setup.bash"
 exec "$@"

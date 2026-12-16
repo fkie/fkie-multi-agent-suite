@@ -1,20 +1,23 @@
 import { BrowserWindow, ipcMain } from "electron";
 import log from "electron-log";
 import { autoUpdater } from "electron-updater";
-import {
-  AuCheckingForUpdateCallback,
-  AuDownloadProgressCallback,
-  AutoUpdateManagerEvents,
-  AuUpdateAvailableCallback,
-  AuUpdateDownloadedCallback,
-  AuUpdateErrorCallback,
-  TAutoUpdateManager,
-} from "@/types";
+import { AutoUpdateManagerEvents, TAutoUpdateManager } from "@/types";
 
 /**
  * Class AutoUpdateManager: Handles autoUpdate of the app
  */
-export default class AutoUpdateManager implements TAutoUpdateManager {
+export default class AutoUpdateManager
+  implements
+    Omit<
+      TAutoUpdateManager,
+      | "onCheckingForUpdate"
+      | "onUpdateAvailable"
+      | "onUpdateNotAvailable"
+      | "onDownloadProgress"
+      | "onUpdateDownloaded"
+      | "onUpdateError"
+    >
+{
   isChecking: boolean = false;
   mainWindow: BrowserWindow | null = null;
 
@@ -40,25 +43,6 @@ export default class AutoUpdateManager implements TAutoUpdateManager {
 
   isAppImage: () => Promise<boolean> = () => {
     return Promise.resolve(process.env.APPIMAGE !== undefined);
-  };
-
-  onCheckingForUpdate: (callback: AuCheckingForUpdateCallback) => void = () => {
-    // implemented in preload script
-  };
-  onUpdateAvailable: (callback: AuUpdateAvailableCallback) => void = () => {
-    // implemented in preload script
-  };
-  onUpdateNotAvailable: (callback: AuUpdateAvailableCallback) => void = () => {
-    // implemented in preload script
-  };
-  onDownloadProgress: (callback: AuDownloadProgressCallback) => void = () => {
-    // implemented in preload script
-  };
-  onUpdateDownloaded: (callback: AuUpdateDownloadedCallback) => void = () => {
-    // implemented in preload script
-  };
-  onUpdateError: (callback: AuUpdateErrorCallback) => void = () => {
-    // implemented in preload script
   };
 
   checkForUpdate = async (): Promise<void> => {

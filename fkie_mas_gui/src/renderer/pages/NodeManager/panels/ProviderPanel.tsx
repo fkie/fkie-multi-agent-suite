@@ -1,3 +1,6 @@
+import { useCliArgs } from "@app-cli/renderer";
+import { SearchBar, useAppState, useSetting } from "@app-settings/renderer";
+import { getChromeColor } from "@app-theme/renderer";
 import AddIcon from "@mui/icons-material/Add";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -18,34 +21,28 @@ import {
 } from "@mui/material";
 import MuiAccordion, { AccordionProps } from "@mui/material/Accordion";
 import MuiAccordionDetails from "@mui/material/AccordionDetails";
-import MuiAccordionSummary from "@mui/material/AccordionSummary";
+import MuiAccordionSummary, { AccordionSummaryProps } from "@mui/material/AccordionSummary";
 import { styled } from "@mui/material/styles";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
 import { LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import ConfirmModal from "@/renderer/components/SelectionModal/ConfirmModal";
 import { DraggablePaper } from "@/renderer/components/UI";
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
-import { useAppState } from "@/renderer/hooks/useAppState";
-import { useCliArgs } from "@/renderer/hooks/useCliArgs";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { ProviderLaunchConfiguration } from "@/renderer/models";
 import { RmwSelection, TProviderLaunchParams, ZenohEnvSelection } from "@/renderer/models/ProviderLaunchConfiguration";
 import { EVENT_PROVIDER_STATE } from "@/renderer/providers/eventTypes";
 import Provider, { generateProviderId } from "@/renderer/providers/Provider";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 import { isElectron } from "@/renderer/utils/popout";
 import { emitOpenComponent } from "../../../components/layout/events";
 import ProviderPanelRow from "./ProviderPanelRow";
 import ProviderPanelRowCfg from "./ProviderPanelRowCfg";
 
 const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
-  ({ theme }) => ({
+  () => ({
     border: "none",
-    backgroundColor: theme.palette.mode === "dark" ? "rgba(0, 0, 0, .00)" : "rgba(255, 255, 255, .00)",
     ".MuiAccordionSummary-content": { margin: 0 },
     "&:before": {
       display: "none",
@@ -54,12 +51,12 @@ const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutt
   })
 );
 
-const AccordionSummary = styled(MuiAccordionSummary)(({ theme }) => ({
+const AccordionSummary = styled((props: AccordionSummaryProps) => <MuiAccordionSummary {...props} />)(({ theme }) => ({
   paddingTop: 0,
   margin: 0,
   minHeight: 26,
-  borderTop: "1px solid rgba(0, 0, 0, .125)",
-  background: theme.palette.background.default,
+  // borderTop: "1px solid rgba(0, 0, 0, .125)",
+  backgroundColor: getChromeColor(theme, theme.palette.background.default),
 }));
 
 const AccordionDetails = styled(MuiAccordionDetails)(() => ({
@@ -67,7 +64,7 @@ const AccordionDetails = styled(MuiAccordionDetails)(() => ({
   // borderTop: '1px solid rgba(0, 0, 0, .125)',
 }));
 
-export default function ProviderPanel(): JSX.Element {
+export default function ProviderPanel(): React.JSX.Element {
   const rosCtx = useRosContext();
   const cliCtx = useCliArgs();
   const [expandedProviderCfg, setExpandedProviderCfg] = useState(true);
@@ -76,7 +73,6 @@ export default function ProviderPanel(): JSX.Element {
   const [noRosVersion, setNoRosVersion] = useState(false);
   const [providerRowsFiltered, setProviderRowsFiltered] = useState<Provider[]>([]);
   const [filterText, setFilterText] = useState("");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
   const { value: startConfigurations } = useAppState<TProviderLaunchParams[]>("hosts", "configurations", [], {
@@ -120,11 +116,13 @@ export default function ProviderPanel(): JSX.Element {
             overrideZenoEnv: ZenohEnvSelection;
             remoteZenohHost: string;
             startZenohDaemon: boolean;
+            overrideDaemonEnv: string;
           };
           cfg.rmw.zenoh = {
             overrideEnv: rmw.overrideZenoEnv,
             remoteHosts: rmw.remoteZenohHost ? [rmw.remoteZenohHost] : [],
             startDaemon: rmw.startZenohDaemon,
+            overrideDaemonEnv: rmw.overrideDaemonEnv,
           };
         }
         if (!cfg.rmw.zenoh.remoteHosts) {
@@ -163,7 +161,7 @@ export default function ProviderPanel(): JSX.Element {
     if (isElectron() && cliCtx.getArgument("headless") && !doStart) return;
     const doJoinWs = (cliCtx.getArgument("join-ws") as string).split(",");
     if (doStart || doJoin) {
-      const rosDomainId = Number.parseInt(`${cliCtx.getArgument("ros-domain-id") || rosCtx.rosInfo?.domainId}`);
+      const rosDomainId = Number.parseInt(`${cliCtx.getArgument("ros-domain-id") || rosCtx.rosInfo?.domainId}`, 10);
       const rosVersion = (cliCtx.getArgument("ros-version") as string) || rosCtx.rosInfo?.version;
       let rmwImplementation: string | undefined = cliCtx.getArgument("rmw-implementation") as string;
       if (!rmwImplementation || rmwImplementation === "RMW_IMPLEMENTATION") {
@@ -206,7 +204,7 @@ export default function ProviderPanel(): JSX.Element {
 
     for (const ws of doJoinWs) {
       const [host, portStr] = ws.split(":");
-      const port = Number.parseInt(portStr);
+      const port = Number.parseInt(portStr, 10);
       if (host && port) {
         const config = new ProviderLaunchConfiguration();
         config.params.host = host;
@@ -244,7 +242,7 @@ export default function ProviderPanel(): JSX.Element {
                 if (match?.[1]) {
                   domainId = Number.parseInt(match[1], 10);
                 } else {
-                  domainId = Number.parseInt(rosCtx.rosInfo?.domainId || "0");
+                  domainId = Number.parseInt(rosCtx.rosInfo?.domainId || "0", 10);
                 }
               }
               console.log(`found running mas-daemon with domain id ${domainId}`);
@@ -401,14 +399,8 @@ export default function ProviderPanel(): JSX.Element {
   }, [showStartConfigurations, rosCtx]);
 
   return (
-    <Stack
-      spacing={1}
-      height="100%"
-      // width="100%"
-      // overflow="auto"
-      style={{ backgroundColor: backgroundColor }}
-    >
-      <Stack direction="row" spacing={0.5} alignItems="center">
+    <Stack spacing={1} sx={{ height: "100%" }}>
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
         {buttonLocation === BUTTON_LOCATIONS.LEFT && createReloadButton}
         <SearchBar
           onSearch={(value) => {
@@ -458,7 +450,7 @@ export default function ProviderPanel(): JSX.Element {
         }}
         sx={{ pl: 0, padding: 0 }}
       >
-        <Stack direction="row" alignItems="center" spacing="0.3em" flexGrow={1} minWidth={0}>
+        <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center", flexGrow: 1, minWidth: 0 }}>
           <AccordionSummary
             // disabled={!startSystemNodes}
             expandIcon={<ExpandMoreIcon />}
@@ -475,7 +467,7 @@ export default function ProviderPanel(): JSX.Element {
               },
             }}
           >
-            <Stack direction="row" alignItems="center" spacing="0.3em" flexGrow={1} minWidth={0}>
+            <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center", flexGrow: 1, minWidth: 0 }}>
               <SettingsOutlinedIcon fontSize="inherit" />
               <Typography
                 variant="subtitle1"
@@ -511,7 +503,7 @@ export default function ProviderPanel(): JSX.Element {
           </Stack>
         </AccordionDetails>
       </AccordionAdv>
-      <Stack flexGrow={1}>{createProviderTable}</Stack>
+      <Stack sx={{ flexGrow: 1 }}>{createProviderTable}</Stack>
       <Dialog
         key="start-cfg-hint-dialog"
         open={openHintDialog}
@@ -534,13 +526,13 @@ export default function ProviderPanel(): JSX.Element {
         </DialogContent>
 
         <DialogActions>
-          <Button color="primary" onClick={() => setOpenHintDialog(false)}>
+          <Button color="secondary" onClick={() => setOpenHintDialog(false)}>
             Cancel
           </Button>
 
           <Button
             autoFocus
-            color="success"
+            color="primary"
             onClick={() => {
               const launchCfg = new ProviderLaunchConfiguration();
               editLaunchConfiguration(launchCfg, "New start configuration");

@@ -1,3 +1,4 @@
+import { useAppState, useSetting } from "@app-settings/renderer";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import PlaylistRemoveIcon from "@mui/icons-material/PlaylistRemove";
 import StopIcon from "@mui/icons-material/Stop";
@@ -18,14 +19,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import JsonView from "react18-json-view";
 import { v4 as uuid } from "uuid";
-
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { Provider } from "@/renderer/providers";
 import { EVENT_PROVIDER_ROS_TOPICS } from "@/renderer/providers/eventTypes";
 
@@ -70,7 +69,7 @@ const eventColor: Record<string, "info" | "success" | "default"> = {
   RESPONSE_RECEIVED: "success",
 };
 
-export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPanelProps): JSX.Element {
+export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPanelProps): React.JSX.Element {
   const { serviceName, serviceType, providerId } = props;
   const rosCtx = useRosContext();
 
@@ -87,9 +86,8 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
   const [paramAvailable, setParamAvailable] = useState<boolean>(false);
   const [isConfiguring, setIsConfiguring] = useState(false);
 
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   useEffect(() => {
     const p = rosCtx.getProviderById(providerId);
@@ -122,10 +120,14 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
     }
   }, [provider, targetNodeName]);
 
-  const introspectionAvailable = useMemo(() => {
-    loadIntrospectionConfig();
-    return provider?.hasServiceIntrospection(serviceName) ?? false;
-  }, [provider, serviceName, topicsUpdated, loadIntrospectionConfig]);
+  useEffect(() => {
+    void loadIntrospectionConfig();
+  }, [loadIntrospectionConfig, topicsUpdated]);
+
+  const introspectionAvailable = useMemo(
+    () => provider?.hasServiceIntrospection(serviceName) ?? false,
+    [provider, serviceName, topicsUpdated]
+  );
 
   useCustomEventListener(EVENT_PROVIDER_ROS_TOPICS, () => {
     setTopicsUpdated();
@@ -138,11 +140,10 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
         borderTopStyle: "solid",
         borderTopColor: rosCtx.providerColor(providerId),
         borderTopWidth: "0.3em",
-        backgroundColor,
       };
     }
-    return { flexGrow: 1, backgroundColor };
-  }, [providerId, colorizeHosts, backgroundColor, rosCtx]);
+    return { flexGrow: 1 };
+  }, [providerId, colorizeHosts, rosCtx]);
 
   const getIntrospectionTopic = useCallback((): string => {
     return `${serviceName}/_service_event`;
@@ -253,36 +254,26 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={getHostStyle()}>
-      <Stack height="100%" spacing={1} marginLeft={1} marginRight={1} marginBottom={1}>
+    <Box sx={{ height: "100%", overflow: "hidden" }} style={getHostStyle()}>
+      <Stack spacing={1} sx={{ height: "100%", marginLeft: 1, marginRight: 1, marginBottom: 1 }}>
         <Stack spacing={0.3}>
-          <Stack direction="row" alignItems="center" spacing={1} paddingTop={1}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: "center", paddingTop: 1 }}>
             <Chip
               label={monitoring ? "monitoring" : isStarting ? "starting" : "stopped"}
               color={monitoring ? "success" : isStarting ? "info" : "default"}
               size="small"
               variant="outlined"
             />
-            <Typography fontWeight="bold" flexGrow={1}>
-              {serviceName}
-            </Typography>
-            <Typography color="grey" fontSize="0.8em">
-              {provider?.name()}
-            </Typography>
+            <Typography sx={{ flexGrow: 1, fontWeight: "bold" }}>{serviceName}</Typography>
+            <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>
 
-          <Typography color="grey" fontSize="0.8em">
-            {serviceType || "detecting type..."}
-          </Typography>
+          <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{serviceType || "detecting type..."}</Typography>
 
-          {targetNodeName && (
-            <Typography color="grey" fontSize="0.8em">
-              node: {targetNodeName}
-            </Typography>
-          )}
+          {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
         </Stack>
 
-        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
           {monitoring ? (
             <Button variant="outlined" color="warning" size="small" startIcon={<StopIcon />} onClick={stopMonitoring}>
               Stop
@@ -310,8 +301,8 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
             >
               <span>
                 <Button
-                  variant="contained"
-                  color="success"
+                  variant="outlined"
+                  color="primary"
                   size="small"
                   startIcon={<PlayArrowIcon />}
                   onClick={startMonitoring}
@@ -372,7 +363,7 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
           <Select
             size="small"
             value={maxCount.toString()}
-            onChange={(e) => setMaxCount(Number.parseInt(e.target.value))}
+            onChange={(e) => setMaxCount(Number.parseInt(e.target.value, 10))}
             sx={{ fontSize: "0.7em" }}
           >
             {[25, 50, 100, 200, 500].map((v) => (
@@ -428,10 +419,10 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
           <Alert severity="info">Starting service introspection, waiting for provider subscriptions to appear...</Alert>
         )}
 
-        <Stack spacing={0.5} height="100%" sx={{ overflow: "auto" }}>
+        <Stack spacing={0.5} sx={{ overflow: "auto", height: "100%" }}>
           {events.map((evt) => (
             <Paper key={evt.key} elevation={1} sx={{ p: 0.5 }}>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                 <Typography variant="caption" color="grey">
                   #{evt.receivedIndex} {new Date(evt.timestamp).toLocaleTimeString()}
                 </Typography>
@@ -439,7 +430,7 @@ export default function ServiceIntrospectionPanel(props: ServiceIntrospectionPan
                 <Typography variant="caption">seq: {evt.sequenceNumber}</Typography>
               </Stack>
 
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
                 <Typography variant="caption" color="grey">
                   gid: {Array.isArray(evt.clientGid) ? evt.clientGid.join(".") : evt.clientGid}
                 </Typography>

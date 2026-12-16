@@ -1,100 +1,76 @@
-import {
-  Children,
-  cloneElement,
-  createContext,
-  forwardRef,
-  isValidElement,
-  useContext,
-  useEffect,
-  useRef,
-} from "react";
-import { ListChildComponentProps, VariableSizeList } from "react-window";
+import { Children, createContext, forwardRef, isValidElement, type RefObject, useContext } from "react";
+import { List, type ListImperativeAPI, type RowComponentProps } from "react-window";
 
-const LISTBOX_PADDING = 8;
+const MAX_VISIBLE_ITEMS = 8;
+const ITEM_SIZE = 36;
 
 type AutocompleteOptionProps = React.HTMLAttributes<HTMLLIElement> & {
   style?: React.CSSProperties;
 };
 
 type AutocompleteOptionElement = React.ReactElement<AutocompleteOptionProps>;
-type AutocompleteListItemData = AutocompleteOptionElement[];
 
-type OuterElementContextValue = React.HTMLAttributes<HTMLElement> | undefined;
+type RowExtraProps = {
+  items: AutocompleteOptionElement[];
+};
 
-const OuterElementContext = createContext<OuterElementContextValue>(undefined);
+/**
+ * Gives the parent component access to the imperative list API (scrollToRow).
+ */
+export const ListboxApiContext = createContext<RefObject<ListImperativeAPI | null> | null>(null);
 
-const OuterElementType = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>((props, ref) => {
-  const outerProps = useContext(OuterElementContext) || {};
-
-  const filteredOuterProps = Object.fromEntries(Object.entries(outerProps).filter(([key]) => key !== "ownerState"));
-
-  return <div ref={ref} {...filteredOuterProps} {...props} />;
-});
-OuterElementType.displayName = "AutocompleteOuterElementType";
-
-function useResetCache(deps: unknown): React.RefObject<VariableSizeList<AutocompleteListItemData>> {
-  const ref = useRef<VariableSizeList<AutocompleteListItemData>>(null);
-  useEffect(() => {
-    const list = ref.current;
-    if (list !== null) {
-      list.resetAfterIndex(0, true);
-    }
-  }, [deps]);
-  return ref;
-}
-
-function renderRow(props: ListChildComponentProps<AutocompleteListItemData>): React.ReactElement | null {
-  const { data, index, style } = props;
-  const optionElement = data[index];
-
+// Row component for react-window v2: receives index, style and the custom rowProps
+function OptionRow({ index, style, items }: RowComponentProps<RowExtraProps>): React.ReactElement | null {
+  const optionElement = items[index];
+  if (!optionElement) {
+    return null;
+  }
   const prevStyle: React.CSSProperties = optionElement.props.style ?? {};
 
-  const combinedStyle: React.CSSProperties = {
-    ...prevStyle,
-    ...style,
-    top: (style.top as number) + LISTBOX_PADDING,
-  };
+  return cloneOption(optionElement, { ...prevStyle, ...style });
+}
 
-  return cloneElement<AutocompleteOptionProps>(optionElement, {
-    style: combinedStyle,
-  });
+function cloneOption(element: AutocompleteOptionElement, style: React.CSSProperties): React.ReactElement {
+  return { ...element, props: { ...element.props, style } } as React.ReactElement;
 }
 
 export const VirtualizedListboxComponent = forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLElement>>(
   function VirtualizedListboxComponent(props, ref) {
     const { children, ...other } = props;
+    const listRef = useContext(ListboxApiContext);
 
-    const itemData: AutocompleteListItemData = [];
-    const childrenArray = Children.toArray(children);
+    // Remove MUI internal prop, it must not reach the DOM
+    const { ownerState: _ownerState, ...listProps } = other as React.HTMLAttributes<HTMLElement> & {
+      ownerState?: unknown;
+    };
 
-    for (const child of childrenArray) {
+    const items: AutocompleteOptionElement[] = [];
+    for (const child of Children.toArray(children)) {
       if (isValidElement(child)) {
-        itemData.push(child as AutocompleteOptionElement);
+        items.push(child as AutocompleteOptionElement);
       }
     }
 
-    const itemCount = itemData.length;
-    const itemSize = 36;
-
-    const listRef = useResetCache(itemCount);
+    const itemCount = items.length;
 
     return (
       <div ref={ref}>
-        <OuterElementContext.Provider value={other}>
-          <VariableSizeList
-            ref={listRef}
-            itemData={itemData}
-            height={Math.min(8, itemCount) * itemSize + 2 * LISTBOX_PADDING}
-            width="100%"
-            outerElementType={OuterElementType}
-            innerElementType="ul"
-            itemSize={() => itemSize}
-            overscanCount={5}
-            itemCount={itemCount}
-          >
-            {renderRow}
-          </VariableSizeList>
-        </OuterElementContext.Provider>
+        <List
+          {...listProps}
+          listRef={listRef ?? undefined}
+          role="listbox"
+          rowComponent={OptionRow}
+          rowCount={itemCount}
+          rowHeight={ITEM_SIZE}
+          rowProps={{ items }}
+          overscanCount={5}
+          style={{
+            ...listProps.style,
+            height: Math.min(MAX_VISIBLE_ITEMS, itemCount) * ITEM_SIZE,
+            width: "100%",
+            padding: 0,
+          }}
+        />
       </div>
     );
   }

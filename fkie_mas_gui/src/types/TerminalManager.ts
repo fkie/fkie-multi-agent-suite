@@ -9,6 +9,8 @@ export const TerminalManagerEvents = {
 };
 
 export type TerminalCloseCallback = (editorId: string) => void;
+/** Function that removes exactly the listener it was returned for */
+export type TerminalUnsubscribe = () => void;
 
 export type TTerminalConfig = {
   id: string;
@@ -26,5 +28,5 @@ export type TTerminalManager = {
   open: (props: TTerminalConfig) => Promise<string | null>;
   close: (id: string) => Promise<boolean>;
   has: (id: string) => Promise<boolean>;
-  onClose: (callback: TerminalCloseCallback) => void;
+  onClose: (callback: TerminalCloseCallback) => TerminalUnsubscribe;
 };

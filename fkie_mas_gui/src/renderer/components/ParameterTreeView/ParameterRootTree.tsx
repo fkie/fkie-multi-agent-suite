@@ -1,3 +1,5 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { useSetting } from "@app-settings/renderer";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import ComputerIcon from "@mui/icons-material/Computer";
@@ -6,10 +8,7 @@ import { Box, Stack } from "@mui/material";
 import { SimpleTreeView } from "@mui/x-tree-view";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
-import { DEFAULT_BUG_TEXT } from "@/renderer/context/LoggingContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { DEFAULT_BUG_TEXT } from "@/renderer/context/LoggingProvider";
 import { RosNode, RosParameter } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import { TParamListResult } from "@/renderer/providers/Provider";
@@ -36,7 +35,7 @@ interface ParameterRootTreeProps {
   onSelectParams: (provider: Provider, params: RosParameter[]) => void;
 }
 
-export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.Element {
+export default function ParameterRootTree(props: ParameterRootTreeProps): React.JSX.Element {
   const {
     provider,
     rosNode = undefined,
@@ -47,7 +46,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.El
   } = props;
 
   const EXPAND_ON_SEARCH_MIN_CHARS = 2;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
 
   const [itemId] = useState<string>(rosNode ? rosNode.idGlobal : provider.id);
   const [rosParameters, setRosParameters] = useState<RosParameter[]>();
@@ -65,15 +64,18 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.El
     setSearched(filterText);
   }, [filterText]);
 
-  function filterParameters(searchTerm: string, parameters: RosParameter[] | undefined): RosParameter[] | undefined {
-    if (searchTerm.length < EXPAND_ON_SEARCH_MIN_CHARS) {
-      return parameters;
-    }
-    return parameters?.filter((p) => {
-      const isMatch = findIn(searched, [p.name, JSON.stringify(p.value), p.type]);
-      return isMatch;
-    });
-  }
+  const filterParameters = useCallback(
+    (searchTerm: string, parameters: RosParameter[] | undefined): RosParameter[] | undefined => {
+      if (searchTerm.length < EXPAND_ON_SEARCH_MIN_CHARS) {
+        return parameters;
+      }
+      return parameters?.filter((p) => {
+        const isMatch = findIn(searched, [p.name, JSON.stringify(p.value), p.type]);
+        return isMatch;
+      });
+    },
+    [searched]
+  );
 
   // debounced search callback
   // search in the origin parameter list and create a new one
@@ -120,7 +122,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.El
       setRequestError(paramResult.errors.join(";\n"));
     }
     setRequesting(false);
-  }, [provider, rosNode, searched, setRosParameters, setRosParametersFiltered, filterParameters]);
+  }, [provider, rosNode, searched, filterParameters, logCtx]);
 
   useEffect(() => {
     if (
@@ -213,7 +215,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.El
     setExpandedFiltered([itemId, ...subtree.groupKeys]);
   }, [rosParametersFiltered]);
 
-  function paramTreeToStyledItems(rootPath: string, treeItem: TTreeItem): JSX.Element {
+  function paramTreeToStyledItems(rootPath: string, treeItem: TTreeItem): React.JSX.Element {
     if (treeItem.paramInfo) {
       return (
         <ParameterTreeItem
@@ -294,7 +296,7 @@ export default function ParameterRootTree(props: ParameterRootTreeProps): JSX.El
         })}
       </ParameterGroupTreeItem>
     );
-  }, [tree, requesting, requestError, avoidGroupWithOneItem]);
+  }, [itemId, provider, rosNode, rosParameters, avoidGroupWithOneItem, tree, requesting, requestError]);
 
   return (
     <Box>

@@ -1,3 +1,4 @@
+import { NumberField, useAppState } from "@app-settings/renderer";
 import CheckBoxIcon from "@mui/icons-material/CheckBox";
 import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -26,14 +27,10 @@ import {
 import MuiAccordion, { AccordionProps } from "@mui/material/Accordion";
 import MuiAccordionDetails from "@mui/material/AccordionDetails";
 import MuiAccordionSummary from "@mui/material/AccordionSummary";
-import { grey } from "@mui/material/colors";
-import { styled } from "@mui/material/styles";
+import { styled, useTheme } from "@mui/material/styles";
 import { HTMLAttributes, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-
 import { CopyButton } from "@/renderer/components/UI";
-import { useAppState } from "@/renderer/hooks/useAppState";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { ProviderLaunchConfiguration } from "@/renderer/models";
 import {
   CYCLONE_ALLOW_MULTICAST,
@@ -45,15 +42,40 @@ import {
   RMW_SELECTIONS,
   RmwSelection,
   TProviderLaunchParams,
+  WS_SELECTIONS,
+  WsSelection,
+  ZENOH_DAEMON_SELECTIONS,
   ZENOH_SELECTIONS,
+  ZenohDaemonEnvSelection,
   ZenohEnvSelection,
 } from "@/renderer/models/ProviderLaunchConfiguration";
 import { emitCloseComponent } from "../../../components/layout/events";
 
+function host2host(host: string | THostIp): THostIp {
+  if (Object.keys(host).includes("host")) {
+    return host as THostIp;
+  }
+  return { host: host } as THostIp;
+}
+
+function host2string(host: string | THostIp): string {
+  if (Object.keys(host).includes("host")) {
+    return `${(host as THostIp).host}`;
+  }
+  return host as string;
+}
+
+function host2label(host: string | THostIp): string {
+  if (Object.keys(host).includes("host")) {
+    const ho: THostIp = host as THostIp;
+    return `${ho.host}${ho.ip ? ` | ${ho.ip}` : ""}`;
+  }
+  return host as string;
+}
+
 const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
-  ({ theme }) => ({
+  () => ({
     border: "none",
-    backgroundColor: theme.palette.mode === "dark" ? "rgba(0, 0, 0, .00)" : "rgba(255, 255, 255, .00)",
     ".MuiAccordionSummary-content": { margin: 0 },
     "&:before": {
       display: "none",
@@ -65,7 +87,6 @@ const AccordionAdv = styled((props: AccordionProps) => <MuiAccordion disableGutt
 const Accordion = styled((props: AccordionProps) => <MuiAccordion disableGutters elevation={0} square {...props} />)(
   ({ theme }) => ({
     border: "none",
-    backgroundColor: theme.palette.mode === "dark" ? "rgba(0, 0, 0, .00)" : "rgba(255, 255, 255, .00)",
     ".MuiAccordionSummary-content": { margin: 0 },
     "&:before": {
       display: "none",
@@ -94,10 +115,11 @@ interface ProviderLaunchConfigPanelProps {
   config: ProviderLaunchConfiguration;
 }
 
-export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPanelProps): JSX.Element {
+export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPanelProps): React.JSX.Element {
   const { config } = props;
 
   const rosCtx = useRosContext();
+  const grey = useTheme().palette.neutral[7];
   const launchCfgRef = useRef<ProviderLaunchConfiguration>(config);
   const launchCfg = launchCfgRef.current;
   const [_valuesChanged, forceValuesUpdate] = useReducer((x) => x + 1, 0);
@@ -105,8 +127,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   const { set: setStartConfigurations } = useAppState<TProviderLaunchParams[]>("hosts", "configurations", [], {
     version: 1,
   });
-
-  const [backgroundColor] = useSetting<string>("backgroundColor");
 
   const [openTerminalTooltip, setOpenTerminalTooltip] = useState(false);
   const [startCmdDaemon, setStartCmdDaemon] = useState<string>("");
@@ -116,8 +136,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   const [startCmdZenohDaemon, setStartCmdZenohDaemon] = useState<string>("");
   const [tsList, setTSList] = useState<string[]>([]);
   const [topicList, setTopicList] = useState<string[]>([]);
-  // const [forceStart, setForceStart] = useState(false);
-
   const defaultHost: string = config?.params.host || "localhost";
   const [selectedHost, setSelectedHost] = useState<THostIp | null>({ host: defaultHost });
   const [selectedZenohHosts, setSelectedZenohHosts] = useState<THostIp[]>(
@@ -127,9 +145,15 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
       };
     }) || []
   );
+  // Host is invalid if the input is empty (selectedHost is null or has no host/ip)
+  const isHostInvalid = !(selectedHost?.host || selectedHost?.ip);
   const [selectedRmw, setSelectedRmw] = useState<RmwSelection>(launchCfg.params.rmw.selected || "RMW_IMPLEMENTATION");
+  const [selectedWs, setSelectedWs] = useState<WsSelection>(launchCfg.params.workspace ?? "");
   const [selectedZenohEnv, setSelectedZenohEnv] = useState<ZenohEnvSelection>(
     launchCfg.params.rmw.zenoh?.overrideEnv || ""
+  );
+  const [selectedZenohDaemonEnv, setSelectedZenohDaemonEnv] = useState<ZenohEnvSelection>(
+    launchCfg.params.rmw.zenoh?.overrideDaemonEnv || ""
   );
   const [selectedCycloneEnv, setSelectedCycloneEnv] = useState<CycloneEnvSelection>(
     launchCfg.params.rmw.cyclone?.overrideEnv || ""
@@ -183,6 +207,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }, [rosCtx.systemInfo]);
 
   // the environment is only valid for the local host
+  // biome-ignore lint/correctness/useExhaustiveDependencies: different trigger to update isLocalHost
   const isLocalHost = useMemo(() => {
     const host = launchCfg.params.host;
     return !host || host === "localhost" || host === "127.0.0.1";
@@ -190,6 +215,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
 
   const showZenohEnvWarning = !!zenohConfigOverrideEnv && isLocalHost;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should run on mount
   useEffect(() => {
     updateStartParameter();
     updateTopics();
@@ -198,7 +224,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   useEffect(() => {
     launchCfg.params.host = selectedHost?.host || selectedHost?.ip || "";
     forceValuesUpdate();
-  }, [selectedHost]);
+  }, [selectedHost, launchCfg.params]);
 
   const saveLaunchConfiguration = useCallback(
     (config: ProviderLaunchConfiguration) => {
@@ -256,21 +282,6 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     }
     setTSList(Array.from(newAcTsSet));
     setTopicList(Array.from(newAcTopicSet));
-  }
-
-  function host2string(host: string | THostIp): string {
-    if (Object.keys(host).includes("host")) {
-      return `${(host as THostIp).host}`;
-    }
-    return host as string;
-  }
-
-  function host2label(host: string | THostIp): string {
-    if (Object.keys(host).includes("host")) {
-      const ho: THostIp = host as THostIp;
-      return `${ho.host}${ho.ip ? ` | ${ho.ip}` : ""}`;
-    }
-    return host as string;
   }
 
   useEffect(() => {
@@ -375,6 +386,11 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
   }
 
   useEffect(() => {
+    launchCfg.params.workspace = selectedWs;
+    updateStartParameter();
+  }, [selectedWs, launchCfg, updateStartParameter]);
+
+  useEffect(() => {
     const fromEnv = selectedRmw === "RMW_IMPLEMENTATION";
     if (fromEnv) {
       launchCfg.params.rmw.current = rosCtx.rosInfo?.rmwImplementation as RmwSelection;
@@ -401,6 +417,11 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
     launchCfg.params.rmw.zenoh.overrideEnv = selectedZenohEnv;
     updateStartParameter();
   }, [selectedZenohEnv, launchCfg, updateStartParameter]);
+
+  useEffect(() => {
+    launchCfg.params.rmw.zenoh.overrideDaemonEnv = selectedZenohDaemonEnv;
+    updateStartParameter();
+  }, [selectedZenohDaemonEnv, launchCfg, updateStartParameter]);
 
   useEffect(() => {
     launchCfg.params.rmw.zenoh.remoteHosts = selectedZenohHosts.map((item) => item.host || item.ip || "");
@@ -453,6 +474,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
             variant="standard"
             label="hostname | ip"
             placeholder=" hostname | ip "
+            error={isHostInvalid}
             onBlur={(event) => {
               if (event.target.value) {
                 setSelectedHost({ host: event.target.value.split(" ")[0] });
@@ -474,15 +496,54 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         }}
       />
     );
-  }, [hostList, selectedHost]);
+  }, [hostList, selectedHost, isHostInvalid]);
+
+  const createWorkspaceSelector = useMemo(() => {
+    return (
+      <Stack
+        direction="row"
+        spacing={1}
+        style={{ flexGrow: 1, alignItems: "center" }} // optional: horizontales Scrollen erlauben
+      >
+        <Autocomplete
+          id="autocomplete-ws"
+          size="small"
+          autoHighlight
+          handleHomeEndKeys={false}
+          options={WS_SELECTIONS}
+          value={selectedWs}
+          sx={{ minWidth: 250 }} // optional: horizontales Scrollen erlauben
+          renderInput={(params) => <TextField {...params} variant="standard" label="source workspace" />}
+          onInputChange={(_event, newInputValue) => {
+            setSelectedWs(newInputValue as WsSelection);
+          }}
+        />
+
+        {selectedWs === "" && !rosCtx.rosInfo?.distro && (
+          <Typography color="warning" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+            No sourced ROS environment found. Source it in your ~/.bashrc or select which setup file to source.
+          </Typography>
+        )}
+        {rosCtx.rosInfo?.distro && (
+          <Typography color="primary" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+            {`ROS distro (local): ${rosCtx.rosInfo?.distro}`}
+          </Typography>
+        )}
+        {selectedWs !== "" && (
+          <Typography color="secondary" style={{ whiteSpace: "nowrap", flexGrow: 1, fontSize: "0.9em" }}>
+            {`Adds 'source ${selectedWs}' to the start environment.`}
+          </Typography>
+        )}
+      </Stack>
+    );
+  }, [selectedWs, rosCtx.rosInfo]);
 
   const createRMWSelector = useMemo(() => {
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        style={{ flexGrow: 1, alignItems: "center" }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-rmw"
@@ -498,7 +559,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           }}
         />
 
-        <Typography sx={{ whiteSpace: "nowrap", flexGrow: 1 }}>
+        <Typography style={{ color: grey, whiteSpace: "nowrap", flexGrow: 1 }}>
           {selectedRmw === "RMW_IMPLEMENTATION"
             ? rosCtx.rosInfo?.rmwImplementation
               ? `from environment: ${rosCtx.rosInfo?.rmwImplementation}`
@@ -507,23 +568,14 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         </Typography>
       </Stack>
     );
-  }, [selectedRmw, rosCtx.rosInfo]);
-
-  function host2host(host: string | THostIp): THostIp {
-    if (Object.keys(host).includes("host")) {
-      return host as THostIp;
-    }
-    return { host: host } as THostIp;
-  }
+  }, [selectedRmw, rosCtx.rosInfo, grey]);
 
   const createZenohEnvSelector = useMemo(() => {
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        paddingRight={2}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, paddingRight: 2, alignItems: "center" }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-zenoh-env"
@@ -535,7 +587,9 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
           options={ZENOH_SELECTIONS}
           value={selectedZenohEnv}
           sx={{ minWidth: 250 }} // optional: horizontales Scrollen erlauben
-          renderInput={(params) => <TextField {...params} variant="standard" label="zenoh override configuration" />}
+          renderInput={(params) => (
+            <TextField {...params} variant="standard" label="zenoh override node configuration" />
+          )}
           onInputChange={(_event, newInputValue) => {
             setSelectedZenohEnv(newInputValue as ZenohEnvSelection);
           }}
@@ -610,16 +664,42 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         )}
       </Stack>
     );
-  }, [selectedZenohEnv, selectedZenohHosts, rosCtx.rosInfo]);
+  }, [selectedZenohEnv, selectedZenohHosts, hostList]);
+
+  const createZenohDaemonEnvSelector = useMemo(() => {
+    return (
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ flexGrow: 1, paddingRight: 2, alignItems: "center" }} // optional: horizontales Scrollen erlauben
+      >
+        <Autocomplete
+          id="autocomplete-zenoh-env"
+          size="small"
+          autoHighlight
+          freeSolo
+          fullWidth
+          handleHomeEndKeys={false}
+          options={ZENOH_DAEMON_SELECTIONS}
+          value={selectedZenohDaemonEnv}
+          sx={{ minWidth: 250 }} // optional: horizontales Scrollen erlauben
+          renderInput={(params) => (
+            <TextField {...params} variant="standard" label="zenoh override daemon configuration" />
+          )}
+          onInputChange={(_event, newInputValue) => {
+            setSelectedZenohDaemonEnv(newInputValue as ZenohDaemonEnvSelection);
+          }}
+        />
+      </Stack>
+    );
+  }, [selectedZenohDaemonEnv]);
 
   const createCycloneEnvSelector = useMemo(() => {
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        paddingRight={2}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, alignItems: "center", paddingRight: 2 }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-cyclone-env"
@@ -638,16 +718,14 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         />
       </Stack>
     );
-  }, [selectedCycloneEnv, rosCtx.rosInfo]);
+  }, [selectedCycloneEnv]);
 
   const createEnvOverride = useMemo(() => {
     return (
       <Stack
         direction="row"
-        alignItems="center"
         spacing={1}
-        paddingRight={2}
-        sx={{ flexGrow: 1 }} // optional: horizontales Scrollen erlauben
+        sx={{ flexGrow: 1, alignItems: "center", paddingRight: 2 }} // optional: horizontales Scrollen erlauben
       >
         <Autocomplete
           id="autocomplete-env-override"
@@ -666,70 +744,76 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
         />
       </Stack>
     );
-  }, [envOverride, rosCtx.rosInfo]);
+  }, [envOverride]);
+
+  // Domain ID is valid only for integers in range 0..99 (-1 marks "not set")
+  const domainId = launchCfg.params.domainId;
+  const isDomainIdInvalid = !Number.isInteger(domainId) || domainId < 0 || domainId > 99;
+
+  // Collect all reasons why saving is currently not possible
+  const saveBlockers: string[] = [];
+  if (isHostInvalid) saveBlockers.push("No host selected");
+  if (isDomainIdInvalid) saveBlockers.push("Invalid domain ID (allowed: 0-99)");
+  const canSave = saveBlockers.length === 0;
 
   return (
-    <Stack
-      pr={1}
-      pl={1}
-      spacing={1}
-      height="100%"
-      // width="100%"
-      overflow="auto"
-      sx={{ backgroundColor: backgroundColor }}
-    >
-      <Stack direction="row" spacing="1em" pt={1}>
-        <Tooltip
-          title={
-            <div>
-              {!launchCfg.params.host && (
-                <Typography fontWeight="bold" fontSize="inherit">
-                  No Host selected
-                </Typography>
-              )}
-              {launchCfg.params.domainId === -1 && (
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Invalid domain id
-                </Typography>
-              )}
-            </div>
-          }
-          disableInteractive
-        >
-          <span>
-            <Button
-              type="submit"
-              variant="contained"
-              // display="flex"
-              color="success"
-              onClick={() => {
-                saveLaunchConfiguration(launchCfg);
-                emitCloseComponent({ id: launchCfg.params.id });
-              }}
-              style={{ height: "3em", textAlign: "center" }}
-              endIcon={<SaveIcon />}
-              disabled={!launchCfg.params.host || launchCfg.params.domainId === -1}
-            >
-              Save
-            </Button>
-          </span>
-        </Tooltip>
-        <Typography flexGrow={1} />
+    <Stack spacing={1} sx={{ pr: 1, pl: 1, height: "100%", overflow: "auto" }}>
+      {/* Sticky header: stays visible while the rest of the panel is scrolled */}
+      <Stack
+        direction="row"
+        spacing="1em"
+        sx={{
+          position: "sticky",
+          top: 0,
+          zIndex: 10,
+          backgroundColor: (theme) => theme.palette.background.default,
+          alignItems: "center",
+          pt: 1,
+          pb: 1,
+        }}
+      >
         <Button
-          type="submit"
-          variant="contained"
-          // display="flex"
+          type="button"
+          variant="outlined"
+          color="primary"
+          sx={{ height: "3em", textAlign: "center", flexShrink: 0 }}
+          onClick={() => {
+            saveLaunchConfiguration(launchCfg);
+            emitCloseComponent({ id: launchCfg.params.id });
+          }}
+          endIcon={<SaveIcon />}
+          disabled={!canSave}
+        >
+          Save
+        </Button>
+
+        {/* Warnings are shown right next to the save button while saving is blocked */}
+        {!canSave ? (
+          <Alert severity="warning" variant="outlined" sx={{ py: 0, flexGrow: 1, minWidth: 0, alignItems: "center" }}>
+            {saveBlockers.map((msg) => (
+              <Typography key={msg} variant="body2">
+                {msg}
+              </Typography>
+            ))}
+          </Alert>
+        ) : (
+          <Box sx={{ flexGrow: 1 }} />
+        )}
+
+        <Button
+          type="button"
+          variant="outlined"
           color="error"
+          sx={{ height: "3em", textAlign: "center", flexShrink: 0 }}
           onClick={() => {
             deleteLaunchConfiguration(launchCfg.params.id);
             emitCloseComponent({ id: launchCfg.params.id });
           }}
-          style={{ height: "3em", textAlign: "center" }}
           endIcon={<DeleteIcon />}
         >
           Delete
         </Button>
-      </Stack>
+      </Stack>{" "}
       <Stack>
         <TextField
           id="name"
@@ -746,8 +830,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
       </Stack>
       {createHostSelector}
       <Stack direction="row" spacing="0.5em">
-        <Stack flexGrow={1}>
-          <Stack direction="row" alignItems="center" spacing="0.5em" margin="0.5em">
+        <Stack sx={{ flexGrow: 1 }}>
+          <Stack direction="row" spacing="0.5em" sx={{ alignItems: "center", margin: "0.5em" }}>
             <RadioGroup
               row
               aria-labelledby="ros-version-select-group-label"
@@ -761,47 +845,43 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
               <FormControlLabel value="2" control={<Radio />} label="ROS2" />
             </RadioGroup>
 
-            <TextField
-              type="number"
+            <NumberField
               id="domain-id"
-              // min={0}
-              // max={99}
               label="Domain ID"
-              size="small"
-              variant="outlined"
+              error={isDomainIdInvalid}
+              min={0}
+              max={99}
               style={{ minWidth: "9em" }}
-              InputProps={{ inputProps: { min: 0, max: 99 } }}
-              // fullWidth
-              onChange={(e) => setNetworkId(Number(`${e.target.value}`))}
-              value={launchCfg.params.domainId}
+              onChange={(value) => {
+                // Empty input is stored as -1 (invalid), so the field turns red
+                setNetworkId(value);
+              }}
+              // Never display -1, show an empty field instead
+              value={domainId}
             />
             <Tooltip
               title={
                 <div>
                   <Stack direction="column">
-                    <Typography fontWeight="bold" fontSize="inherit" paddingBottom="0.5em">
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit", paddingBottom: "0.5em" }}>
                       Port for websocket of the mas daemon
                     </Typography>
-                    <Typography fontSize="inherit">Default port (0):</Typography>
-                    <Typography fontSize="inherit">ROS2: 35430+ROS_DOMAIN_ID</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>Default port (0):</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>ROS2: 35430+ROS_DOMAIN_ID</Typography>
                   </Stack>
                 </div>
               }
               placement="bottom"
               disableInteractive
             >
-              <TextField
-                type="number"
+              <NumberField
                 id="port"
-                // min={0}
-                // max={99}
+                min={0}
+                max={65535}
                 label="Daemon Port"
-                size="small"
-                variant="outlined"
                 style={{ minWidth: "9em" }}
-                InputProps={{ inputProps: { min: 0, max: 99 } }}
                 // fullWidth
-                onChange={(e) => setPort(Number(`${e.target.value}`))}
+                onChange={(value) => setPort(value)}
                 value={launchCfg.params.port}
               />
             </Tooltip>
@@ -904,7 +984,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -916,7 +996,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1039,7 +1119,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1051,7 +1131,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1120,8 +1200,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       <Stack
                         direction="row"
                         style={{ marginLeft: 0, paddingLeft: 0, paddingRight: 5 }}
-                        justifyItems="center"
-                        alignItems="center"
+                        sx={{ justifyItems: "center", alignItems: "center" }}
                       >
                         <Checkbox
                           style={{ marginLeft: 0, paddingLeft: 0 }}
@@ -1140,11 +1219,15 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                           title={
                             <>
                               <Typography variant="body1">Install TTYD in the host using:</Typography>
-                              <Stack mt={1} direction="row" justifyContent="center">
+                              <Stack direction="row" sx={{ mt: 1, justifyContent: "center" }}>
                                 <Typography variant="body2">sudo snap install ttyd --classic</Typography>
                                 <CopyButton value="sudo snap install ttyd --classic" />
                               </Stack>
-                              <Link mt={2} href="https://github.com/tsl0922/ttyd" target="_blank" color="inherit">
+                              <Link
+                                href="https://github.com/tsl0922/ttyd"
+                                target="_blank"
+                                sx={{ color: "inherit", mt: 2 }}
+                              >
                                 See https://github.com/tsl0922/ttyd
                               </Link>
                             </>
@@ -1159,7 +1242,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                           placement="bottom-start"
                         >
                           <Stack
-                            marginLeft="3px"
+                            sx={{ marginLeft: "3px" }}
                             onClick={(event) => {
                               setOpenTerminalTooltip(!openTerminalTooltip);
                               event.stopPropagation();
@@ -1178,7 +1261,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                         <Typography
                           variant="body2"
                           sx={{
-                            color: grey[700],
+                            color: grey,
                             fontWeight: "inherit",
                             flexGrow: 1,
                             ml: 0.5,
@@ -1189,7 +1272,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                         <Typography
                           variant="body2"
                           sx={{
-                            color: grey[700],
+                            color: grey,
                             fontWeight: "inherit",
                             flexGrow: 1,
                             ml: 0.5,
@@ -1264,12 +1347,12 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                             labelPlacement="end"
                           />
                         </FormGroup>
-                        <Stack direction="column" sx={{ display: "grid" }} alignContent="center">
+                        <Stack direction="column" sx={{ display: "grid", alignContent: "center" }}>
                           <Typography
                             noWrap
                             variant="body2"
                             sx={{
-                              color: grey[700],
+                              color: grey,
                               fontWeight: "inherit",
                               flexGrow: 1,
                               ml: 0.5,
@@ -1315,10 +1398,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                                 // label="ROS_MASTER_URI"
                                 variant="outlined"
                                 onKeyDown={(e) => {
-                                  if (
-                                    e.key === "Enter" &&
-                                    optionsMasterUri.findIndex((o) => o === inputMasterUri) === -1
-                                  ) {
+                                  if (e.key === "Enter" && optionsMasterUri.indexOf(inputMasterUri) === -1) {
                                     // add to options
                                     setOptionsMasterUri((prev) => [
                                       ...prev.filter((item) => item !== inputMasterUri),
@@ -1343,6 +1423,8 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                   </Accordion>
                 )}
                 <Divider />
+                <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: "auto" }}>{createWorkspaceSelector}</Box>
+                <Divider />
                 <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: "auto" }}>{createRMWSelector}</Box>
 
                 {launchCfg.params.rmw.current === "rmw_zenoh_cpp" && (
@@ -1353,80 +1435,85 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       !ZENOH_SELECTIONS.includes(
                         launchCfg.params.rmw.zenoh.overrideEnv as (typeof ZENOH_SELECTIONS)[number]
                       )) && (
-                      <FormGroup
-                        aria-label="position"
-                        row
-                        sx={{ "&:hover": { backgroundColor: (theme) => theme.palette.action.hover } }}
-                      >
-                        <FormControlLabel
-                          control={
-                            <Checkbox
-                              size="small"
-                              checked={!!launchCfg.params.rmw.zenoh.startDaemon}
-                              onChange={(event) => {
-                                launchCfg.params.rmw.zenoh.startDaemon = event.target.checked;
-                                updateStartParameter();
-                              }}
-                            />
-                          }
-                          label={"start zenoh daemon"}
-                          labelPlacement="end"
-                        />
-                        {!!launchCfg.params.rmw.zenoh.startDaemon && !showZenohEnvWarning && (
-                          <Tooltip
-                            title="ZENOH_CONFIG_OVERRIDE may change the daemon configuration."
-                            placement="top"
-                            disableInteractive
-                          >
-                            <Stack
-                              direction="row"
-                              spacing={0.5}
-                              alignItems="center"
-                              sx={{
-                                px: 0.75,
-                                py: 0.25,
-                                borderRadius: 1,
-                                color: (theme) => theme.palette.info.dark,
-                              }}
+                      <Stack direction="column" spacing={0.5}>
+                        <FormGroup
+                          aria-label="position"
+                          row
+                          sx={{ "&:hover": { backgroundColor: (theme) => theme.palette.action.hover } }}
+                        >
+                          <FormControlLabel
+                            control={
+                              <Checkbox
+                                size="small"
+                                checked={!!launchCfg.params.rmw.zenoh.startDaemon}
+                                onChange={(event) => {
+                                  launchCfg.params.rmw.zenoh.startDaemon = event.target.checked;
+                                  updateStartParameter();
+                                }}
+                              />
+                            }
+                            label={"start zenoh daemon"}
+                            labelPlacement="end"
+                          />
+                          {!!launchCfg.params.rmw.zenoh.startDaemon && !showZenohEnvWarning && (
+                            <Tooltip
+                              title="ZENOH_CONFIG_OVERRIDE may change the daemon configuration."
+                              placement="top"
+                              disableInteractive
                             >
-                              <InfoOutlinedIcon fontSize="inherit" />
-                              <Typography variant="caption" fontWeight="bold">
-                                Make sure that ZENOH_CONFIG_OVERRIDE is unset or set correctly
-                              </Typography>
-                            </Stack>
-                          </Tooltip>
-                        )}
+                              <Stack
+                                direction="row"
+                                spacing={0.5}
+                                sx={{
+                                  px: 0.75,
+                                  py: 0.25,
+                                  borderRadius: 1,
+                                  color: (theme) => theme.palette.info.dark,
+                                  alignItems: "center",
+                                }}
+                              >
+                                <InfoOutlinedIcon fontSize="inherit" />
+                                <Typography variant="caption" sx={{ fontWeight: "bold" }}>
+                                  Make sure that ZENOH_CONFIG_OVERRIDE is unset or set correctly
+                                </Typography>
+                              </Stack>
+                            </Tooltip>
+                          )}
 
-                        {!!launchCfg.params.rmw.zenoh.startDaemon && showZenohEnvWarning && (
-                          <Alert
-                            severity="warning"
-                            variant="outlined"
-                            sx={{ mt: 1, mb: 1, "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}
-                            action={<CopyButton value={zenohConfigOverrideEnv as string} fontSize="inherit" />}
-                          >
-                            <AlertTitle sx={{ mb: 0.5 }}>ZENOH_CONFIG_OVERRIDE is set in the environment</AlertTitle>
-                            <Typography variant="body2">
-                              The environment variable may conflict with the zenoh override configuration selected
-                              above.
-                            </Typography>
-                            <Typography
-                              variant="body2"
-                              component="pre"
-                              sx={{
-                                fontFamily: "monospace",
-                                mt: 0.5,
-                                p: 1,
-                                borderRadius: 1,
-                                backgroundColor: (theme) => theme.palette.action.hover,
-                                whiteSpace: "pre-wrap",
-                                wordBreak: "break-word",
-                              }}
+                          {!!launchCfg.params.rmw.zenoh.startDaemon && showZenohEnvWarning && (
+                            <Alert
+                              severity="warning"
+                              variant="outlined"
+                              sx={{ mt: 1, mb: 1, "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}
+                              action={<CopyButton value={zenohConfigOverrideEnv as string} fontSize="inherit" />}
                             >
-                              {zenohConfigOverrideEnv}
-                            </Typography>
-                          </Alert>
+                              <AlertTitle sx={{ mb: 0.5 }}>ZENOH_CONFIG_OVERRIDE is set in the environment</AlertTitle>
+                              <Typography variant="body2">
+                                The environment variable may conflict with the zenoh override configuration selected
+                                above.
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                component="pre"
+                                sx={{
+                                  fontFamily: "monospace",
+                                  mt: 0.5,
+                                  p: 1,
+                                  borderRadius: 1,
+                                  backgroundColor: (theme) => theme.palette.action.hover,
+                                  whiteSpace: "pre-wrap",
+                                  wordBreak: "break-word",
+                                }}
+                              >
+                                {zenohConfigOverrideEnv}
+                              </Typography>
+                            </Alert>
+                          )}
+                        </FormGroup>
+                        {!!launchCfg.params.rmw.zenoh.startDaemon && (
+                          <Box sx={{ flexGrow: 1, minWidth: 0, overflowX: "auto" }}>{createZenohDaemonEnvSelector}</Box>
                         )}
-                      </FormGroup>
+                      </Stack>
                     )}
                   </Box>
                 )}
@@ -1485,14 +1572,21 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                 }}
               >
                 <AccordionSummary
-                  // disabled={!startSystemNodes}
-                  expandIcon={<ExpandMoreIcon />}
+                  // no expandIcon: the chevron on the left is the only indicator
                   aria-controls="start-commands"
                   id="start-commands"
                   sx={{ pl: 0, paddingBottom: 0 }}
                 >
-                  <Stack direction="row" alignItems="center" spacing="0.3em">
-                    <ChevronRightIcon fontSize="inherit" />
+                  <Stack direction="row" spacing="0.3em" sx={{ alignItems: "center" }}>
+                    <ChevronRightIcon
+                      fontSize="inherit"
+                      sx={{
+                        // rotate 90° when expanded (right = closed, down = open)
+                        transform: startCmdInfoExpanded ? "rotate(90deg)" : "rotate(0deg)",
+                        transition: (theme) =>
+                          theme.transitions.create("transform", { duration: theme.transitions.duration.shortest }),
+                      }}
+                    />
                     <Typography variant="subtitle1">Start commands:</Typography>
                   </Stack>
                 </AccordionSummary>
@@ -1528,7 +1622,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       </Stack>
                     )}
                     {launchCfg.params.discovery.enable && (
-                      <Stack direction="row" alignItems="start">
+                      <Stack direction="row" sx={{ alignItems: "start" }}>
                         <CopyButton value={startCmdDiscovery} fontSize="inherit" />
                         <Typography
                           variant="body2"
@@ -1547,7 +1641,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       </Stack>
                     )}
                     {launchCfg.params.terminal.enable && (
-                      <Stack direction="row" alignItems="start">
+                      <Stack direction="row" sx={{ alignItems: "start" }}>
                         <CopyButton value={startCmdTtyd} fontSize="inherit" />
                         <Typography
                           variant="body2"
@@ -1566,7 +1660,7 @@ export default function ProviderLaunchConfigPanel(props: ProviderLaunchConfigPan
                       </Stack>
                     )}
                     {startCmdZenohDaemon && (
-                      <Stack direction="row" alignItems="start">
+                      <Stack direction="row" sx={{ alignItems: "start" }}>
                         <CopyButton value={startCmdZenohDaemon} fontSize="inherit" />
                         <Typography
                           variant="body2"

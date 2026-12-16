@@ -2,6 +2,37 @@
 Changelog for package fkie_mas_daemon
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.13.1 (14.12.2026)
+-------------------
+* fix: publish latched topics once instead of at 1 Hz
+* fix: publish octet fields correctly via ros2 topic pub
+
+5.13.0 (11.12.2026)
+-------------------
+* feat: added proposals for executables
+
+5.12.0 (09.12.2026)
+-------------------
+* feat(launch): report current arguments of already loaded launch files
+
+5.11.1 (17.11.2026)
+-------------------
+* fix: removed cmake_policy from CMakeLists.txt
+* fix(SyntaxWarning): 'return' in a 'finally' block
+* fix: logging warning messages in lyrical
+
+5.11.0 (16.11.2026)
+-------------------
+* fix: defaults referring to other launch arguments
+* fix(rosstate_jsonify): query container again after list_nodes timed out
+* fix(rosstate_jsonify): query containers again for components loaded later
+* fix(rosstate_servicer): rebuild node list after container children were queried
+* fix(ros_node): stop callbacks and destroy entities before rclpy shutdown
+* feat(rosstate_jsonify): add MAS_NS_SCOPED_PID to match only processes in the own mount namespace
+* Fix type annotation
+* chore(release): prepare 5.11.4
+* fix(file_observer): emit a single change event per file save
+
 5.10.3 (30.09.2026)
 -------------------
 * fix(file_observer): emit a single change event per file save

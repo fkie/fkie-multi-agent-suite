@@ -89,7 +89,6 @@ ARRAY_TYPE_RE = re.compile(r"(.*)\[(\d*)\]")
 # simple type conversion dispatch, checked in this order
 _TYPE_CONVERTERS = (
     ("int", int),
-    ("octet", int),
     ("float", float),
     ("double", float),
 )
@@ -110,13 +109,13 @@ class CfgId:
         self._local = is_local(daemonuri)
 
     def __str__(self):
-        return "%s%s" % (self.daemonuri, self.path)
+        return f"{self.daemonuri}{self.path}"
 
     def __repr__(self):
-        return "%s%s" % (self.daemonuri, self.path)
+        return f"{self.daemonuri}{self.path}"
 
     def __hash__(self, *args, **kwargs):
-        return hash("%s%s" % (self.daemonuri, self.path))
+        return hash(f"{self.daemonuri}{self.path}")
 
     def __eq__(self, other):
         """
@@ -363,6 +362,43 @@ class LaunchServicer:
             new_env["DISPLAY"] = ":0"
         return new_env
 
+    @staticmethod
+    def _arg_value(value):
+        """Provided arguments are either plain values or objects with a value attribute."""
+        return value.value if hasattr(value, "value") else value
+
+    def _loaded_args_reply(self, loaded: LaunchConfig, launchfile: str, result: LaunchLoadReply, return_as_json: bool):
+        """
+        Report the current arguments of an already loaded launch file.
+        The arguments are read from the file (new/removed ones are detected), the values come from the
+        loaded configuration. The loaded configuration is not touched.
+        """
+        try:
+            # the cached argument template may be outdated if the file was just edited
+            LAUNCH_ARGUMENT_CACHE.invalidate(launchfile)
+            launch_context = LaunchContext(argv=sys.argv[1:])
+            fresh = LaunchConfig.get_launch_arguments(launch_context, launchfile, provided_args=None)
+            current = {name: self._arg_value(value) for name, value in loaded.provided_launch_arguments}
+            for arg in fresh:
+                # copies: the objects may be owned by the argument cache
+                result.args.append(
+                    LaunchArgument(
+                        arg.name,
+                        current.get(arg.name, arg.value),
+                        default_value=getattr(arg, "default_value", None),
+                        description=getattr(arg, "description", None),
+                        choices=getattr(arg, "choices", None),
+                    )
+                )
+            result.status.code = "PARAMS_REQUIRED"
+            Log.debug(f"{self.__class__.__name__}: ..current args of loaded file {[a.name for a in result.args]}")
+        except Exception as error:
+            Log.warn(f"{self.__class__.__name__}: cannot read arguments of {launchfile}:\n{traceback.format_exc()}")
+            result.args.clear()
+            result.status.code = "ERROR"
+            result.status.msg = f"{launchfile} reading arguments failed!: {error}"
+        return json.dumps(result, cls=SelfEncoder) if return_as_json else result
+
     def load_launch(
         self, request_json: LaunchLoadRequest, *, requester: str = "", return_as_json: bool = True
     ) -> LaunchLoadReply:
@@ -387,7 +423,10 @@ class LaunchServicer:
         result.paths.append(launchfile)
 
         cfgid = CfgId(launchfile, daemonuri)
-        if self._get_config(launchfile, daemonuri) is not None:
+        loaded = self._get_config(launchfile, daemonuri)
+        if loaded is not None:
+            if request.request_args and getattr(request, "request_loaded_args", False):
+                return self._loaded_args_reply(loaded, launchfile, result, return_as_json)
             result.status.code = "ALREADY_OPEN"
             result.status.msg = f"Launch file {launchfile} already loaded!"
             Log.debug(f"{self.__class__.__name__}: ..load aborted, ALREADY_OPEN")
@@ -497,6 +536,7 @@ class LaunchServicer:
         old_launch = self._get_config(request.path, daemonuri)
         if old_launch is None:
             result.status.code = "FILE_NOT_FOUND"
+            result.status.message = f"{request.path} is not loaded"
             return json.dumps(result, cls=SelfEncoder)
 
         try:
@@ -505,9 +545,11 @@ class LaunchServicer:
             # _observe_launch() below replaces the observed path set atomically
             # and no change is missed during the reload.
             launch_context = LaunchContext(argv=sys.argv[1:])
-            # keep the values of the currently provided arguments, new arguments
-            # of the changed file get their default value
-            provided = {name: value for name, value in old_launch.provided_launch_arguments}
+            # current values first, explicitly requested values (e.g. from a dialog) override them.
+            # Arguments that no longer exist in the file are dropped, new ones get their default value.
+            provided = {name: self._arg_value(value) for name, value in old_launch.provided_launch_arguments}
+            for arg in request.args or []:
+                provided[arg.name] = self._arg_value(arg)
             req_args: list[LaunchArgument] = LaunchConfig.get_launch_arguments(
                 launch_context, old_launch.filename, provided_args=[]
             )
@@ -521,7 +563,7 @@ class LaunchServicer:
             old_launch.unload()
             self._observe_launch(launch_config)
             if launch_config.load_exceptions:
-                result.status.msg = launch_config.load_exceptions[0]
+                result.status.message = launch_config.load_exceptions[0]
         except Exception as error:
             # restore the previous configuration
             self._set_config(cfgid, old_launch)
@@ -537,7 +579,7 @@ class LaunchServicer:
             err_details = f"{request.path} loading failed!: {error}"
             Log.warn(f"{self.__class__.__name__}: Loading launch file: {err_details}")
             result.status.code = "ERROR"
-            result.status.msg = err_details
+            result.status.message = err_details
             return json.dumps(result, cls=SelfEncoder)
         try:
             return json.dumps(result, cls=SelfEncoder)
@@ -579,7 +621,7 @@ class LaunchServicer:
         old_content = getattr(old_node, "param_file_content", {}) or {}
         normalized_new = new_node.cmd
         normalized_old = old_node.cmd
-        for new_file, old_file in zip(new_matches, old_matches):
+        for new_file, old_file in zip(new_matches, old_matches, strict=False):
             if new_content.get(new_file, "") != old_content.get(old_file, ""):
                 return True
             normalized_new = normalized_new.replace(new_file, "")
@@ -658,7 +700,7 @@ class LaunchServicer:
     def ros_run(self, request_json: RosRun, return_as_json: bool = True) -> RosRunReply:
         Log.info(f"{self.__class__.__name__}: Request to [ros.launch.ros_run]: {request_json}")
 
-        # Covert input dictionary into a proper python object
+        # Convert input dictionary into a proper python object
         request = request_json
         package = request.package
         binary = request.binary
@@ -704,6 +746,7 @@ class LaunchServicer:
             if error:
                 result.result = False
                 result.message = error
+            return json.dumps(result, cls=SelfEncoder) if return_as_json else result
         except exceptions.ResourceNotFound as err_nf:
             result.result = False
             result.message = f"Error while start binary '{binary}' from '{package}': {err_nf}"
@@ -715,7 +758,6 @@ class LaunchServicer:
             return json.dumps(result, cls=SelfEncoder) if return_as_json else result
         finally:
             nmd.launcher.server.screen_servicer.system_change()
-            return json.dumps(result, cls=SelfEncoder) if return_as_json else result
 
     def start_node(self, request_json: LaunchNode, return_as_json: bool = True) -> LaunchNodeReply:
         Log.info(f"{self.__class__.__name__}: Request to [ros.launch.start_node]")
@@ -847,11 +889,13 @@ class LaunchServicer:
         request = request_json
         try:
             Log.info(
-                f"{self.__class__.__name__}: Request to [ros.launch.get_included_files]: Path [{request.path}], args: {', '.join(f'{a.name}: {a.value}' for a in request.args)}"
+                f"{self.__class__.__name__}: Request to [ros.launch.get_included_files]: \
+                    Path [{request.path}], args: {', '.join(f'{a.name}: {a.value}' for a in request.args)}"
             )
         except Exception:
             Log.info(
-                f"{self.__class__.__name__}: Request to [ros.launch.get_included_files]: Path [{request.path}], args: {request.args}"
+                f"{self.__class__.__name__}: Request to [ros.launch.get_included_files]: \
+                    Path [{request.path}], args: {request.args}"
             )
 
         result = []
@@ -921,7 +965,7 @@ class LaunchServicer:
         return json.dumps(result, cls=SelfEncoder) if result_as_json else result
 
     def interpret_path(self, request_json: LaunchInterpretPathRequest) -> list[LaunchInterpretPathReply]:
-        # Covert input dictionary into a proper python object
+        # Convert input dictionary into a proper python object
         request = request_json
         text = request.text
         Log.debug(f"{self.__class__.__name__}: Request to [ros.launch.interpret_path]: {text}")
@@ -1062,6 +1106,18 @@ class LaunchServicer:
                 return value.lower() in ("yes", "true", "t", "y", "1")
             except AttributeError:
                 return value
+        if "octet" in value_type:
+            # 'ros2 topic pub' converts a byte field with bytes(value).
+            # An int N would become N zero bytes, a list [N] becomes the single byte N.
+            try:
+                number = int(value)
+            except (TypeError, ValueError):
+                Log.warn(f"LaunchServicer: invalid octet value '{value}'")
+                return value
+            if not 0 <= number <= 255:
+                Log.warn(f"LaunchServicer: octet value out of range (0..255): {number}")
+                return value
+            return [number]
         for marker, converter in _TYPE_CONVERTERS:
             if marker in value_type:
                 try:
@@ -1109,12 +1165,17 @@ class LaunchServicer:
             # Convert input dictionary into a proper python object
             request = request_json
             Log.debug(f"{self.__class__.__name__}: Request to [ros.launch.publish_message]: msg [{request.msg_type}]")
+            # keep a latched publisher node alive (about one year), it is stopped via ros.publisher.stop
+            LATCHED_KEEP_ALIVE_SEC = 31536000
             opt_str = ""
+            latched_qos = ""
             if request.once:
                 opt_str = "-1"
             elif request.latched:
-                # quality of service for latched topics
-                opt_str = "--qos-durability transient_local --qos-reliability reliable"
+                # publish exactly one message and keep the node alive,
+                # otherwise 'ros2 topic pub' falls back to its default rate of 1 Hz
+                opt_str = f"-1 --keep-alive {LATCHED_KEEP_ALIVE_SEC}"
+                latched_qos = "--qos-durability transient_local --qos-reliability reliable "
             elif request.rate != 0.0:
                 opt_str = f"-r {request.rate}"
             if request.verbose:
@@ -1151,8 +1212,9 @@ class LaunchServicer:
                         and request.qos.liveliness_lease_duration.sec != default_qos.liveliness_lease_duration.sec
                     ):
                         qos_params += (
-                            f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration} "
+                            f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration.sec} "
                         )
+            qos_params += latched_qos
             pub_cmd = f'pub {opt_str} {qos_params} {request.topic_name} {request.msg_type} "{topic_params}"'
             screen_prefix = screen.get_cmd(fullname)
             cmd = " ".join([screen_prefix, "ros2", "topic", pub_cmd])

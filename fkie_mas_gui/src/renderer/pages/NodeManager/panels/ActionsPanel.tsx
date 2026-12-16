@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import StartIcon from "@mui/icons-material/Start";
 import TroubleshootIcon from "@mui/icons-material/Troubleshoot";
@@ -6,18 +7,16 @@ import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-
 import ActionGroupTreeItem from "@/renderer/components/ActionTreeView/ActionGroupTreeItem";
 import ActionTreeItem, { ActionInfo, ActionNodeInfo } from "@/renderer/components/ActionTreeView/ActionTreeItem";
+import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
+import { Provider } from "@/renderer/providers";
 import { EVENT_PROVIDER_ROS_SERVICES } from "@/renderer/providers/eventTypes";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 import { findIn } from "@/renderer/utils/index";
-import { TContentId } from "../../../components/layout/LayoutTabConfig";
 
 type TTreeItem = {
   groupKey: string;
@@ -47,7 +46,7 @@ const EXPAND_ON_SEARCH_MIN_CHARS = 2;
 const ACTION_SUFFIX_SEND_GOAL = "/_action/send_goal";
 const ACTION_SUFFIX_GET_RESULT = "/_action/get_result";
 
-export default function ActionsPanel({ contentId, initialSearchTerm = "" }: ActionsPanelProps): JSX.Element {
+export default function ActionsPanel({ contentId, initialSearchTerm = "" }: ActionsPanelProps): React.JSX.Element {
   const rosCtx = useRosContext();
   const navCtx = useNavigationContext();
 
@@ -59,7 +58,6 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
   const [selectedAction, setSelectedAction] = useState<ActionInfo | undefined>();
 
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
   const genKey = useCallback((items: string[]): string => items.join("#"), []);
@@ -69,38 +67,19 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
    * Local nodes are preferred over remote nodes, following the same idea as services.
    */
   const collectActionProviderNodes = useCallback(
-    (provider: (typeof rosCtx.providers)[number], serviceProviderIds: string[] | undefined): ActionNodeInfo[] => {
-      const nodeProviders: ActionNodeInfo[] = [];
-
-      for (const rosNode of provider.rosNodes) {
-        for (const providerNodeId of serviceProviderIds || []) {
-          if (providerNodeId !== rosNode.id) {
-            continue;
-          }
-
-          if (rosNode.isLocal) {
-            // If a local node is found, keep only local nodes from this point on
-            const localOnly = nodeProviders.filter((item) => item.isLocal);
-            nodeProviders.length = 0;
-            nodeProviders.push(...localOnly);
-          }
-
-          const hasNode = nodeProviders.some((item) => item.nodeId === rosNode.id);
-          if (!hasNode || rosNode.isLocal) {
-            nodeProviders.push({
-              nodeName: rosNode.name,
-              nodeId: rosNode.id,
-              isLocal: rosNode.isLocal,
-              providerId: rosNode.providerId,
-              providerName: rosNode.providerName,
-            });
-          }
-        }
-      }
-
-      return nodeProviders;
+    (provider: Provider, serviceProviderIds: string[] | undefined): ActionNodeInfo[] => {
+      const ids = new Set(serviceProviderIds ?? []);
+      const matches = provider.rosNodes.filter((node) => ids.has(node.id));
+      const local = matches.filter((node) => node.isLocal);
+      return (local.length > 0 ? local : matches).map((node) => ({
+        nodeName: node.name,
+        nodeId: node.id,
+        isLocal: node.isLocal,
+        providerId: node.providerId,
+        providerName: node.providerName,
+      }));
     },
-    [rosCtx.providers]
+    []
   );
 
   /**
@@ -113,16 +92,8 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
 
     const actionMap = new Map<string, ActionInfo>();
 
-    const selectedDomainId = contentId?.domainId;
-    const selectedProviderId = contentId?.providerId;
-
     for (const provider of rosCtx.providers) {
-      if (selectedProviderId !== undefined) {
-        if (provider.id !== selectedProviderId) continue;
-      } else if (selectedDomainId !== undefined) {
-        const providerDomainId = provider.connection?.domainId;
-        if (providerDomainId !== selectedDomainId) continue;
-      }
+      if (!providerMatchesContentId(provider, contentId)) continue;
 
       // Build a name -> type lookup for companion action services
       const serviceTypeMap = new Map<string, string>();
@@ -168,11 +139,13 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
     setActions(list);
   }, [rosCtx.initialized, rosCtx.providers, contentId, collectActionProviderNodes]);
 
+  // reload only the providers of this tab
   const getActionList = useCallback(() => {
     for (const provider of rosCtx.providers) {
+      if (!providerMatchesContentId(provider, contentId)) continue;
       provider.updateRosNodes({}, true);
     }
-  }, [rosCtx.providers]);
+  }, [rosCtx.providers, contentId]);
 
   const flattenSingleChildGroups = useCallback((node: TTreeItem): TTreeItem => {
     if (node.children.length === 1 && !node.actionInfo) {
@@ -291,10 +264,11 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
     return buildTree(filteredActions, searchTerm.length < EXPAND_ON_SEARCH_MIN_CHARS ? avoidGroupWithOneItem : false);
   }, [filteredActions, avoidGroupWithOneItem, searchTerm.length, buildTree]);
 
-  useEffect(() => {
-    updateActionList();
-  }, []);
+  // useEffect(() => {
+  //   updateActionList();
+  // }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is the trigger
   useEffect(() => {
     updateActionList();
   }, [rosCtx.mapProviderRosNodes, updateActionList]);
@@ -442,14 +416,10 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Send Goal
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Send Goal</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -473,14 +443,10 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Introspect action
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Introspect action</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -566,9 +532,9 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={{ backgroundColor }}>
-      <Stack spacing={1} height="100%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+    <Box sx={{ height: "100%", overflow: "hidden" }}>
+      <Stack spacing={1} sx={{ height: "100%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}
           <SearchBar
             onSearch={onSearch}
@@ -579,21 +545,17 @@ export default function ActionsPanel({ contentId, initialSearchTerm = "" }: Acti
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && reloadButton}
         </Stack>
 
-        <Stack direction="row" height="100%" overflow="hidden">
+        <Stack direction="row" sx={{ height: "100%", overflow: "hidden" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, height: "100%" }}>{buttonBox}</Box>
           )}
 
-          <Box width="100%" height="100%" overflow="hidden" onClick={() => setSelected(null)}>
+          <Box sx={{ width: "100%", height: "100%", overflow: "hidden" }} onClick={() => setSelected(null)}>
             {treeView}
           </Box>
 
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ height: "100%", boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>{buttonBox}</Box>
           )}
         </Stack>
       </Stack>

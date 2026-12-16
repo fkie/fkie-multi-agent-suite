@@ -1,0 +1,10 @@
+{
+  "name": "@fkie/app-settings",
+  "private": true,
+  "exports": {
+    "./shared": "./shared/index.ts",
+    "./main": "./main/index.ts",
+    "./preload": "./preload/index.ts",
+    "./renderer": "./renderer/index.ts"
+  }
+}

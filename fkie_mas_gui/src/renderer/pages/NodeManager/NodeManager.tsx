@@ -1,7 +1,9 @@
+import { useLoggingActions, useLoggingState } from "@app-logger/renderer";
+import { useAppStateNamespace, useSetting } from "@app-settings/renderer";
 import AccountTreeIcon from "@mui/icons-material/AccountTree";
 import AppsIcon from "@mui/icons-material/Apps";
 import BorderColorIcon from "@mui/icons-material/BorderColor";
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import CloseIcon from "@mui/icons-material/Close";
 import DesktopWindowsIcon from "@mui/icons-material/DesktopWindows";
 import DesktopWindowsOutlinedIcon from "@mui/icons-material/DesktopWindowsOutlined";
@@ -10,7 +12,7 @@ import DvrIcon from "@mui/icons-material/Dvr";
 import FeaturedPlayListIcon from "@mui/icons-material/FeaturedPlayList";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LaunchIcon from "@mui/icons-material/Launch";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import SettingsIcon from "@mui/icons-material/Settings";
 import SettingsInputCompositeOutlinedIcon from "@mui/icons-material/SettingsInputCompositeOutlined";
 import StartIcon from "@mui/icons-material/Start";
@@ -20,8 +22,8 @@ import TopicIcon from "@mui/icons-material/Topic";
 import TroubleshootIcon from "@mui/icons-material/Troubleshoot";
 import TuneIcon from "@mui/icons-material/Tune";
 import WysiwygIcon from "@mui/icons-material/Wysiwyg";
-
 import { Badge, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import {
   Action,
   Actions,
@@ -36,9 +38,9 @@ import {
   TabNode,
   TabSetNode,
 } from "flexlayout-react";
-import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
+import semver from "semver";
 // import ExternalAppsModal from "@/renderer/components/ExternalAppsModal/ExternalAppsModal";
 import { LAYOUT_TAB_LIST, LAYOUT_TAB_SETS, LAYOUT_TABS } from "@/renderer/components/layout";
 import { DomainFlexLayout } from "@/renderer/components/layout/DomainFlexLayout";
@@ -76,6 +78,7 @@ import {
   collapseBorderOnLastTab,
   ensureBorderTabVisible,
   resolveDockTarget,
+  selectTabNoToggle,
 } from "@/renderer/components/layout/LayoutTargets";
 import {
   PanelMount,
@@ -88,20 +91,17 @@ import { getInfoStateColor } from "@/renderer/components/UI/Colors";
 import { useAutoUpdateContext } from "@/renderer/context/AutoUpdateContext";
 import { useDirtyEditorGuard } from "@/renderer/context/DirtyEditorGuard";
 import { ElectronContext } from "@/renderer/context/ElectronContext";
-import { useAppStateNamespace } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useMonacoContext } from "@/renderer/hooks/useMonacoContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { usePersistentLayout } from "@/renderer/hooks/usePersistentLayout";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { Provider } from "@/renderer/providers";
 import { EventProviderAuthRequest } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_AUTH_REQUEST } from "@/renderer/providers/eventTypes";
 import { basename } from "@/renderer/utils";
 import { isElectron, openBrowserSite } from "@/renderer/utils/popout";
 import { CmdTypes, InfoStateLevel, TInfoState } from "@/types";
-import "./NodeManager.css";
+import packageJson from "../../../../package.json";
 import AboutPanel from "./panels/AboutPanel";
 import ActionIntrospectionPanel from "./panels/ActionIntrospectionPanel";
 import ActionPanel from "./panels/ActionPanel";
@@ -117,6 +117,7 @@ import PackageExplorerPanel from "./panels/PackageExplorerPanel";
 import ParameterPanel from "./panels/ParameterPanel";
 import ProviderLaunchConfigPanel from "./panels/ProviderLaunchConfigPanel";
 import ProviderPanel from "./panels/ProviderPanel";
+import RunNodePanel from "./panels/RunNodePanel";
 import ServiceCallerPanel from "./panels/ServiceCallerPanel";
 import ServiceIntrospectionPanel from "./panels/ServiceIntrospectionPanel";
 import ServicesPanel from "./panels/ServicesPanel";
@@ -130,16 +131,20 @@ interface ITabAttributesExt extends ITabAttributes {
   toNodeId: string;
 }
 
-export default function NodeManager(): JSX.Element {
+export default function NodeManager(): React.JSX.Element {
   const auCtx = useAutoUpdateContext();
   const electronCtx = useContext(ElectronContext);
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
+  const logStateCtx = useLoggingState();
   const monacoCtx = useMonacoContext();
   const navCtx = useNavigationContext();
+  const theme = useTheme();
+
+  const { registerLayoutModel } = navCtx; // useState setter -> stable reference
 
   const [tabFullName] = useSetting<boolean>("tabFullName");
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [openAsPopout] = useSetting<boolean>("openAsPopout");
   const [resetLayout, setResetLayout] = useSetting<boolean>("resetLayout");
   const [dedicatedTabsFor, setDedicatedTabsFor] = useSetting<string>("dedicatedTabsFor");
@@ -237,8 +242,9 @@ export default function NodeManager(): JSX.Element {
   );
 
   useEffect(() => {
-    navCtx.setLayoutModel(model);
-  }, [model, navCtx]);
+    if (!model) return undefined;
+    return registerLayoutModel("main", model);
+  }, [model, registerLayoutModel]);
 
   // layout reset
   useEffect(() => {
@@ -249,7 +255,7 @@ export default function NodeManager(): JSX.Element {
       setResetLayout(false);
       logCtx.success("Layout reset!", "", "layout reset");
     }
-  }, [resetLayout, layoutJson, replaceLayout, setResetLayout, logCtx, rosCtx]);
+  }, [resetLayout, layoutJson, replaceLayout, setResetLayout, clearLayoutState, logCtx]);
 
   /** Hide bottom panel when last terminal is closed and handle editor tabs with unsaved changes */
   const deleteTab = useCallback(
@@ -314,65 +320,87 @@ export default function NodeManager(): JSX.Element {
     deleteTabRef.current = deleteTab;
   }, [deleteTab]);
 
+  /** Select the owning domain/host tab so its sub-layout is mounted, then re-emit the event once. */
+  const revealDomainTab = useCallback((data: TEventOpenComponent, reemit: (d: TEventOpenComponent) => void): void => {
+    const domainTabId = `${LAYOUT_TABS.DOMAIN}-${contentToId(data.config?.contentId)}`;
+    const domainTab = modelRef.current.getNodeById(domainTabId) as TabNode | undefined;
+    if (!domainTab) {
+      console.warn(`Domain tab ${domainTabId} not found for ${data.id}`);
+      return;
+    }
+    const parent = domainTab.getParent() as TabSetNode | undefined;
+    if (parent?.getSelectedNode()?.getId() === domainTabId) return; // already mounted -> sub-layout handles it
+    modelRef.current.doAction(Actions.selectTab(domainTabId));
+    setTimeout(() => reemit(data), 100); // wait until the sub-layout is mounted
+  }, []);
+
+  /** Activate an existing tab. Border tabs are never toggled (collapsed) by a repeated select. */
+  const activateExistingTab = useCallback((tabId: string): void => {
+    const m = modelRef.current;
+    const node = m.getNodeById(tabId);
+    if (!node) return;
+
+    const parent = node.getParent();
+    if (parent?.getType() === "border") {
+      const selectedNode = (parent as BorderNode).getSelectedNode();
+      // HOSTS tab is selected -> keep it
+      if (selectedNode?.getId() === LAYOUT_TABS.HOSTS) return;
+      // logging tab: activate only if the border shows nothing
+      if (tabId === LAYOUT_TABS.LOGGING && selectedNode?.isVisible()) return;
+      // already selected is handled by selectTabNoToggle
+      selectTabNoToggle(m, tabId);
+      return;
+    }
+
+    // domain tabs are selected by their own logic
+    if (tabId.startsWith(`${LAYOUT_TABS.DOMAIN}-`)) return;
+    selectTabNoToggle(m, tabId);
+  }, []);
+
   useCustomEventListener(
     EVENT_OPEN_COMPONENT,
     (data: TEventOpenComponent) => {
-      // tabs with insideDomainLayout are handled by DomainFlexLayout
-      if (data.config?.insideDomainLayout) return;
       const node = modelRef.current.getNodeById(data.id);
+
+      // tabs with insideDomainLayout are handled by DomainFlexLayout, unless they live in the main layout
+      if (data.config?.insideDomainLayout && !node) {
+        revealDomainTab(data, emitOpenComponent);
+        return;
+      }
+
       if (node) {
-        if (node.getParent()?.getType() === "border") {
-          const selectedNode = (node.getParent() as BorderNode)?.getSelectedNode();
-          if (selectedNode?.getId() === node.getId()) {
-            // already selected -> nothing to do
-          } else if (selectedNode?.getId() === LAYOUT_TABS.HOSTS) {
-            // HOSTS tab is selected -> keep it
-          } else if (node.getId() === LAYOUT_TABS.LOGGING) {
-            // activate logging tab if not visible
-            if (!selectedNode?.isVisible()) {
-              modelRef.current.doAction(Actions.selectTab(data.id));
-            }
-          } else if (selectedNode?.isVisible()) {
-            // activate existing tab if border is visible
-            modelRef.current.doAction(Actions.selectTab(data.id));
-          } else {
-            modelRef.current.doAction(Actions.selectTab(data.id));
-          }
-        } else if (!node.getId().startsWith(`${LAYOUT_TABS.DOMAIN}-`)) {
-          // normal tab: just select it
-          modelRef.current.doAction(Actions.selectTab(data.id));
-        }
+        activateExistingTab(data.id);
         if (data.toNodeId === LAYOUT_TAB_SETS.CENTER && data.id.startsWith(LAYOUT_TABS.DOMAIN)) {
           // hide info tab if domain tab was added
-          deleteTab(LAYOUT_TABS.NO_RUNNING_DAEMONS);
+          deleteTabRef.current?.(LAYOUT_TABS.NO_RUNNING_DAEMONS);
         }
-      } else {
-        console.log(` -> create component: ${data.component} with id: ${data.id}`);
-        // create a new tab
-        const tab: ITabAttributesExt = {
-          id: data.id,
-          type: "tab",
-          name: data.title,
-          component: data.component,
-          toNodeId: data.toNodeId,
-          enableClose: data.closable,
-          enablePopout: false,
-          config: data.config,
-        };
-        // store react node and return it in factory()
-        if (data.config?.reactNode) {
-          layoutComponentsRef.current[data.id] = data.config.reactNode;
-        }
-        // store tab in state; will be added in a later effect
-        setAddToLayout((prev) => [tab, ...prev]);
+        return;
       }
+
+      // create a new tab
+      const tab: ITabAttributesExt = {
+        id: data.id,
+        type: "tab",
+        name: data.title,
+        component: data.component,
+        toNodeId: data.toNodeId,
+        enableClose: data.closable,
+        enablePopout: false,
+        config: data.config,
+      };
+      // store react node and return it in factory()
+      if (data.config?.reactNode) {
+        layoutComponentsRef.current[data.id] = data.config.reactNode;
+      }
+      // store tab in state; will be added in a later effect
+      setAddToLayout((prev) => [tab, ...prev]);
     },
-    []
+    [revealDomainTab, activateExistingTab]
   );
 
   useCustomEventListener(EVENT_SELECT_TAB, (data: TEventSelectTab) => {
     if (!data.forSubLayoutOnly) {
-      model?.doAction(Actions.selectTab(data.tabId));
+      selectTabNoToggle(model, data.tabId);
     }
   });
 
@@ -388,14 +416,15 @@ export default function NodeManager(): JSX.Element {
   useCustomEventListener(
     EVENT_TOGGLE_COMPONENT,
     (data: TEventOpenComponent) => {
-      if (data.config?.insideDomainLayout) {
+      // tabs moved to the main layout must be toggled here, not in the domain layout
+      if (data.config?.insideDomainLayout && !modelRef.current.getNodeById(data.id)) {
+        revealDomainTab(data, emitToggleComponent);
         return;
       }
-      console.log(`toggle component: ${data.component} with id: ${data.id}`);
       const tab = modelRef.current.getNodeById(data.id);
       const createTab = tab === undefined;
       if (tab && !(tab as TabNode)?.isVisible()) {
-        modelRef.current.doAction(Actions.selectTab(data.id));
+        selectTabNoToggle(modelRef.current, data.id);
         return;
       }
       deleteTab(data.id);
@@ -443,47 +472,39 @@ export default function NodeManager(): JSX.Element {
   // Add tabs to layout after EVENT_OPEN_COMPONENT was received
   useEffect(() => {
     if (addToLayout.length === 0) return;
-    const newAddToLayout = [...addToLayout];
-    const tab = newAddToLayout.pop();
-    if (tab?.id) {
-      const node = modelRef.current.getNodeById(tab.id);
-      if (node) {
-        return;
-      }
-      const target = resolveDockTarget(modelRef.current, tab.toNodeId);
-      if (!target) return;
+    const tab = addToLayout[addToLayout.length - 1];
+    // always remove the entry first, otherwise an early return blocks the queue forever
+    setAddToLayout((prev) => prev.filter((t) => t !== tab));
+    if (!tab?.id) return;
+    if (modelRef.current.getNodeById(tab.id)) return;
 
-      // store current selected tab in CENTER
-      const isDomainCenterTab = tab.component === LAYOUT_TABS.DOMAIN && target.id === LAYOUT_TAB_SETS.CENTER;
-      let previouslySelectedTabId: string | undefined;
-      if (isDomainCenterTab) {
-        const ts = modelRef.current.getNodeById(LAYOUT_TAB_SETS.CENTER) as TabSetNode | undefined;
-        if (ts) {
-          // const children = ts.getChildren();
-          previouslySelectedTabId = ts.getSelectedNode()?.getId();
-          if (previouslySelectedTabId === LAYOUT_TABS.NO_RUNNING_DAEMONS) previouslySelectedTabId = undefined;
-        }
-      }
-
-      console.log(`add tab: ${tab.id}, to panel: ${target}`);
-      modelRef.current.doAction(Actions.addTab(tab, target.id, DockLocation.CENTER, -1));
-
-      if (target.isBorder) {
-        ensureBorderTabVisible(modelRef.current, target.location);
-      }
-      // select previously selected
-      if (isDomainCenterTab && previouslySelectedTabId) {
-        modelRef.current.doAction(Actions.selectTab(previouslySelectedTabId));
-      }
-      if (tab.toNodeId === LAYOUT_TAB_SETS.CENTER) {
-        // hide info tab if domain tab was added
-        deleteTab(LAYOUT_TABS.NO_RUNNING_DAEMONS);
-      }
+    const target = resolveDockTarget(modelRef.current, tab.toNodeId);
+    if (!target) {
+      console.warn(`No dock target found for tab ${tab.id}`);
+      return;
     }
-    setAddToLayout((prev) => prev.filter((t) => t.id !== tab?.id));
+
+    // store current selected tab in CENTER
+    const isDomainCenterTab = tab.component === LAYOUT_TABS.DOMAIN && target.id === LAYOUT_TAB_SETS.CENTER;
+    let previouslySelectedTabId: string | undefined;
+    if (isDomainCenterTab) {
+      const ts = modelRef.current.getNodeById(LAYOUT_TAB_SETS.CENTER) as TabSetNode | undefined;
+      previouslySelectedTabId = ts?.getSelectedNode()?.getId();
+      if (previouslySelectedTabId === LAYOUT_TABS.NO_RUNNING_DAEMONS) previouslySelectedTabId = undefined;
+    }
+
+    modelRef.current.doAction(Actions.addTab(tab, target.id, DockLocation.CENTER, -1));
+    if (target.isBorder) ensureBorderTabVisible(modelRef.current, target.location);
+    if (isDomainCenterTab && previouslySelectedTabId) {
+      modelRef.current.doAction(Actions.selectTab(previouslySelectedTabId));
+    }
+    if (tab.toNodeId === LAYOUT_TAB_SETS.CENTER) {
+      // hide info tab if domain tab was added
+      deleteTab(LAYOUT_TABS.NO_RUNNING_DAEMONS);
+    }
   }, [addToLayout, deleteTab]);
 
-  function factory(node: TabNode, contentId?: TContentId): JSX.Element {
+  function factory(node: TabNode, contentId?: TContentId): React.JSX.Element {
     const component = node.getComponent();
     const config: TLayoutTabConfig = node.getConfig();
     const custom = layoutComponentsRef.current[node.getId()];
@@ -499,7 +520,7 @@ export default function NodeManager(): JSX.Element {
     return renderPanel(node, effectiveContentId);
   }
 
-  function renderPanel(node: TabNode, contentId?: TContentId): JSX.Element {
+  function renderPanel(node: TabNode, contentId?: TContentId): React.JSX.Element {
     const component = node.getComponent();
     const config: TLayoutTabConfig = node.getConfig();
 
@@ -524,6 +545,8 @@ export default function NodeManager(): JSX.Element {
         return <ActionsPanel key={`actions-panel-${flexId}`} contentId={contentId} />;
       case LAYOUT_TABS.SETTINGS:
         return <SettingsPanel key="settings-panel" />;
+      case LAYOUT_TABS.RUN_NODE:
+        return <RunNodePanel providerId={config?.runNodeConfig?.providerId} />;
       case LAYOUT_TABS.EDITOR: {
         if (!config.editorConfig) {
           return <Typography>Invalid editor configuration {JSON.stringify(config.editorConfig)}</Typography>;
@@ -776,10 +799,10 @@ export default function NodeManager(): JSX.Element {
         renderNameValues.leading = (
           <Tooltip title="Logging (mas gui)" placement="top" disableInteractive>
             <Badge
-              color="info"
-              badgeContent={`${logCtx.countErrors}`}
+              badgeContent={`${logStateCtx.countErrors}`}
               invisible
               sx={{
+                color: "info",
                 "& .MuiBadge-badge": {
                   fontSize: "inherit",
                   height: 12,
@@ -814,12 +837,12 @@ export default function NodeManager(): JSX.Element {
             break;
           case LAYOUT_TABS.TOPIC_ECHO:
             renderNameValues.leading = (
-              <ChatBubbleOutlineIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
+              <ChatBubbleOutlineOutlinedIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
             );
             break;
           case LAYOUT_TABS.TOPIC_PUBLISHER:
             renderNameValues.leading = (
-              <PlayCircleOutlineIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
+              <PlayCircleOutlinedIcon sx={{ fontSize: (theme) => theme.typography.fontSize }} />
             );
             break;
           case LAYOUT_TABS.ACTION_SEND_GOAL:
@@ -871,10 +894,10 @@ export default function NodeManager(): JSX.Element {
               key={`button-close-${node.getId()}`}
               title={
                 <Stack spacing={0.5}>
-                  <Typography variant="body2" fontWeight="bold" fontSize="inherit">
+                  <Typography variant="body2" sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                     Open in external new window
                   </Typography>
-                  <Typography variant="caption" display="block" fontSize="inherit">
+                  <Typography variant="caption" sx={{ display: "block", fontSize: "inherit" }}>
                     The window state is not preserved
                   </Typography>
                 </Stack>
@@ -910,7 +933,7 @@ export default function NodeManager(): JSX.Element {
                   }
                   if (cfg.subscriberConfig) {
                     if (!isElectron()) {
-                      openBrowserSite("publisher", node.getId(), cfg.subscriberConfig, openAsPopout);
+                      openBrowserSite("subscriber", node.getId(), cfg.subscriberConfig, openAsPopout);
                     } else {
                       window.subscriberManager?.open(cfg.subscriberConfig);
                     }
@@ -984,6 +1007,12 @@ export default function NodeManager(): JSX.Element {
     }
   }
 
+  // true if the offered version is older than the installed one
+  const isDowngrade = useMemo(() => {
+    const v = auCtx.updateAvailable?.version;
+    return !!v && !!semver.valid(v) && semver.lt(v, packageJson.version);
+  }, [auCtx.updateAvailable?.version]);
+
   function onRenderTabSet(node: TabSetNode | BorderNode, renderValues: ITabSetRenderValues): void {
     if (node.getId() === LAYOUT_TAB_SETS.CENTER) {
       renderValues.leading =
@@ -1049,7 +1078,7 @@ export default function NodeManager(): JSX.Element {
       if (currentInfoState) {
         renderValues.buttons.push(
           <Tooltip key="tooltip-log" title="" disableInteractive>
-            <Typography style={{ color: getInfoStateColor(currentInfoState.level, useDarkMode) }}>
+            <Typography style={{ color: getInfoStateColor(currentInfoState.level, theme) }}>
               {currentInfoState.message}
             </Typography>
           </Tooltip>
@@ -1102,11 +1131,13 @@ export default function NodeManager(): JSX.Element {
                 });
               }}
               variant="text"
-              color="info"
+              sx={{ color: "info" }}
               size="small"
             >
               <Typography noWrap variant="body2">
-                update available
+                {isDowngrade
+                  ? `downgrade to ${auCtx.updateAvailable?.version} available`
+                  : `update to ${auCtx.updateAvailable?.version} available`}
               </Typography>
             </Button>
           </Tooltip>

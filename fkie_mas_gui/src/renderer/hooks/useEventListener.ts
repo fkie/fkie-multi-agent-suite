@@ -15,7 +15,7 @@ function useEventListener<K extends keyof HTMLElementEventMap, T extends HTMLEle
 function useEventListener<
   KW extends keyof WindowEventMap,
   KH extends keyof HTMLElementEventMap,
-  T extends HTMLElement | void = void,
+  T extends HTMLElement | undefined = undefined,
 >(
   eventName: KW | KH,
   handler: (event: WindowEventMap[KW] | HTMLElementEventMap[KH] | Event) => void,
@@ -32,7 +32,7 @@ function useEventListener<
     // Define the listening target
     const targetElement: T | Window = element?.current || window;
     if (!targetElement?.addEventListener) {
-      return;
+      return undefined;
     }
 
     // Create event listener that calls handler function stored in ref

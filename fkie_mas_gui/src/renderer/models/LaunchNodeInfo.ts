@@ -133,7 +133,7 @@ export default class LaunchNodeInfo {
     name: string,
     defaultValue: RosParameterValue | undefined = undefined
   ): RosParameterValue | undefined {
-    let result;
+    let result: RosParameterValue | undefined;
     for (const param of params || []) {
       if (param.name === "/tmp/launch_params_*/**/ros__parameters") {
         result = param.value?.[name];

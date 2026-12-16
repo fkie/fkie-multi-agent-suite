@@ -1,3 +1,4 @@
+import { Theme } from "@mui/material";
 import { getDiagnosticColor } from "../components/UI/Colors";
 
 const DIAGNOSTIC_HISTORY_LENGTH = 10;
@@ -133,8 +134,8 @@ export class DiagnosticNodeInfo {
     this.diagnosticColor = diagnosticColor;
   }
 
-  public getColor(isDarkMode: boolean) {
-    return this.diagnosticColor ? this.diagnosticColor : getDiagnosticColor(this.diagnosticLevel, isDarkMode);
+  public getColor(theme: Theme) {
+    return this.diagnosticColor ? this.diagnosticColor : getDiagnosticColor(this.diagnosticLevel, theme);
   }
 }
 

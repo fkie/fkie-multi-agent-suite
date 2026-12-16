@@ -1,16 +1,19 @@
 // import { electronAPI } from "@electron-toolkit/preload";
 
-import { contextBridge, ipcRenderer } from "electron";
+import { exposeCommandLine } from "@app-cli/preload";
+import { exposeStorageApi } from "@app-settings/preload";
+import { exposeWindowControls } from "@app-window/preload";
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import { ConnectConfig } from "ssh2";
 import {
   AuCheckingForUpdateCallback,
   AuDownloadProgressCallback,
   AutoUpdateManagerEvents,
+  AutoUpdateUnsubscribe,
   AuUpdateAvailableCallback,
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
   CommandExecutorEvents,
-  CommandLineEvents,
   DialogManagerEvents,
   EditorCloseCallback,
   EditorManagerEvents,
@@ -24,7 +27,7 @@ import {
   SubscriberManagerEvents,
   TAutoUpdateManager,
   TCommandExecutor,
-  TCommandLine,
+  TDialogManagerApi,
   TEditorConfig,
   TEditorManager,
   TerminalCloseCallback,
@@ -49,6 +52,31 @@ import { TTerminalConfig } from "@/types/TerminalManager";
 // Custom APIs for renderer
 // const api = {};
 
+/**
+ * Subscribe to an IPC channel and return a function that removes exactly this listener.
+ * The wrapper is kept in a closure, so removeListener() gets the same reference as on().
+ */
+function subscribe<T>(channel: string, callback: (value: T) => void): AutoUpdateUnsubscribe {
+  const listener = (_event: IpcRendererEvent, value: T): void => {
+    callback(value);
+  };
+  ipcRenderer.on(channel, listener);
+  return (): void => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
+/** Like subscribe(), but for events with any number of arguments. */
+function subscribeArgs<A extends unknown[]>(channel: string, callback: (...args: A) => void): AutoUpdateUnsubscribe {
+  const listener = (_event: IpcRendererEvent, ...args: unknown[]): void => {
+    callback(...(args as A));
+  };
+  ipcRenderer.on(channel, listener);
+  return (): void => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
 // just add to the DOM global.
@@ -71,39 +99,25 @@ if (process.contextIsolated) {
       quitAndInstall: () => {
         return ipcRenderer.invoke(AutoUpdateManagerEvents.quitAndInstall);
       },
-
       setChannel: (channelType: "prerelease" | "release") => {
         return ipcRenderer.invoke(AutoUpdateManagerEvents.setChannel, channelType);
       },
-
       isAppImage: () => {
         return ipcRenderer.invoke(AutoUpdateManagerEvents.isAppImage);
       },
 
-      onCheckingForUpdate: (callback: AuCheckingForUpdateCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onCheckingForUpdate, (_event, state) => {
-          callback(state);
-        }),
-      onUpdateAvailable: (callback: AuUpdateAvailableCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateAvailable, (_event, info) => {
-          callback(info);
-        }),
-      onUpdateNotAvailable: (callback: AuUpdateAvailableCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateNotAvailable, (_event, info) => {
-          callback(info);
-        }),
-      onDownloadProgress: (callback: AuDownloadProgressCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onDownloadProgress, (_event, info) => {
-          callback(info);
-        }),
-      onUpdateDownloaded: (callback: AuUpdateDownloadedCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateDownloaded, (_event, info) => {
-          callback(info);
-        }),
-      onUpdateError: (callback: AuUpdateErrorCallback) =>
-        ipcRenderer.on(AutoUpdateManagerEvents.onUpdateError, (_event, message) => {
-          callback(message);
-        }),
+      onCheckingForUpdate: (callback: AuCheckingForUpdateCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onCheckingForUpdate, callback),
+      onUpdateAvailable: (callback: AuUpdateAvailableCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateAvailable, callback),
+      onUpdateNotAvailable: (callback: AuUpdateAvailableCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateNotAvailable, callback),
+      onDownloadProgress: (callback: AuDownloadProgressCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onDownloadProgress, callback),
+      onUpdateDownloaded: (callback: AuUpdateDownloadedCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateDownloaded, callback),
+      onUpdateError: (callback: AuUpdateErrorCallback): AutoUpdateUnsubscribe =>
+        subscribe(AutoUpdateManagerEvents.onUpdateError, callback),
     } as TAutoUpdateManager);
 
     // Register Command Executor
@@ -114,11 +128,6 @@ if (process.contextIsolated) {
       execTerminal: (credential: ConnectConfig, title: string, command: string) =>
         ipcRenderer.invoke(CommandExecutorEvents.execTerminal, credential, title, command),
     } as TCommandExecutor);
-
-    // Register Command Line
-    contextBridge.exposeInMainWorld("commandLine", {
-      getArgument: (name: string) => ipcRenderer.invoke(CommandLineEvents.getArgument, name),
-    } as TCommandLine);
 
     // Register ROS Info
     contextBridge.exposeInMainWorld("rosInfo", {
@@ -134,7 +143,7 @@ if (process.contextIsolated) {
     contextBridge.exposeInMainWorld("shutdownManager", {
       emitCloseAppRequest: () => ipcRenderer.invoke(ShutdownManagerEvents.emitCloseAppRequest),
       onCloseAppRequest: (callback: TerminateCallback) =>
-        ipcRenderer.on(ShutdownManagerEvents.onCloseAppRequest, () => callback()),
+        subscribeArgs<[]>(ShutdownManagerEvents.onCloseAppRequest, () => callback()),
       cancelCloseTimeout: () => ipcRenderer.invoke(ShutdownManagerEvents.cancelCloseTimeout),
       quitGui: () => ipcRenderer.invoke(ShutdownManagerEvents.quitGui),
     } as TShutdownManager);
@@ -163,16 +172,13 @@ if (process.contextIsolated) {
         return ipcRenderer.invoke(EditorManagerEvents.has, id);
       },
       onFileRange: (callback: FileRangeCallback) =>
-        ipcRenderer.on(
+        subscribeArgs<[string, string, TFileRange, TLaunchArg[], TParameterRequest]>(
           EditorManagerEvents.onFileRange,
-          (_event, id, launchFile, fileRange, launchArgs, selectParameter) => {
-            callback(id, launchFile, fileRange, launchArgs, selectParameter);
-          }
+          (id, launchFile, fileRange, launchArgs, selectParameter) =>
+            callback(id, launchFile, fileRange, launchArgs, selectParameter)
         ),
       onClose: (callback: EditorCloseCallback) =>
-        ipcRenderer.on(EditorManagerEvents.onClose, (_event, id) => {
-          return callback(id);
-        }),
+        subscribeArgs<[string]>(EditorManagerEvents.onClose, (id) => callback(id)),
     } as TEditorManager);
 
     contextBridge.exposeInMainWorld("publishManager", {
@@ -187,9 +193,7 @@ if (process.contextIsolated) {
         return ipcRenderer.invoke(PublishManagerEvents.has, id);
       },
       onClose: (callback: PublishCloseCallback) =>
-        ipcRenderer.on(PublishManagerEvents.onClose, (_event, id) => {
-          return callback(id);
-        }),
+        subscribeArgs<[string]>(PublishManagerEvents.onClose, (id) => callback(id)),
     } as TPublishManager);
 
     contextBridge.exposeInMainWorld("subscriberManager", {
@@ -204,9 +208,7 @@ if (process.contextIsolated) {
         return ipcRenderer.invoke(SubscriberManagerEvents.has, id);
       },
       onClose: (callback: SubscriberCloseCallback) =>
-        ipcRenderer.on(SubscriberManagerEvents.onClose, (_event, id) => {
-          return callback(id);
-        }),
+        subscribeArgs<[string]>(SubscriberManagerEvents.onClose, (id) => callback(id)),
     } as TSubscriberManager);
 
     contextBridge.exposeInMainWorld("serviceManager", {
@@ -221,9 +223,7 @@ if (process.contextIsolated) {
         return ipcRenderer.invoke(ServiceManagerEvents.has, id);
       },
       onClose: (callback: ServiceCloseCallback) =>
-        ipcRenderer.on(ServiceManagerEvents.onClose, (_event, id) => {
-          return callback(id);
-        }),
+        subscribeArgs<[string]>(ServiceManagerEvents.onClose, (id) => callback(id)),
     } as TServiceManager);
 
     contextBridge.exposeInMainWorld("terminalManager", {
@@ -238,19 +238,27 @@ if (process.contextIsolated) {
         return ipcRenderer.invoke(TerminalManagerEvents.has, id);
       },
       onClose: (callback: TerminalCloseCallback) =>
-        ipcRenderer.on(TerminalManagerEvents.onClose, (_event, id) => {
-          return callback(id);
-        }),
+        subscribeArgs<[string]>(TerminalManagerEvents.onClose, (id) => callback(id)),
     } as TTerminalManager);
 
     contextBridge.exposeInMainWorld("dialogManager", {
-      openFile: (path: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.openFile, path);
+      openFile: (defaultPath: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.openFile, defaultPath);
       },
-      openDirectory: (path: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.openDirectory, path);
+      openDirectory: (defaultPath: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.openDirectory, defaultPath);
       },
-    });
+      readTextFile: (filePath: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.readTextFile, filePath);
+      },
+      listDirectory: (dirPath: string, extension: string) => {
+        return ipcRenderer.invoke(DialogManagerEvents.listDirectory, dirPath, extension);
+      },
+    } satisfies TDialogManagerApi);
+
+    exposeCommandLine();
+    exposeWindowControls();
+    exposeStorageApi();
   } catch (error) {
     console.error(error);
   }

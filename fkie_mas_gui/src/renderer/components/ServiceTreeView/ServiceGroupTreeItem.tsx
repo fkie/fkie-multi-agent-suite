@@ -33,7 +33,7 @@ export default function ServiceGroupTreeItem({
   depth,
   onToggle,
   onSelect,
-}: ServiceGroupTreeItemProps): JSX.Element {
+}: ServiceGroupTreeItemProps): React.JSX.Element {
   const handleRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
     event.stopPropagation();
     onToggle();
@@ -126,7 +126,7 @@ export default function ServiceGroupTreeItem({
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
               {countChildren > 0 && (
-                <Typography variant="caption" color="inherit" padding={0.2}>
+                <Typography variant="caption" sx={{ color: "inherit", padding: 0.2 }}>
                   [{countChildren}]
                 </Typography>
               )}

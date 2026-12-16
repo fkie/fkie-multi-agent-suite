@@ -2,6 +2,19 @@
 Changelog for package fkie_mas_pylib
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+5.11.0 (09.12.2026)
+-------------------
+* feat(api): added request_loaded_args to LaunchFile interface and fix ruff warnings in launch interface
+
+5.10.0 (07.12.2026)
+-------------------
+* fix(lyrical): renamed warn to warning
+
+5.9.1 (17.11.2026)
+------------------
+* fix: removed cmake_policy from CMakeLists.txt
+* fix(SyntaxWarning): 'return' in a 'finally' block
+
 5.9.0 (15.09.2026)
 ------------------
 * feat(websocket): add handler to retrieve subscription count for an URL

@@ -1,7 +1,7 @@
 import { GlobalStyles, useTheme } from "@mui/material";
 
 /** global styles for monaco decorations of a pending parameter insert */
-export function PendingEditStyles(): JSX.Element {
+export function PendingEditStyles(): React.JSX.Element {
   const theme = useTheme();
   return (
     <GlobalStyles

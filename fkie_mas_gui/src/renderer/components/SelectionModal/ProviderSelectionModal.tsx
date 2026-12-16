@@ -29,7 +29,7 @@ interface ProviderSelectionModalProps {
   onToggle: (item: string, value: boolean) => void;
 }
 
-export default function ProviderSelectionModal(props: ProviderSelectionModalProps): JSX.Element {
+export default function ProviderSelectionModal(props: ProviderSelectionModalProps): React.JSX.Element {
   const {
     title = "Select providers",
     providers,
@@ -129,7 +129,7 @@ export default function ProviderSelectionModal(props: ProviderSelectionModalProp
                       checked={selectedProviders.findIndex((selProv) => selProv.id === prov.id) !== -1}
                       tabIndex={-1}
                       disableRipple
-                      inputProps={{ "aria-labelledby": labelId }}
+                      slotProps={{ input: { "aria-labelledby": labelId } }}
                     />
                   </ListItemIcon>
                   <ListItemText id={labelId} primary={prov.name()} />
@@ -142,11 +142,11 @@ export default function ProviderSelectionModal(props: ProviderSelectionModalProp
       </DialogContent>
       {!onShutdown && (
         <DialogActions>
-          <Button color="primary" onClick={() => handleClose("cancel")}>
+          <Button color="secondary" onClick={() => handleClose("cancel")}>
             Cancel
           </Button>
 
-          <Button autoFocus color="success" onClick={() => onConfirm()}>
+          <Button autoFocus color="primary" onClick={() => onConfirm()}>
             Confirm
           </Button>
         </DialogActions>

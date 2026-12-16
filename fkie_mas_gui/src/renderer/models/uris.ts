@@ -26,6 +26,7 @@ const URI = {
   ROS_PROVIDER_ROS_CLEAN_PURGE: "ros.provider.ros_clean_purge",
   ROS_PROVIDER_SHUTDOWN: "ros.provider.shutdown",
   ROS_PACKAGES_GET_LIST: "ros.packages.get_list",
+  ROS_PACKAGES_GET_EXECUTABLES: "ros.packages.get_executables",
   ROS_PATH_GET_LIST: "ros.path.get_list",
   // ROS_PATH_GET_LIST_RECURSIVE: "ros.path.get_list_recursive",
   ROS_PATH_GET_LOG_PATHS: "ros.path.get_log_paths",

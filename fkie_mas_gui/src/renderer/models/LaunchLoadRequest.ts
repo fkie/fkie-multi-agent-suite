@@ -48,6 +48,8 @@ export default class LaunchLoadRequest {
    */
   host: string;
 
+  request_loaded_args?: boolean;
+
   constructor(
     ros_package: string,
     launch: string,
@@ -56,7 +58,8 @@ export default class LaunchLoadRequest {
     force_first_file: boolean,
     request_args: boolean,
     masteruri: string,
-    host: string
+    host: string,
+    requestLoadedArgs?: boolean
   ) {
     this.ros_package = ros_package;
     this.launch = launch;
@@ -66,5 +69,6 @@ export default class LaunchLoadRequest {
     this.request_args = request_args;
     this.masteruri = masteruri;
     this.host = host;
+    this.request_loaded_args = !!requestLoadedArgs;
   }
 }

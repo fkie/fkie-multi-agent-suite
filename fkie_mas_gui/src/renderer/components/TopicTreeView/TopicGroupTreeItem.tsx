@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import LinkOffIcon from "@mui/icons-material/LinkOff";
@@ -5,8 +6,6 @@ import { Box, Stack, Tooltip, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { alpha } from "@mui/material/styles";
 import React from "react";
-
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 
 interface TopicGroupTreeItemProps {
   itemId: string;
@@ -32,8 +31,8 @@ export default function TopicGroupTreeItem({
   depth,
   onToggle,
   onSelect,
-}: TopicGroupTreeItemProps): JSX.Element {
-  const logCtx = useLoggingContext();
+}: TopicGroupTreeItemProps): React.JSX.Element {
+  const logCtx = useLoggingActions();
 
   const handleRowClick = (event: React.MouseEvent) => {
     event.stopPropagation();
@@ -131,7 +130,7 @@ export default function TopicGroupTreeItem({
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
               {countChildren > 0 && (
-                <Typography variant="caption" color="inherit" padding={0.2}>
+                <Typography variant="caption" sx={{ color: "inherit", padding: 0.2 }}>
                   [{countChildren}]
                 </Typography>
               )}

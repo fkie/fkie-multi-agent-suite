@@ -17,9 +17,9 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useState } from "react";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { generateUniqueId } from "@/renderer/utils";
 import DraggablePaper from "../UI/DraggablePaper";
 
@@ -103,13 +103,14 @@ const applicationRows: RowType[] = [
   },
 ];
 
-export default function ExternalAppsModal(): JSX.Element {
+export default function ExternalAppsModal(): React.JSX.Element {
   const rosCtx = useRosContext();
 
   const [open, setOpen] = useState(false);
   const [localProviderDomains, setLocalProviderDomains] = useState<number[]>([]);
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const useDarkMode = useTheme().palette.mode === "dark";
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providers and mapProviderRosNodes are intentional triggers
   useEffect(() => {
     const localProvs = rosCtx.getLocalProvider();
     setLocalProviderDomains(
@@ -124,11 +125,12 @@ export default function ExternalAppsModal(): JSX.Element {
     setOpen(true);
   }
 
-  function handleClose(reason: "backdropClick" | "escapeKeyDown" | "confirmed" | "cancel"): void {
+  const handleClose = useCallback((reason: "backdropClick" | "escapeKeyDown" | "confirmed" | "cancel"): void => {
     if (reason && reason === "backdropClick") return;
     setOpen(false);
-  }
+  }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: providers is intentional triggers
   const runApp = useCallback(
     async (command: RowType, domainId: number) => {
       const localProvs = rosCtx.getLocalProvider();
@@ -162,7 +164,7 @@ export default function ExternalAppsModal(): JSX.Element {
       }
       handleClose("confirmed");
     },
-    [rosCtx.providers, rosCtx.rosInfo, window.commandExecutor]
+    [rosCtx.providers, window.commandExecutor, rosCtx.getLocalProvider, handleClose]
   );
 
   // const runAppWid = useCallback(
@@ -178,7 +180,7 @@ export default function ExternalAppsModal(): JSX.Element {
   // );
 
   return (
-    <Stack padding={0}>
+    <Stack sx={{ padding: 0 }}>
       <Dialog
         open={open}
         onClose={(reason: "backdropClick" | "escapeKeyDown") => handleClose(reason)}
@@ -227,8 +229,7 @@ export default function ExternalAppsModal(): JSX.Element {
                                   key={`${domainId}`}
                                   noWrap
                                   href="#"
-                                  underline="none"
-                                  color="inherit"
+                                  sx={{ color: "inherit", underline: "none" }}
                                   onClick={() => {
                                     runApp(command, domainId);
                                   }}
@@ -254,7 +255,7 @@ export default function ExternalAppsModal(): JSX.Element {
       </Dialog>
       <Tooltip title="External Apps" placement="right" disableInteractive>
         <IconButton
-          sx={{
+          style={{
             padding: "0em",
             color: useDarkMode ? "#fff" : "rgba(0, 0, 0, 0.54)",
           }}

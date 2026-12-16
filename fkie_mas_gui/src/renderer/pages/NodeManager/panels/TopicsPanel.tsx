@@ -1,29 +1,27 @@
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import { useLoggingActions } from "@app-logger/renderer";
+import { SearchBar, useSetting } from "@app-settings/renderer";
+import ChatBubbleOutlineOutlinedIcon from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ChatOutlinedIcon from "@mui/icons-material/ChatOutlined";
 import DvrIcon from "@mui/icons-material/Dvr";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { alpha, Box, ButtonGroup, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { grey } from "@mui/material/colors";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { Virtuoso } from "react-virtuoso";
-
+import { EVENT_FILTER_TOPICS, TFilterText } from "@/renderer/components/layout/events";
+import { providerMatchesContentId, TContentId } from "@/renderer/components/layout/LayoutTabConfig";
 import TopicGroupTreeItem from "@/renderer/components/TopicTreeView/TopicGroupTreeItem";
 import TopicTreeItem from "@/renderer/components/TopicTreeView/TopicTreeItem";
 import LongPressIconButton from "@/renderer/components/UI/LongPressIconButton";
 import OverflowMenu from "@/renderer/components/UI/OverflowMenu";
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { BUTTON_LOCATIONS } from "@/renderer/context/SettingsContext";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { TopicExtendedInfo } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_TOPICS } from "@/renderer/providers/eventTypes";
+import { BUTTON_LOCATIONS } from "@/renderer/settings/definitions";
 import { findIn } from "@/renderer/utils/index";
-import { EVENT_FILTER_TOPICS, TFilterText } from "../../../components/layout/events";
-import { TContentId } from "../../../components/layout/LayoutTabConfig";
 
 type TTreeItem = {
   groupKey: string;
@@ -67,9 +65,9 @@ type FlatRow = {
   rootPath: string;
 };
 
-export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
+export default function TopicsPanel(props: TopicsPanelProps): React.JSX.Element {
   const { contentId, initialSearchTerm = "" } = props;
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
 
@@ -82,7 +80,6 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
   const [topicForSelected, setTopicForSelected] = useState<TopicExtendedInfo | undefined>();
   const [availableProviders, setAvailableProviders] = useState<TProviderDescription[]>([]);
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [buttonLocation] = useSetting<string>("buttonLocation");
 
   const genKey = useCallback((items: string[]) => items.join("#"), []);
@@ -98,6 +95,12 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
     return providers;
   }, [rosCtx.providers]);
 
+  /** Provider that belongs to this panel's layout tab (host or domain). */
+  const fallbackProviderId = useMemo((): string => {
+    if (contentId?.providerId !== undefined) return contentId.providerId;
+    return rosCtx.providers.find((p) => p.connection.domainId === contentId?.domainId)?.id ?? "";
+  }, [contentId, rosCtx.providers]);
+
   /**
    * Build the TopicExtendedInfo list for this panel.
    * Filtering is done based on contentId:
@@ -112,22 +115,9 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
     // topicKey -> TopicExtendedInfo
     const topicMap = new Map<string, TopicExtendedInfo>();
 
-    const selectedDomainId = contentId?.domainId;
-    const selectedProviderId = contentId?.providerId;
-
     for (const provider of rosCtx.providers) {
       // Filter by providerId if set
-      if (selectedProviderId !== undefined) {
-        if (provider.id !== selectedProviderId) {
-          continue;
-        }
-      } else if (selectedDomainId !== undefined) {
-        // Otherwise filter by domainId if set
-        const providerDomainId = provider.connection?.domainId;
-        if (providerDomainId !== selectedDomainId) {
-          continue;
-        }
-      }
+      if (!providerMatchesContentId(provider, contentId)) continue;
 
       for (const topic of provider.rosTopics) {
         // keep original logic: add all rosNodes of provider
@@ -343,14 +333,17 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
     return treeResult.topics;
   }, [filteredTopics, avoidGroupWithOneItem, searchTerm.length, buildTree]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.provider is a trigger
   useEffect(() => {
     setAvailableProviders(getAvailableProviders());
   }, [rosCtx.providers, getAvailableProviders]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rosCtx.mapProviderRosNodes is a trigger
   useEffect(() => {
     updateTopicList();
   }, [rosCtx.mapProviderRosNodes, updateTopicList]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should run on mount
   useEffect(() => {
     updateTopicList();
   }, []); // initial
@@ -395,7 +388,7 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
     (topic: TopicExtendedInfo | undefined, external: boolean, openInTerminal = false) => {
       if (!topic) return;
 
-      let provId = "";
+      let provId = fallbackProviderId;
       if (topic.subscribers.length > 0) {
         provId = topic.subscribers[0].providerId;
       } else if (topic.publishers.length > 0) {
@@ -410,7 +403,7 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
         forceOpenTerminal: openInTerminal,
       });
     },
-    [navCtx]
+    [navCtx, fallbackProviderId]
   );
 
   const onSearch = useCallback((term: string) => {
@@ -423,14 +416,10 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Echo
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Echo</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -448,7 +437,7 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
                 onEchoClick(topicForSelected, true, false);
               }}
             >
-              <ChatBubbleOutlineIcon fontSize="inherit" />
+              <ChatBubbleOutlineOutlinedIcon fontSize="inherit" />
             </LongPressIconButton>
           </span>
         </Tooltip>
@@ -459,14 +448,10 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
             <Tooltip
               title={
                 <div>
-                  <Typography fontWeight="bold" fontSize="inherit">
-                    Echo with provider selection
-                  </Typography>
+                  <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Echo with provider selection</Typography>
                   <Stack direction="row" spacing={"0.2em"}>
-                    <Typography fontWeight="bold" fontSize="inherit">
-                      Shift:
-                    </Typography>
-                    <Typography fontSize="inherit">alternative open location</Typography>
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift:</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
                   </Stack>
                 </div>
               }
@@ -502,14 +487,10 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
         <Tooltip
           title={
             <div>
-              <Typography fontWeight="bold" fontSize="inherit">
-                Create a publisher
-              </Typography>
+              <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Create a publisher</Typography>
               <Stack direction="row" spacing={"0.2em"}>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  Shift or long press:
-                </Typography>
-                <Typography fontSize="inherit">alternative open location</Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                <Typography sx={{ fontSize: "inherit" }}>alternative open location</Typography>
               </Stack>
             </div>
           }
@@ -526,7 +507,7 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
                 onPublishClick(topicForSelected, true, false);
               }}
             >
-              <PlayCircleOutlineIcon fontSize="inherit" />
+              <PlayCircleOutlinedIcon fontSize="inherit" />
             </LongPressIconButton>
           </span>
         </Tooltip>
@@ -686,9 +667,9 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
   );
 
   return (
-    <Box height="100%" overflow="hidden" sx={{ backgroundColor: backgroundColor }}>
-      <Stack spacing={1} height="100%">
-        <Stack direction="row" spacing={0.5} alignItems="center">
+    <Box sx={{ height: "100%", overflow: "hidden" }}>
+      <Stack spacing={1} sx={{ height: "100%" }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && reloadButton}
           <SearchBar
             onSearch={onSearch}
@@ -699,22 +680,18 @@ export default function TopicsPanel(props: TopicsPanelProps): JSX.Element {
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && reloadButton}
         </Stack>
 
-        <Stack direction="row" height="100%" overflow="hidden">
+        <Stack direction="row" sx={{ height: "100%", overflow: "hidden" }}>
           {buttonLocation === BUTTON_LOCATIONS.LEFT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}`, height: "100%" }}>{buttonBox}</Box>
           )}
 
           {/* Click on empty area deselects the current item */}
-          <Box width="100%" height="100%" overflow="hidden" onClick={() => setSelected(null)}>
+          <Box sx={{ width: "100%", height: "100%", overflow: "hidden" }} onClick={() => setSelected(null)}>
             {treeView}
           </Box>
 
           {buttonLocation === BUTTON_LOCATIONS.RIGHT && (
-            <Box height="100%" sx={{ boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>
-              {buttonBox}
-            </Box>
+            <Box sx={{ height: "100%", boxShadow: `0px 0px 1px ${alpha(grey[600], 0.4)}` }}>{buttonBox}</Box>
           )}
         </Stack>
       </Stack>

@@ -137,3 +137,19 @@ export function deleteTabAndSelectNodes(model: Model, tabId: string, component: 
     model.doAction(Actions.selectTab(nodesTabId));
   }
 }
+
+/**
+ * Select a tab without the toggle behavior of flexlayout for border tabs:
+ * selecting an already selected border tab would collapse the border.
+ */
+export function selectTabNoToggle(model: Model, tabId: string): void {
+  const node = model.getNodeById(tabId);
+  if (!node) return;
+  const parent = node.getParent();
+  if (parent?.getType() === "border") {
+    const selected = (parent as BorderNode).getSelectedNode();
+    // already selected -> keep it open
+    if (selected?.getId() === tabId) return;
+  }
+  model.doAction(Actions.selectTab(tabId));
+}

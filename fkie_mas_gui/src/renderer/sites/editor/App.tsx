@@ -9,14 +9,11 @@ import {
   Stack,
 } from "@mui/material";
 import * as monaco from "monaco-editor";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
-import { useAlwaysCurrentRef } from "@/renderer/hooks/useAlwaysCurrentRef";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
+import { parseJsonParam, useExternalProvider } from "@/renderer/hooks";
 import { useMonacoInitContext } from "@/renderer/hooks/useMonacoInitContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import { SaveResult } from "@/renderer/monaco/types";
 import { TFileRange, TLaunchArg, TParameterRequest } from "@/types";
 import { EVENT_CLOSE_COMPONENT } from "../../components/layout/events";
@@ -25,96 +22,38 @@ import { getBaseName, getFileName } from "../../models";
 import FileEditorPanel from "../../pages/NodeManager/panels/FileEditorPanel";
 import EditorProvider from "../../providers/EditorProvider";
 
-type TLaunchInfo = {
-  id: string;
-  provider: EditorProvider;
-  launch: string;
-  rootLaunch: string;
-  fileRange: TFileRange | null;
-  launchArgs: TLaunchArg[];
-  topLevelLaunchArgs: TLaunchArg[];
-  selectParameter?: TParameterRequest;
-};
-
-export default function EditorApp(): JSX.Element {
-  const logCtx = useLoggingContext();
+export default function EditorApp(): React.JSX.Element {
   const rosCtx = useRosContext();
-  const settingsCtx = useSettingsContext();
-  const logCtxRef = useAlwaysCurrentRef(logCtx);
-  const settingsCtxRef = useAlwaysCurrentRef(settingsCtx);
   const monacoInitCtx = useMonacoInitContext();
   const monacoCtx = monacoInitCtx.monacoCtx;
-  const [connectingHost, setConnectingHost] = useState<string>("");
-  const [launchInfo, setLaunchInfo] = useState<TLaunchInfo | null>(null);
   const [dirtyModels, setDirtyModels] = useState<monaco.editor.ITextModel[]>([]);
 
-  async function initProvider(): Promise<void> {
-    rosCtx.setShowSnackbarReloadLaunchNotification(false);
-    rosCtx.setShowSnackbarBinaryChangedNotification(false);
-    const queryString = window.location.search;
-    console.log(`queryString: ${queryString}`);
-    const urlParams = new URLSearchParams(queryString);
-    const id = urlParams.get("id");
-    const path = urlParams.get("path");
-    const host = urlParams.get("host");
-    const port = urlParams.get("port");
-    const rootLaunch = urlParams.get("rootLaunch");
-    const range = urlParams.get("fileRange");
-    const launchArgsStr = urlParams.get("launchArgs");
-    const topLevelLaunchArgsStr = urlParams.get("topLevelLaunchArgs");
-    const selectParameterStr = urlParams.get("selectParameter");
-    let fileRange: TFileRange | null = null;
-    let launchArgs: TLaunchArg[] = [];
-    let topLevelLaunchArgs: TLaunchArg[] = [];
-    let selectParameter: TParameterRequest | undefined;
-    if (range) {
-      fileRange = JSON.parse(range);
-    }
-    if (launchArgsStr) {
-      launchArgs = JSON.parse(launchArgsStr);
-    }
-    if (topLevelLaunchArgsStr) {
-      topLevelLaunchArgs = JSON.parse(topLevelLaunchArgsStr);
-    }
-    if (selectParameterStr) {
-      selectParameter = JSON.parse(selectParameterStr);
-    }
-    if (!host || !port) {
-      logCtx.error(`invalid address ${host}:${port}`, "");
-      return;
-    }
-    if (!path) {
-      logCtx.error(`launch path ${path}`, "");
-      return;
-    }
-    if (!rootLaunch) {
-      logCtx.error(`root launch path ${rootLaunch}`, "");
-      return;
-    }
-    if (!id) {
-      logCtx.error(`no id found ${id}`, "");
-      return;
-    }
-    document.title = `Editor - ${getFileName(rootLaunch)}`;
-    const prov = new EditorProvider(logCtxRef, settingsCtxRef, host, "", Number.parseInt(port), false);
-    setConnectingHost(`${prov.connection.uri}`);
-    if (await prov.init()) {
-      rosCtx.addProvider(prov);
-      setConnectingHost("");
-      setLaunchInfo({
-        id: id,
-        provider: prov,
-        launch: path,
-        rootLaunch: rootLaunch,
-        fileRange: fileRange,
-        launchArgs: launchArgs,
-        topLevelLaunchArgs: topLevelLaunchArgs,
-        selectParameter: selectParameter,
-      });
-    } else {
-      logCtx.error(`connection to ${host}:${port} failed`, "");
-    }
-  }
+  const { ready, connectingHost } = useExternalProvider({
+    required: ["path", "rootLaunch"],
+    parseExtra: (params, onError) => ({
+      fileRange: parseJsonParam<TFileRange | null>(params.get("fileRange"), null, "fileRange", onError),
+      launchArgs: parseJsonParam<TLaunchArg[]>(params.get("launchArgs"), [], "launchArgs", onError),
+      topLevelLaunchArgs: parseJsonParam<TLaunchArg[]>(
+        params.get("topLevelLaunchArgs"),
+        [],
+        "topLevelLaunchArgs",
+        onError
+      ),
+      selectParameter: parseJsonParam<TParameterRequest | undefined>(
+        params.get("selectParameter"),
+        undefined,
+        "selectParameter",
+        onError
+      ),
+    }),
+    title: ({ rootLaunch }) => `Editor - ${getFileName(rootLaunch)}`,
+    createProvider: ({ logCtxRef, settingsCtxRef, host, port }) =>
+      new EditorProvider(logCtxRef, settingsCtxRef, host, "", port, false),
+    beforeInit: () => {
+      rosCtx.setShowSnackbarReloadLaunchNotification(false);
+      rosCtx.setShowSnackbarBinaryChangedNotification(false);
+    },
+  });
 
   useCustomEventListener(EVENT_CLOSE_COMPONENT, (data: { id: string }) => {
     const mTab = monacoCtx.getModifiedFilesByEditor(data.id);
@@ -125,60 +64,39 @@ export default function EditorApp(): JSX.Element {
     window.editorManager?.close(data.id);
   });
 
-  useEffect(() => {
-    // Anything in here is fired on component mount.
-    initProvider();
-    return (): void => {
-      if (launchInfo) {
-        launchInfo.provider.close();
-      }
-      // Anything in here is fired on component unmount.
-    };
-  }, []);
-
   const saveAllDirty = useCallback(async () => {
     // save all files
     const results: SaveResult[] = await Promise.all(dirtyModels.map((model) => monacoCtx.saveFile(model)));
 
-    const allTabs = new Set<string>();
-    const failedTabs = new Set<string>();
-
-    for (const { editorIds = [], result } of results) {
-      for (const editorId of editorIds) {
-        allTabs.add(editorId);
-        if (!result) {
-          failedTabs.add(editorId);
-        }
-      }
-    }
     // close editor if no errors
-    if (launchInfo && failedTabs.size === 0) {
-      window.editorManager?.close(launchInfo.id);
+    const failed = results.some(({ editorIds = [], result }) => !result && editorIds.length > 0);
+    if (ready && !failed) {
+      window.editorManager?.close(ready.id);
     }
 
     setDirtyModels([]);
-  }, [dirtyModels, launchInfo, monacoCtx.saveFile]);
+  }, [dirtyModels, ready, monacoCtx.saveFile]);
 
   return (
-    <Stack width="100%" height="100vh">
+    <Stack sx={{ width: "100%", height: "100vh" }}>
       {connectingHost && (
         <Alert severity="info" style={{ minWidth: 0 }}>
           connecting to {connectingHost}
         </Alert>
       )}
-      {launchInfo && (
+      {ready && (
         <FileEditorPanel
-          editorId={launchInfo.id}
-          provider={launchInfo.provider}
-          rootFilePath={launchInfo.rootLaunch}
-          currentFilePath={launchInfo.launch}
-          fileRange={launchInfo.fileRange}
-          launchArgs={launchInfo.launchArgs}
-          topLevelLaunchArgs={launchInfo.topLevelLaunchArgs}
-          selectParameter={launchInfo.selectParameter}
+          editorId={ready.id}
+          provider={ready.provider}
+          rootFilePath={ready.values.rootLaunch}
+          currentFilePath={ready.values.path}
+          fileRange={ready.extra.fileRange}
+          launchArgs={ready.extra.launchArgs}
+          topLevelLaunchArgs={ready.extra.topLevelLaunchArgs}
+          selectParameter={ready.extra.selectParameter}
         />
       )}
-      {launchInfo && dirtyModels.length > 0 && (
+      {ready && dirtyModels.length > 0 && (
         <Dialog
           open={dirtyModels.length > 0}
           onClose={() => setDirtyModels([])}
@@ -212,20 +130,14 @@ export default function EditorApp(): JSX.Element {
                 const editorIds = monacoCtx.modelRegistry()?.getEditorsByModels(dirtyModels);
                 monacoCtx.closeEditors(editorIds);
                 setDirtyModels([]);
-                window.editorManager?.close(launchInfo.id);
+                window.editorManager?.close(ready.id);
               }}
             >
               Don&apos;t save
             </Button>
-            <Button
-              color="primary"
-              onClick={() => {
-                setDirtyModels([]);
-              }}
-            >
+            <Button color="primary" onClick={() => setDirtyModels([])}>
               Cancel
             </Button>
-
             <Button
               autoFocus
               color="primary"

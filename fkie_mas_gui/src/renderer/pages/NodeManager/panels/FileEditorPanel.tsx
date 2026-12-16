@@ -1,13 +1,14 @@
 import * as Monaco from "@monaco-editor/react";
-import { Stack } from "@mui/material";
+import { Stack, useTheme } from "@mui/material";
 import { useDebounceCallback } from "@react-hook/debounce";
 import { editor } from "monaco-editor";
-import { ForwardedRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import SplitPane, { Pane, SashContent } from "split-pane-react";
 import { useMonacoEditor } from "@/renderer/hooks/editor/useMonacoEditor";
 import "split-pane-react/esm/themes/default.css";
 
+import { useLoggingActions } from "@app-logger/renderer";
 import { AlertsBar, EditorSidebar, EditorToolbar, THistoryModel } from "@/renderer/components/FileEditorPanel";
 import { PendingEditStyles } from "@/renderer/components/FileEditorPanel/PendingEditStyles";
 import {
@@ -19,9 +20,7 @@ import { useEditorKeyboard } from "@/renderer/hooks/editor/useEditorKeyboard";
 import { useEditorLayout } from "@/renderer/hooks/editor/useEditorLayout";
 import { usePendingParameterEdit } from "@/renderer/hooks/editor/usePendingParameterEdit";
 import { useIncludedFiles } from "@/renderer/hooks/useIncludedFiles";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useMonacoInitContext } from "@/renderer/hooks/useMonacoInitContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { getFileName } from "@/renderer/models";
 import { locateNodeParameter } from "@/renderer/monaco/ParameterEditing";
 import { cleanUpXmlComment } from "@/renderer/monaco/setup";
@@ -30,8 +29,8 @@ import { createEditorId, createUriPath, fileFromUriPath } from "@/renderer/monac
 import { Provider } from "@/renderer/providers";
 import { EventProviderLaunchLoaded, EventProviderPathEvent } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_LAUNCH_LOADED, EVENT_PROVIDER_PATH_EVENT } from "@/renderer/providers/eventTypes";
+import { MONACO_THEME_NAME } from "@/renderer/themes/monacoTheme";
 import { TFileRange, TLaunchArg, TParameterRequest } from "@/types";
-import "./FileEditorPanel.css";
 
 type TAlertNotification = {
   message?: string;
@@ -52,7 +51,7 @@ interface FileEditorPanelProps {
   selectParameter?: TParameterRequest;
 }
 
-export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Element {
+export default function FileEditorPanel(props: FileEditorPanelProps): React.JSX.Element {
   const {
     editorId,
     provider,
@@ -64,9 +63,10 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
     selectParameter,
   } = props;
 
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const monacoInitCtx = useMonacoInitContext();
   const monacoCtx = monacoInitCtx.monacoCtx;
+  const theme = useTheme();
 
   /** the monaco instance - a value ref, never a callback */
   const editorIdRef = useRef(editorId);
@@ -86,8 +86,6 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
   const [selectionRange, setSelectionRange] = useState<TFileRange | undefined>();
   const [currentLaunchArgs, setCurrentLaunchArgs] = useState<TLaunchArg[]>(launchArgs);
   const [notificationDescription, setNotificationDescription] = useState<TAlertNotification | undefined>();
-  const [isDarkMode] = useSetting<boolean>("useDarkMode");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [historyModel, setHistoryModel] = useState<THistoryModel | undefined>();
   const [eventButton, setEventButton] = useState<React.MouseEvent<HTMLDivElement, MouseEvent> | undefined>(undefined);
   const [keyboardEvent, setKeyboardEvent] = useState<React.KeyboardEvent | undefined>();
@@ -99,6 +97,8 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
   // a requested parameter is applied by an effect, never inside setEditorModel:
   // the model must be active and dirty-tracked before the insert happens
   const [parameterRequest, setParameterRequest] = useState<TParameterRequest | null>(null);
+  /** true while neither explorer nor search is active in the sidebar */
+  const [sideBarCollapsed, setSideBarCollapsed] = useState<boolean>(true);
 
   const {
     panelRef,
@@ -332,8 +332,9 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
         return;
       }
 
-      // check the extension first - no include roundtrip for plain files
-      if (INCLUDE_AWARE_EXTENSIONS.includes(result.file?.extension || "")) {
+      // cached models return no file info, fall back to the path
+      const extension = (result.file?.extension || filePath.split(".").pop() || "").replace(/^\./, "").toLowerCase();
+      if (INCLUDE_AWARE_EXTENSIONS.includes(extension)) {
         const includes = await fetchIncludedFiles();
         // a failed include scan must not prevent showing the file
         if (!includes.result) {
@@ -415,12 +416,6 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
     launchArgs,
     loadFiles,
   ]);
-
-  useEffect(() => {
-    if (monacoInitCtx.initialized && monacoCtx.monaco) {
-      monacoCtx.monaco.editor.setTheme(isDarkMode ? "vs-ros-dark" : "vs-ros-light");
-    }
-  }, [monacoInitCtx.initialized, isDarkMode, monacoCtx.monaco]);
 
   // report dirty state of the active model to the external editor window
   useEffect(() => {
@@ -527,6 +522,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
 
   const onStateChange = useCallback(
     (collapsed: boolean): void => {
+      setSideBarCollapsed(collapsed);
       if (collapsed) {
         setSideBarWidth(sideBarMinSize);
       } else if (sideBarWidth <= sideBarMinSize) {
@@ -539,26 +535,37 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
   return (
     <Stack
       direction="row"
-      height="100%"
-      width="100%"
       onKeyDown={onKeyDown}
       onMouseDown={(event) => setEventButton(event)}
-      ref={panelRef as ForwardedRef<HTMLDivElement>}
-      overflow="hidden"
+      ref={panelRef}
+      sx={{ overflow: "hidden", height: "100%", width: "100%" }}
     >
       <SplitPane
         sizes={[sideBarWidth, "auto"]}
+        // block dragging while the sidebar is collapsed
+        allowResize={!sideBarCollapsed}
         onChange={([size]) => {
-          if (size !== sideBarMinSize && size >= sideBarMinSize) {
+          // second guard: ignore any resize while collapsed
+          if (sideBarCollapsed || size === undefined) return;
+          if (size > sideBarMinSize) {
             setSavedSideBarUserWidth(size);
           }
           setSideBarWidth(size);
         }}
         split="vertical"
         resizerSize={6}
-        sashRender={(_index, active) => <SashContent className={`sash-wrap-line ${active ? "active" : "inactive"}`} />}
+        sashRender={(_index, active) => (
+          <SashContent
+            className={`sash-wrap-line ${active ? "active" : "inactive"} ${sideBarCollapsed ? "disabled" : ""}`}
+          />
+        )}
       >
-        <Pane minSize={sideBarMinSize} style={{ backgroundColor: backgroundColor }}>
+        {/* maxSize == minSize fixes the width as a fallback while collapsed */}
+        <Pane
+          minSize={sideBarMinSize}
+          maxSize={sideBarCollapsed ? sideBarMinSize : undefined}
+          style={{ backgroundColor: theme.palette.background.paper }}
+        >
           <EditorSidebar
             editorId={editorId}
             provider={provider}
@@ -573,9 +580,9 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
           />
         </Pane>
         <Pane>
-          <Stack sx={{ flex: 1, margin: 0 }} overflow="hidden">
+          <Stack sx={{ flex: 1, margin: 0, overflow: "hidden" }}>
             <EditorToolbar
-              refEl={toolbarRef as ForwardedRef<HTMLDivElement>}
+              refEl={toolbarRef}
               providerId={provider.id}
               providerName={providerName}
               packageName={packageName}
@@ -596,7 +603,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
             {/* the span wrapper avoids the prop-types warning of mui containers */}
             <span style={{ display: "contents" }}>{pendingEditWidget}</span>
             <AlertsBar
-              refEl={alertRef as ForwardedRef<HTMLDivElement>}
+              refEl={alertRef}
               activeModel={activeModel}
               message={notificationDescription?.message}
               messageSeverity={notificationDescription?.messageSeverity}
@@ -606,7 +613,7 @@ export default function FileEditorPanel(props: FileEditorPanelProps): JSX.Elemen
               key="editor"
               height={editorHeight}
               width={editorWidth}
-              theme={isDarkMode ? "vs-ros-dark" : "vs-ros-light"}
+              theme={MONACO_THEME_NAME}
               onMount={handleEditorDidMount}
               onChange={handleEditorChange}
               options={{

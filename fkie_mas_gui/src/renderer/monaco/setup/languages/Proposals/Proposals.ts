@@ -1,3 +1,4 @@
+/** biome-ignore-all lint/suspicious/noTemplateCurlyInString: same template as for typescript */
 import { Monaco } from "@monaco-editor/react";
 import { languages } from "monaco-editor";
 import { TFileRange } from "@/types/FileRange";
@@ -28,7 +29,7 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
 
   const name = createProposal("name", 'name="${1:NAME}"', "Assigned name");
   const ns = createProposal("ns", 'ns="${1:NAMESPACE}"', "Assigned namespace");
-  const value = createProposal("value", 'value="${1:VALUE}"', "Value to set. Not combineable with default");
+  const value = createProposal("value", 'value="${1:VALUE}"', "Value to set. Not combinable with default");
   const required = createProposal("required", 'required="${1:VALUE}"', "If node dies, kill entire roslaunch");
   const type = createProposal(
     "type",
@@ -64,9 +65,9 @@ export async function getTagAttributeProposals(monaco: Monaco, range: TFileRange
       proposals: [
         ...all,
         createProposal(
-          "depricated",
-          'depricated="${1:MESSAGE}"',
-          "Add a deprication message to the launch configuration"
+          "deprecated",
+          'deprecated="${1:MESSAGE}"',
+          "Add a deprecated message to the launch configuration"
         ),
       ],
     },

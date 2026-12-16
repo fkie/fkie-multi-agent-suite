@@ -83,6 +83,35 @@
     "switch": false,
     "hint": "Daemons to connect to on startup. Format: comma-separated list of HOST:PORT. Example: localhost:12345"
   },
+  "headless-server-host": {
+    "default": "",
+    "fromEnv": "",
+    "switch": false,
+    "type": "string",
+    "hint": "Network interface of the headless server, e.g. 127.0.0.1. Empty: all interfaces"
+  },
+  "no-detach": {
+    "default": false,
+    "fromEnv": "",
+    "switch": true,
+    "type": "boolean",
+    "hint": "Stay attached to the terminal. By default the GUI detaches when started from a terminal"
+  },
+  "headless-server-token": {
+    "default": "",
+    "fromEnv": "MAS_API_TOKEN",
+    "switch": false,
+    "type": "string",
+    "secret": true,
+    "hint": "Access token for the storage API of the headless server. Empty: no token required. Prefer the environment variable MAS_API_TOKEN, command line arguments are visible in the process list"
+  },
+  "config-dir": {
+    "default": "",
+    "fromEnv": "MAS_CONFIG_DIR",
+    "switch": false,
+    "type": "string",
+    "hint": "Directory of the settings files (mas-settings.json, mas-state.json). Empty: user data directory"
+  },
   "help": {
     "default": false,
     "fromEnv": "",

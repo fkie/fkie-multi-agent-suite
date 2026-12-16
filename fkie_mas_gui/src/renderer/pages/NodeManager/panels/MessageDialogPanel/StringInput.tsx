@@ -10,7 +10,7 @@ interface StringInputProps {
   filterText?: string;
 }
 
-export default function StringInput(props: StringInputProps): JSX.Element {
+export default function StringInput(props: StringInputProps): React.JSX.Element {
   const { id, messageStruct, filterText = "" } = props;
 
   const { entries: historyStruct } = useMsgHistory(messageStruct.type);
@@ -98,10 +98,11 @@ export default function StringInput(props: StringInputProps): JSX.Element {
       size="small"
       // sx={{ width: 150 }}
       inputValue={value || ""}
-      onInputChange={(event, newValue) => {
+      onInputChange={(_event, newValue) => {
+        // Use the value argument: the event can be null (e.g. reason "reset")
         messageStruct.value = newValue;
         setValue(newValue);
-        checkValue((event.target as HTMLInputElement).value);
+        checkValue(newValue);
       }}
       renderInput={(params) => (
         <TextField
@@ -133,12 +134,14 @@ export default function StringInput(props: StringInputProps): JSX.Element {
           }
         />
       )}
-      onChange={(event, newValue) => {
-        const val: string = newValue ? newValue : "";
+      onChange={(_event, newValue) => {
+        // With freeSolo the value is a string or null (cleared)
+        const val = newValue ?? "";
         messageStruct.value = val;
         updateHistory(val);
         setValue(val);
-        checkValue((event.target as HTMLInputElement).value);
+        // event.target would be the <li> option, not the input
+        checkValue(val);
       }}
     />
   );

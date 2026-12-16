@@ -1,6 +1,6 @@
 import EditIcon from "@mui/icons-material/Edit";
 import JoinFullIcon from "@mui/icons-material/JoinFull";
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutline";
+import PlayCircleOutlinedIcon from "@mui/icons-material/PlayCircleOutlined";
 import { IconButton, Link, Stack, TableCell, TableRow, Tooltip, Typography } from "@mui/material";
 
 import { useCallback, useMemo } from "react";
@@ -14,7 +14,7 @@ interface ProviderPanelRowCfgProps {
   editConfiguration: (config: ProviderLaunchConfiguration) => void;
 }
 
-export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JSX.Element {
+export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): React.JSX.Element {
   const { startConfig, editConfiguration } = props;
   const rosCtx = useRosContext();
 
@@ -51,49 +51,43 @@ export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JS
           <Tooltip
             title={
               <div>
-                <Typography fontWeight="bold" fontSize="inherit">
-                  {hostname}
-                </Typography>
+                <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>{hostname}</Typography>
                 <Stack direction="row" spacing={"0.2em"}>
-                  <Typography fontWeight="bold" fontSize="inherit">
-                    {domainTitle}:
-                  </Typography>
-                  <Typography fontSize="inherit">{startConfig.params.domainId}</Typography>
+                  <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>{domainTitle}:</Typography>
+                  <Typography sx={{ fontSize: "inherit" }}>{startConfig.params.domainId}</Typography>
                 </Stack>
                 {rmwImpl && (
                   <Stack direction="row" spacing={"0.2em"}>
-                    {/* <Typography fontWeight="bold" fontSize="inherit">
+                    {/* <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                     RMW_IMPLEMENTATION:
                   </Typography> */}
-                    <Typography fontSize="inherit">{startConfig.params.rmw.current}</Typography>
+                    <Typography sx={{ fontSize: "inherit" }}>{startConfig.params.rmw.current}</Typography>
                   </Stack>
                 )}
               </div>
             }
             disableInteractive
           >
-            <Stack direction="row" spacing="0.5em" flexGrow={1}>
+            <Stack direction="row" spacing="0.5em" sx={{ flexGrow: 1 }}>
               <Link
                 noWrap
                 href="#"
                 underline="none"
-                color="inherit"
                 onClick={() => {}}
-                sx={{ flexShrink: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
+                sx={{ color: "inherit", flexShrink: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
               >
                 <Typography variant="body2">
                   {hostname}
                   {port}
                 </Typography>
               </Link>
-              <Typography color="grey" variant="body2">
+              <Typography sx={{ color: "grey" }} variant="body2">
                 [{startConfig.params.domainId}]
               </Typography>
               {rmwImpl && (
                 <Typography
-                  color="grey"
                   variant="body2"
-                  sx={{ flexShrink: 100, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
+                  sx={{ color: "grey", flexShrink: 100, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}
                 >
                   {startConfig.params.rmw.current}
                 </Typography>
@@ -112,15 +106,13 @@ export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JS
               <Tooltip
                 title={
                   <div>
-                    <Typography fontWeight="bold" fontSize="inherit">
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                       Starts mas daemon nodes if they are not running yet. If they are already running, a connection
                       will be established with them.
                     </Typography>
                     <Stack direction="row" spacing={"0.2em"}>
-                      <Typography fontWeight="bold" fontSize="inherit">
-                        Shift or long press:
-                      </Typography>
-                      <Typography fontSize="inherit">force restart mas nodes</Typography>
+                      <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Shift or long press:</Typography>
+                      <Typography sx={{ fontSize: "inherit" }}>force restart mas nodes</Typography>
                     </Stack>
                   </div>
                 }
@@ -138,7 +130,7 @@ export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JS
                     color="info"
                     size="small"
                   >
-                    <PlayCircleOutlineIcon fontSize="inherit" />
+                    <PlayCircleOutlinedIcon fontSize="inherit" />
                   </LongPressIconButton>
                 </span>
               </Tooltip>
@@ -146,7 +138,7 @@ export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JS
               <Tooltip
                 title={
                   <div>
-                    <Typography fontWeight="bold" fontSize="inherit">
+                    <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                       Click to connect to provider
                     </Typography>
                   </div>
@@ -172,7 +164,6 @@ export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JS
                 onClick={() => {
                   editConfiguration(startConfig);
                 }}
-                // color="info"
                 size="small"
               >
                 <EditIcon fontSize="inherit" />
@@ -182,7 +173,7 @@ export default function ProviderPanelRowCfg(props: ProviderPanelRowCfgProps): JS
         </TableCell>
       </TableRow>
     );
-  }, [startConfig, handleStartProvider, editConfiguration]);
+  }, [startConfig, handleStartProvider, editConfiguration, handleConnectToProvider]);
 
   return createTableRow;
 }

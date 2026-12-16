@@ -1,3 +1,5 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { NumberField, useSetting } from "@app-settings/renderer";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import {
   Box,
@@ -14,10 +16,8 @@ import {
 } from "@mui/material";
 import { treeItemClasses } from "@mui/x-tree-view";
 import React, { useEffect, useMemo, useState } from "react";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { RosParameter, RosParameterRange, RosParameterValue } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import OverflowMenu from "../UI/OverflowMenu";
@@ -30,7 +30,7 @@ interface ParameterTreeItemProps {
   provider: Provider;
 }
 
-export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.Element {
+export default function ParameterTreeItem(props: ParameterTreeItemProps): React.JSX.Element {
   const { itemId, namespacePart, paramInfo, provider } = props;
   const navCtx = useNavigationContext();
 
@@ -47,7 +47,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
   }
 
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const [parameterType, setParameterType] = useState<string>(paramInfo.type);
   const [changed, setChanged] = useState<boolean>(false);
   const [value, setValue] = useState(fixStringArray(paramInfo.value));
@@ -62,7 +62,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
     setValue(fixStringArray(val));
   }
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: should be triggered on mount
   useEffect(() => {
     if (!paramInfo.name) return;
     const nameParts = paramInfo.name.replaceAll("/", ".").replaceAll("..", ".").split(".");
@@ -71,6 +71,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
     setTypedValue(toTypedValue(value));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toTypedValue is a function
   useEffect(() => {
     setTypedValue(toTypedValue(value));
   }, [value]);
@@ -80,9 +81,55 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
       return Number.parseFloat(value) || 0.0;
     }
     if (paramInfo.type === "int") {
-      return Number.parseInt(value) | 0;
+      return Number.parseInt(value, 10) | 0;
     }
     return value;
+  }
+
+  /** Returns the single range of the parameter or null (multiple ranges are not supported yet). */
+  function getRange(): RosParameterRange | null {
+    if (paramInfo.floating_point_range?.length === 1) return paramInfo.floating_point_range[0];
+    if (paramInfo.integer_range?.length === 1) return paramInfo.integer_range[0];
+    return null;
+  }
+
+  /** Converts a parameter value to a finite number, otherwise undefined (shows an empty field). */
+  function toNumber(val: RosParameterValue): number | undefined {
+    if (typeof val === "number") return Number.isFinite(val) ? val : undefined;
+    if (typeof val === "string" && val.trim() !== "") {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : undefined;
+    }
+    return undefined;
+  }
+
+  function clampToRange(v: number): number {
+    const range = getRange();
+    if (!range) return v;
+    // Missing bounds are treated as unbounded
+    const lower = range.from_value ?? Number.NEGATIVE_INFINITY;
+    const upper = range.to_value ?? Number.POSITIVE_INFINITY;
+    return Math.min(upper, Math.max(lower, v));
+  }
+
+  function handleNumberChange(v: number): void {
+    setChanged(true);
+    updateValue(v);
+  }
+
+  /** Sends a final number to the provider (spinner click, leaving the field, Enter, slider released). */
+  function commitNumber(v: number): void {
+    const n = paramInfo.type === "int" ? Math.trunc(v) : v;
+    setChanged(false);
+    updateValue(n);
+    // Skip if the value is already set (e.g. Enter followed by leaving the field)
+    if (Number(paramInfo.value) === n) return;
+    updateParameter(paramInfo, n, paramInfo.type);
+  }
+
+  /** Don't forward Arrow-Keys to TreeView. */
+  function stopTreeNavigation(e: React.KeyboardEvent): void {
+    if (["ArrowRight", "ArrowLeft"].includes(e.key)) e.stopPropagation();
   }
 
   // callback when updating a parameter
@@ -143,7 +190,12 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
 
   function handleKey(event: React.KeyboardEvent): void {
     if (event.key === "Enter") {
-      updateParameter(paramInfo, typedValue, paramInfo.type);
+      if (["int", "float"].includes(parameterType)) {
+        const n = toNumber(value);
+        if (n !== undefined) commitNumber(clampToRange(n));
+      } else {
+        updateParameter(paramInfo, typedValue, paramInfo.type);
+      }
       setChanged(false);
     } else if (event.key === "Escape") {
       updateValue(paramInfo.value);
@@ -236,100 +288,58 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
   ];
 
   const renderInput = useMemo(() => {
-    let inputElement: JSX.Element | null = null;
+    let inputElement: React.JSX.Element | null = null;
     if (["int", "float"].includes(parameterType)) {
-      let range: RosParameterRange | null = null;
-      if (paramInfo.floating_point_range && paramInfo.floating_point_range.length === 1) {
-        range = paramInfo.floating_point_range[0];
-      } else if (paramInfo.integer_range && paramInfo.integer_range.length === 1) {
-        range = paramInfo.integer_range[0];
-      }
+      const range = getRange();
+      const numberValue = toNumber(value);
       // TODO: handle multiple parameter ranges
       if (range) {
         return (
           <Stack direction="row" sx={{ flexGrow: 1 }}>
-            <Input
+            <NumberField
               id={`input-${paramInfo.id}`}
-              value={value}
-              size="small"
-              onChange={(event) => handleChange(event)}
-              onKeyUp={(event: React.KeyboardEvent) => handleKey(event)}
-              onBlur={() => onLeave()}
-              sx={{ minWidth: "80px" }}
-              inputProps={{
-                step: range.step || 1.0,
-                min: range.from_value,
-                max: range.to_value,
-                type: "number",
-                "aria-labelledby": `slider-${paramInfo.id}`,
-              }}
-              onKeyDown={(e) => {
-                // don't forward Arrow-Keys to TreeView
-                if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
-                  e.stopPropagation();
-                }
-              }}
+              variant="standard"
+              value={numberValue}
+              min={range.from_value}
+              max={range.to_value}
+              step={range.step || 1.0}
+              onChange={handleNumberChange}
+              onCommit={commitNumber}
+              onKeyUp={handleKey}
+              onKeyDown={stopTreeNavigation}
+              sx={{ minWidth: "80px", marginRight: 0 }}
+              slotProps={{ htmlInput: { "aria-labelledby": `slider-${paramInfo.id}` } }}
             />
             <Slider
               id={`slider-${paramInfo.id}`}
               sx={{ minWidth: "80px", marginLeft: "1em" }}
-              value={value as number}
+              // Fallback chain: a slider without a value would become uncontrolled
+              value={numberValue ?? range.from_value ?? 0}
               step={range.step || 1.0}
               min={range.from_value}
               max={range.to_value}
               onChange={(event, newValue) => handleSliderChange(event, newValue)}
-              onChangeCommitted={() => onLeave()}
+              onChangeCommitted={(_event, newValue) => commitNumber(newValue as number)}
               aria-labelledby="input-slider"
             />
           </Stack>
         );
       }
       inputElement = (
-        <Input
-          type="number"
+        <NumberField
           id={`input-${paramInfo.id}`}
-          size="small"
-          value={value}
-          placeholder={JSON.stringify(value)}
-          // InputProps={{ inputProps: { min: 0, max: 99 } }}
+          variant="standard"
           fullWidth
-          inputProps={{
-            type: "number",
-          }}
+          value={numberValue}
+          placeholder={JSON.stringify(value)}
           disabled={paramInfo.readonly}
-          onChange={(event) => handleChange(event)}
-          onKeyUp={(event: React.KeyboardEvent) => handleKey(event)}
-          onBlur={() => onLeave()}
-          onKeyDown={(e) => {
-            // don't forward Arrow-Keys to TreeView
-            if (["ArrowRight", "ArrowLeft"].includes(e.key)) {
-              e.stopPropagation();
-            }
-            if ("ArrowUp" === e.key && e.shiftKey) {
-              e.stopPropagation();
-              setChanged(true);
-              setValue((prev) => {
-                let range: RosParameterRange | null = null;
-                if (paramInfo.floating_point_range && paramInfo.floating_point_range.length === 1) {
-                  range = paramInfo.floating_point_range[0];
-                } else if (paramInfo.integer_range && paramInfo.integer_range.length === 1) {
-                  range = paramInfo.integer_range[0];
-                }
-                return Number.parseInt(`${prev}`) + (range?.step || 1.0);
-              });
-            }
-            if ("ArrowDown" === e.key && e.shiftKey) {
-              e.stopPropagation();
-              setChanged(true);
-              let range: RosParameterRange | null = null;
-              if (paramInfo.floating_point_range && paramInfo.floating_point_range.length === 1) {
-                range = paramInfo.floating_point_range[0];
-              } else if (paramInfo.integer_range && paramInfo.integer_range.length === 1) {
-                range = paramInfo.integer_range[0];
-              }
-              setValue((prev) => Number.parseInt(`${prev}`) - (range?.step || 1.0));
-            }
-          }}
+          onChange={handleNumberChange}
+          onCommit={commitNumber}
+          onKeyUp={handleKey}
+          onKeyDown={stopTreeNavigation}
+          sx={{ marginRight: 0 }}
+          // "any": floats are not restricted to integer steps by the browser
+          slotProps={{ htmlInput: { step: parameterType === "float" ? "any" : 1 } }}
         />
       );
     } else if (["list", "str[]", "int[]", "float[]", "bool[]"].includes(parameterType)) {
@@ -456,7 +466,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
                       >
                         <span>
                           <IconButton
-                            color="default"
+                            sx={{ color: "default" }}
                             onClick={(event) => {
                               setShowDescription((prev) => !prev);
                               event.stopPropagation();
@@ -476,7 +486,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
                   {showParameterType && provider.rosVersion === "1" && parameterType ? (
                     <OverflowMenu
                       icon={
-                        <Typography variant="caption" color="inherit" padding={0.5} minWidth="5em">
+                        <Typography variant="caption" sx={{ color: "inherit", padding: 0.5, minWidth: "5em" }}>
                           [{parameterType}]
                         </Typography>
                       }
@@ -485,7 +495,7 @@ export default function ParameterTreeItem(props: ParameterTreeItemProps): JSX.El
                     />
                   ) : (
                     showParameterType && (
-                      <Typography variant="caption" color="inherit" padding={0.5} minWidth="5em">
+                      <Typography variant="caption" sx={{ color: "inherit", padding: 0.5, minWidth: "5em" }}>
                         {parameterType}
                       </Typography>
                     )

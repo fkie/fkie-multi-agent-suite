@@ -1,22 +1,31 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { useSetting } from "@app-settings/renderer";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import { alpha, Box, Stack } from "@mui/material";
 import { SimpleTreeView } from "@mui/x-tree-view";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
 import { LAYOUT_TABS } from "@/renderer/components/layout";
 import { emitOpenComponent } from "@/renderer/components/layout/events";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
-import { getFileName, LaunchContent, LaunchFile, RosNode, RosNodeStatus } from "@/renderer/models";
+import {
+  getFileName,
+  LaunchArgument,
+  LaunchContent,
+  LaunchFile,
+  PathItem,
+  RosNode,
+  RosNodeStatus,
+} from "@/renderer/models";
 import InfoNoRunningDaemons from "@/renderer/pages/NodeManager/panels/InfoNoRunningDaemons";
 import { Provider } from "@/renderer/providers";
 import { EventProviderLaunchLoaded } from "@/renderer/providers/events";
 import { EVENT_PROVIDER_LAUNCH_LOADED } from "@/renderer/providers/eventTypes";
 import { generateUniqueId, idFromDDSLocations, nodeNameWithoutNamespace, removeDDSuid } from "@/renderer/utils";
 import { CmdTypes } from "@/types";
+import LaunchFileModal from "../LaunchFileModal/LaunchFileModal";
 import GroupItem, { GroupIcon, MultiScreenIcon, NodesCount } from "./GroupItem";
 import HostItem from "./HostItem";
 import LaunchFileList from "./LaunchFileList";
@@ -24,6 +33,8 @@ import NodeItem from "./NodeItem";
 import { KeyTreeItem, NodeTree, NodeTreeItem } from "./types";
 
 const ID_SEP = "█";
+// nodes no daemon claims
+const UNASSIGNED_PROVIDER_ID = "unassigned";
 
 function compareTreeItems(a: NodeTreeItem, b: NodeTreeItem): number {
   // place system groups are at the end
@@ -51,6 +62,29 @@ function compareTreeProvider(a: NodeTreeItem, b: NodeTreeItem): number {
   return 0;
 }
 
+function keyToNodeName(key: string): { isValidNode: boolean; provider: string; node_name: string } {
+  if (!key) return { isValidNode: false, provider: "", node_name: "" };
+  const [prefix, node] = key.split("#", 2);
+  if (!node) return { isValidNode: false, provider: "", node_name: "" };
+  // the namespace begins with /
+  // we split to get the provider id
+  const splittedPrefix = prefix.split("/");
+  const provider = splittedPrefix[0];
+  splittedPrefix.shift();
+  // the rest of the array is namespace
+  // remove groups e.g. {SYSTEM} from namespace
+  const namespace: string[] = splittedPrefix.filter((item) => !(item.startsWith("{") && item.endsWith("}")));
+  // add empty at the beginning to create "/" while join
+  namespace.unshift("");
+  // add node name
+  namespace.push(node);
+  return { isValidNode: node !== "", provider: provider, node_name: removeDDSuid(namespace.join("/")) };
+}
+
+// Compare two string lists by value
+export const sameList = (a: string[], b: string[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
 type ExpandedItems = {
   expanded: string[];
   filterIsOn: boolean;
@@ -68,7 +102,7 @@ type HostTreeViewProps = {
   setSelectedNodeItems?: (itemIds: string[]) => void; // id of the items in rosCtx.nodeMap
 };
 
-export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
+export default function HostTreeView(props: HostTreeViewProps): React.JSX.Element {
   const {
     triggerId,
     visibleNodes,
@@ -82,31 +116,16 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
   // const apiRef = useTreeViewApiRef();
   const navCtx = useNavigationContext();
   const rosCtx = useRosContext();
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const [spamNodes] = useSetting<string>("spamNodes");
   const [avoidGroupWithOneItem] = useSetting<boolean>("avoidGroupWithOneItem");
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
   const [openScreenByDefault] = useSetting<boolean>("openScreenByDefault");
   const [namespaceSystemNodes] = useSetting<string>("namespaceSystemNodes");
 
   const [expanded, setExpanded] = useState<ExpandedItems>({ expanded: [], filterIsOn: false });
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
-
-  useCustomEventListener(
-    EVENT_PROVIDER_LAUNCH_LOADED,
-    (data: EventProviderLaunchLoaded) => {
-      if (providerIdsInTree.includes(data.provider.id)) {
-        setExpanded((prev) => {
-          return {
-            expanded: [...prev.expanded, data.provider.id],
-            filterIsOn: prev.filterIsOn,
-            initialized: prev.initialized,
-          };
-        });
-      }
-    },
-    [setExpanded]
-  );
+  // Launch file for which the parameter dialog (full reload) is open
+  const [reloadDialog, setReloadDialog] = useState<{ file: PathItem; args: LaunchArgument[] } | null>(null);
 
   const { spamNodesRegExp } = useMemo(() => {
     const spamNodesCleared = spamNodes
@@ -116,6 +135,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
       .join("|");
 
     return {
+      // biome-ignore lint/complexity/noUselessStringRaw: the content of spamNodesCleared is user-defined and may contain regex special characters, so we need to use String.raw to avoid escaping them
       spamNodesRegExp: spamNodesCleared ? new RegExp(String.raw`${spamNodesCleared}`, "g") : undefined,
     };
   }, [spamNodes]);
@@ -134,16 +154,26 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
       // ...and keep a list of the tree nodes
       const nodeTree: NodeTreeItem[] = [];
       const level: NodeTree = { nodeTree };
+      // every daemon reports the whole graph: show a node under the host that claims or launches it, else once
+      const isOwned = (n: RosNode): boolean => n.isLocal || n.launchInfo.size > 0;
+      const localNodeNames = new Set(nodes.filter(isOwned).map((n) => n.name));
+      const unassignedNodeNames = new Set<string>();
       for (const node of nodes) {
         let remoteLocationId = "";
-        if (!node.isLocal) {
-          // adds a new provider, which has no mas daemon and discovery
-          remoteLocationId = idFromDDSLocations(Array.isArray(node.location) ? node.location : [node.location]);
-          if (!remoteLocationId) {
-            remoteLocationId = node.providerId;
+        if (!isOwned(node)) {
+          if (node.location === "unknown") {
+            if (localNodeNames.has(node.name) || unassignedNodeNames.has(node.name)) continue;
+            unassignedNodeNames.add(node.name);
+            remoteLocationId = UNASSIGNED_PROVIDER_ID;
+          } else {
+            // adds a new provider, which has no mas daemon and discovery
+            remoteLocationId = idFromDDSLocations(Array.isArray(node.location) ? node.location : [node.location]);
+            if (!remoteLocationId) {
+              remoteLocationId = node.providerId;
+            }
           }
         }
-        let nodePath = node.isLocal && node.providerId ? node.providerId : remoteLocationId;
+        let nodePath = isOwned(node) && node.providerId ? node.providerId : remoteLocationId;
         const isSpamNode = spamNodesRegExp && node.name.match(spamNodesRegExp);
         if (node.system_node && namespaceSystemNodes && !isSpamNode) {
           // for system nodes, e.g.: /{SYSTEM}/ns
@@ -285,25 +315,22 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
 
   useEffect(() => {
     setExpanded((prev) => {
-      // Filter is on → use groups of the filter
       if (isFiltered) {
-        return {
-          expanded: expandedGroups,
-          filterIsOn: true,
-          initialized: prev.initialized,
-        };
+        // Keep the previous state object if nothing changed -> no re-render loop
+        if (prev.filterIsOn && sameList(prev.expanded, expandedGroups)) {
+          return prev;
+        }
+        return { expanded: expandedGroups, filterIsOn: true, initialized: prev.initialized };
       }
 
       const filterSwitchedOff = prev.filterIsOn && !isFiltered;
       if ((filterSwitchedOff || !prev.initialized) && providerNodeTree.length > 0) {
-        // expand the provider level
         return {
           expanded: providerNodeTree.map((item) => item.providerId as string).filter(Boolean),
           filterIsOn: false,
           initialized: true,
         };
       }
-
       return prev;
     });
   }, [isFiltered, expandedGroups, providerNodeTree]);
@@ -320,6 +347,22 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
         .map((item) => item.providerId)
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     [providerNodeTree]
+  );
+
+  useCustomEventListener(
+    EVENT_PROVIDER_LAUNCH_LOADED,
+    (data: EventProviderLaunchLoaded) => {
+      if (providerIdsInTree.includes(data.provider.id)) {
+        setExpanded((prev) => {
+          return {
+            expanded: [...prev.expanded, data.provider.id],
+            filterIsOn: prev.filterIsOn,
+            initialized: prev.initialized,
+          };
+        });
+      }
+    },
+    [providerIdsInTree, setExpanded]
   );
 
   /**
@@ -378,7 +421,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
         };
       });
     },
-    [expanded, providerNodeTree]
+    [expanded, providerNodeTree, isFiltered]
   );
 
   /**
@@ -415,7 +458,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
    * Callback when items on the tree are double clicked
    */
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the dependencies are correct
   const handleDoubleClickOnNode = useCallback(
     (event: React.MouseEvent, id: string): void => {
       const nodeIds = getNodeIdsFromTreeIds([id]);
@@ -463,16 +506,17 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
             }
           }
         }
+        return nodeId;
       });
     },
-    [rosCtx.nodeMap, keyNodeList, openScreenByDefault, navCtx.openTerminal]
+    [rosCtx.nodeMap, keyNodeList, openScreenByDefault, navCtx.openTerminal, getNodeIdsFromTreeIds]
   );
 
   /**
    * Callback when items on the tree are middle clicked
    */
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyNodeList should be updated
   const handleMiddleClickOnNode = useCallback(
     (event: React.MouseEvent, id: string): void => {
       const nodeIds = getNodeIdsFromTreeIds([id]);
@@ -488,9 +532,10 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
             insideDomainLayout: true,
           });
         }
+        return nodeId;
       });
     },
-    [rosCtx.nodeMap, keyNodeList, navCtx.openTerminal]
+    [rosCtx.nodeMap, keyNodeList, navCtx.openTerminal, getNodeIdsFromTreeIds]
   );
 
   const handleClickOnLoggers = useCallback(
@@ -669,79 +714,54 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
     [getParentAndChildrenIds, notifyNavCtxSelection]
   );
 
-  function keyToNodeName(key: string): { isValidNode: boolean; provider: string; node_name: string } {
-    if (!key) return { isValidNode: false, provider: "", node_name: "" };
-    const [prefix, node] = key.split("#", 2);
-    if (!node) return { isValidNode: false, provider: "", node_name: "" };
-    // the namespace begins with /
-    // we split to get the provider id
-    const splitted = prefix.split("/");
-    const provider = splitted[0];
-    splitted.shift();
-    // the rest of the array is namespace
-    // remove groups e.g. {SYSTEM} from namespace
-    const namespace: string[] = splitted.filter((item) => !(item.startsWith("{") && item.endsWith("}")));
-    // add empty at the beginning to create "/" while join
-    namespace.unshift("");
-    // add node name
-    namespace.push(node);
-    return { isValidNode: node !== "", provider: provider, node_name: removeDDSuid(namespace.join("/")) };
-  }
+  // Mirror of the current selection to avoid side effects inside state updaters
+  const selectedItemsRef = useRef<string[]>([]);
+  useEffect(() => {
+    selectedItemsRef.current = selectedItems;
+  }, [selectedItems]);
 
-  /**
-   * synchronize selected items and available nodes (important in ROS2)
-   * since the running node has an DDS id at the end of the node name separated by '-'
-   */
   const updateSelectedNodeIds = useCallback((): void => {
-    let newSelection: string[] = [];
-    setSelectedItems((prevItems) => {
-      const remapped = prevItems.map((selItem) => {
-        const selItemSplitted = keyToNodeName(selItem);
-        if (selItemSplitted.isValidNode) {
-          const newKey = keyNodeList.find((keyItem) => {
-            const keyItemSplitted = keyToNodeName(keyItem.key);
-            if (!keyItemSplitted.isValidNode) {
-              return false;
-            }
-
-            if (selItemSplitted.provider !== keyItemSplitted.provider) return false;
-
-            // Vergleich Name ohne DDS‑GUID
-            const [entryName] = keyItemSplitted.node_name.split(ID_SEP);
-            const [itemName] = selItemSplitted.node_name.split(ID_SEP);
-
-            return entryName === itemName;
-          });
-
-          if (newKey) {
-            return newKey.key;
-          }
-        }
-        return selItem;
+    const remapped = selectedItemsRef.current.map((selItem) => {
+      const selSplit = keyToNodeName(selItem);
+      if (!selSplit.isValidNode) return selItem;
+      const newKey = keyNodeList.find((keyItem) => {
+        const keySplit = keyToNodeName(keyItem.key);
+        if (!keySplit.isValidNode || selSplit.provider !== keySplit.provider) return false;
+        return keySplit.node_name.split(ID_SEP)[0] === selSplit.node_name.split(ID_SEP)[0];
       });
-      newSelection = getParentAndChildrenIds(remapped);
-      return newSelection;
+      return newKey ? newKey.key : selItem;
     });
-    // IMPORTANT: update NavigationContext
+    const newSelection = getParentAndChildrenIds(remapped);
+
+    // Only update if the selection really changed
+    if (sameList(newSelection, selectedItemsRef.current)) return;
+    setSelectedItems(newSelection);
     if (navCtx.selection.triggerId === triggerId) {
       notifyNavCtxSelection(newSelection);
     }
-  }, [keyNodeList, getParentAndChildrenIds, notifyNavCtxSelection]);
+  }, [keyNodeList, getParentAndChildrenIds, notifyNavCtxSelection, triggerId, navCtx.selection.triggerId]);
+
+  const updateSelectItems = useCallback(
+    (selectedItems: string[]): void => {
+      // Filter nodes that actually exist in this tree
+      const providerIds = getProvidersFromIds(selectedItems);
+      const nodeIds = getNodeIdsFromTreeIds(selectedItems);
+      setSelectedProviderItems(providerIds);
+      setSelectedNodeItems(nodeIds);
+    },
+    [getProvidersFromIds, getNodeIdsFromTreeIds, setSelectedNodeItems, setSelectedProviderItems]
+  );
 
   /** Inform host panel with actions about new selection */
   useEffect(() => {
-    // Filter nodes that actually exist in this tree
-    const providerIds = getProvidersFromIds(selectedItems);
-    const nodeIds = getNodeIdsFromTreeIds(selectedItems);
-    setSelectedProviderItems(providerIds);
-    setSelectedNodeItems(nodeIds);
-  }, [selectedItems, setSelectedNodeItems]);
+    updateSelectItems(selectedItems);
+  }, [selectedItems, updateSelectItems]);
 
   /**
    * synchronize selected items and available nodes (important in ROS2)
    * since the running node has an DDS id at the end of the node name separated by '-'
    */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: <explanation>
+  // biome-ignore lint/correctness/useExhaustiveDependencies: update only if keyNodeList was changed
   useEffect(() => {
     updateSelectedNodeIds();
   }, [
@@ -778,7 +798,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
     // }
 
     // setSelectedItems([]);
-  }, [navCtx.selection, providerIdsInTree, triggerId]);
+  }, [navCtx.selection, providerIdsInTree, handleSelect]);
 
   /**
    * Callback when the event of removing a launch file is triggered
@@ -786,7 +806,7 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
   const onRemoveLaunch = useCallback(
     async (providerId: string, path: string, masteruri: string): Promise<void> => {
       const provider: Provider | undefined = rosCtx.getProviderById(providerId, true);
-      if (!provider || !provider.launchUnloadFile) return;
+      if (!provider?.launchUnloadFile) return;
 
       const request = new LaunchFile(path, masteruri, provider.host());
       const resultLaunchUnloadFile = await provider.launchUnloadFile(request);
@@ -828,10 +848,18 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
    * Callback when the event of reloading a launch file is triggered
    */
   const onReloadLaunch = useCallback(
-    async (providerId: string, path: string, _masteruri: string): Promise<void> => {
-      await rosCtx.reloadLaunchFile(providerId, path);
+    async (providerId: string, path: string, _masteruri: string, fullReload: boolean): Promise<void> => {
+      if (!fullReload) {
+        await rosCtx.reloadLaunchFile(providerId, path);
+        return;
+      }
+      // full reload: open the parameter dialog, prefilled with the currently used values
+      const provider = rosCtx.getProviderById(providerId, true);
+      const currentArgs = provider?.launchFiles?.find((lf) => lf.path === path)?.args ?? [];
+      // new object on every call, so the modal re-requests the arguments
+      setReloadDialog({ file: { path, providerId } as PathItem, args: currentArgs });
     },
-    [rosCtx.reloadLaunchFile]
+    [rosCtx.reloadLaunchFile, rosCtx.getProviderById]
   );
 
   /**
@@ -863,14 +891,14 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
       setSelectedItems(newSelectedItems);
       notifyNavCtxSelection(newSelectedItems);
     },
-    [keyNodeList, rosCtx.mapProviderRosNodes, getParentAndChildrenIds]
+    [keyNodeList, rosCtx.mapProviderRosNodes, getParentAndChildrenIds, notifyNavCtxSelection]
   );
 
   /**
    * Create elements of the tree view component
    */
   const buildHostTreeViewItem = useCallback(
-    (providerId: string, treeItem: NodeTreeItem): JSX.Element => {
+    (providerId: string, treeItem: NodeTreeItem): React.JSX.Element => {
       if (!treeItem) {
         console.error("Invalid item ", providerId, treeItem);
         return <div key={`${providerId}#${generateUniqueId()}`} />;
@@ -917,9 +945,8 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
           itemId={itemId}
           groupName={`${namespacePart}${name}`}
           icon={
-            <Stack direction="row" alignItems="center">
-              <GroupIcon treeItems={children} isDarkMode={useDarkMode} groupName={name} />{" "}
-              <MultiScreenIcon treeItems={children} />
+            <Stack direction="row" sx={{ alignItems: "center" }}>
+              <GroupIcon treeItems={children} groupName={name} /> <MultiScreenIcon treeItems={children} />
             </Stack>
           }
           countChildren={NodesCount(children)}
@@ -936,7 +963,6 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
     [
       // do not include keyNodeList
       avoidGroupWithOneItem,
-      useDarkMode,
       handleDoubleClick,
       handleDoubleClickOnNode,
       handleMiddleClickOnNode,
@@ -962,99 +988,112 @@ export default function HostTreeView(props: HostTreeViewProps): JSX.Element {
   );
 
   return (
-    <Box
-      width="100%"
-      height="100%"
-      overflow="auto"
-      onClick={() => {
-        // deselect items
-        setSelectedItems([]);
-        notifyNavCtxSelection([]);
-      }}
-    >
-      {(!rosCtx.providers || rosCtx.providers.length === 0) && <InfoNoRunningDaemons />}
-      <SimpleTreeView
-        onClick={(event) => {
-          // enable deselection
-          event.stopPropagation();
+    <>
+      <Box
+        sx={{ width: "100%", height: "100%", overflow: "auto" }}
+        onClick={() => {
+          // deselect items
+          setSelectedItems([]);
+          notifyNavCtxSelection([]);
         }}
-        // apiRef={apiRef}
-        aria-label="node list"
-        slots={{ collapseIcon: ArrowDropDownIcon, expandIcon: ArrowRightIcon }}
-        multiSelect
-        expandedItems={expanded.expanded}
-        // sx={{ height: '100%' }}
-        selectedItems={selectedItems}
-        onExpandedItemsChange={(event: React.SyntheticEvent | null, itemIds: string[]) => handleToggle(event, itemIds)}
-        onSelectedItemsChange={(event: React.SyntheticEvent | null, itemIds: string[]) => handleSelect(event, itemIds)}
-        expansionTrigger={"iconContainer"}
-        sx={(theme) => ({
-          "& .MuiTreeItem-content.Mui-selected, & .MuiTreeItem-content.Mui-selected.Mui-focused": {
-            backgroundColor: alpha(theme.palette.primary.main, 0.18),
-            color: theme.palette.text.primary,
-          },
-          "& .MuiTreeItem-content.Mui-selected:hover, & .MuiTreeItem-content.Mui-selected.Mui-focused:hover": {
-            backgroundColor: alpha(theme.palette.primary.main, 0.28),
-          },
-        })}
       >
-        {providerNodeTree?.sort(compareTreeProvider).map((item) => {
-          let providerIsAvailable = false;
-          let p = rosCtx.getProviderById(item.providerId as string, true);
-          if (p?.isAvailable()) {
-            providerIsAvailable = true;
+        {(!rosCtx.providers || rosCtx.providers.length === 0) && <InfoNoRunningDaemons />}
+        <SimpleTreeView
+          onClick={(event) => {
+            // enable deselection
+            event.stopPropagation();
+          }}
+          // apiRef={apiRef}
+          aria-label="node list"
+          slots={{ collapseIcon: ArrowDropDownIcon, expandIcon: ArrowRightIcon }}
+          multiSelect
+          expandedItems={expanded.expanded}
+          // sx={{ height: '100%' }}
+          selectedItems={selectedItems}
+          onExpandedItemsChange={(event: React.SyntheticEvent | null, itemIds: string[]) =>
+            handleToggle(event, itemIds)
           }
-          if (!p) {
-            // no provider was found: no provider found: we have a remote node and the provider daemon is not started there.
-            // We create a new "not connected" provider.
-            if (item.providerId) {
-              p = rosCtx.createProvider(item.providerId, rosCtx.rosInfo?.version || "2");
-              p.id = item.providerId;
-            } else {
-              return <></>;
+          onSelectedItemsChange={(event: React.SyntheticEvent | null, itemIds: string[]) =>
+            handleSelect(event, itemIds)
+          }
+          expansionTrigger={"iconContainer"}
+          sx={(theme) => ({
+            "& .MuiTreeItem-content.Mui-selected, & .MuiTreeItem-content.Mui-selected.Mui-focused": {
+              backgroundColor: alpha(theme.palette.primary.main, 0.18),
+              color: theme.palette.text.primary,
+            },
+            "& .MuiTreeItem-content.Mui-selected:hover, & .MuiTreeItem-content.Mui-selected.Mui-focused:hover": {
+              backgroundColor: alpha(theme.palette.primary.main, 0.28),
+            },
+          })}
+        >
+          {providerNodeTree?.sort(compareTreeProvider).map((item) => {
+            let providerIsAvailable = false;
+            let p = rosCtx.getProviderById(item.providerId as string, true);
+            if (p?.isAvailable()) {
+              providerIsAvailable = true;
             }
-          }
-          // loop through available hosts
-          return (
-            <HostItem
-              key={p.id}
-              provider={p}
-              stopNodes={(idGlobalNodes: string[]) => {
-                stopNodes(idGlobalNodes);
-              }}
-              onDoubleClick={(event: React.MouseEvent, id: string) => {
-                handleDoubleClick(event, id);
-              }}
-              nodeCount={getVisibleNodeCountForProvider(p.id)}
-              nodeRunningCount={getVisibleAndRunningNodeCountForProvider(p.id)}
-            >
-              {/* Show launch files if host is available (have children) */}
-              {providerIsAvailable && (
-                <LaunchFileList
-                  onMouseOver={(event: React.MouseEvent) => {
-                    event.stopPropagation();
-                  }}
-                  providerId={p.id}
-                  launchContentList={p.launchFiles}
-                  selectNodesFromLaunch={(providerId: string, launch: LaunchContent) =>
-                    selectNodesFromLaunch(providerId, launch)
-                  }
-                  onRemoveLaunch={(providerId: string, path: string, masteruri: string) =>
-                    onRemoveLaunch(providerId, path, masteruri)
-                  }
-                  onReloadLaunch={(providerId: string, path: string, masteruri: string) =>
-                    onReloadLaunch(providerId, path, masteruri)
-                  }
-                />
-              )}
+            if (!p) {
+              // no provider was found: no provider found: we have a remote node and the provider daemon is not started there.
+              // We create a new "not connected" provider.
+              if (item.providerId) {
+                p = rosCtx.createProvider(item.providerId, rosCtx.rosInfo?.version || "2");
+                p.id = item.providerId;
+              } else {
+                return null; // skip this item, it has no providerId
+              }
+            }
+            // loop through available hosts
+            return (
+              <HostItem
+                key={p.id}
+                provider={p}
+                stopNodes={(idGlobalNodes: string[]) => {
+                  stopNodes(idGlobalNodes);
+                }}
+                onDoubleClick={(event: React.MouseEvent, id: string) => {
+                  handleDoubleClick(event, id);
+                }}
+                nodeCount={getVisibleNodeCountForProvider(p.id)}
+                nodeRunningCount={getVisibleAndRunningNodeCountForProvider(p.id)}
+              >
+                {/* Show launch files if host is available (have children) */}
+                {providerIsAvailable && (
+                  <LaunchFileList
+                    onMouseOver={(event: React.MouseEvent) => {
+                      event.stopPropagation();
+                    }}
+                    providerId={p.id}
+                    launchContentList={p.launchFiles}
+                    selectNodesFromLaunch={(providerId: string, launch: LaunchContent) =>
+                      selectNodesFromLaunch(providerId, launch)
+                    }
+                    onRemoveLaunch={(providerId: string, path: string, masteruri: string) =>
+                      onRemoveLaunch(providerId, path, masteruri)
+                    }
+                    onReloadLaunch={(providerId: string, path: string, masteruri: string, fullReload: boolean) =>
+                      onReloadLaunch(providerId, path, masteruri, fullReload)
+                    }
+                  />
+                )}
 
-              {item.children.sort(compareTreeItems).map((sortItem) => {
-                return buildHostTreeViewItem(item.providerId as string, sortItem);
-              })}
-            </HostItem>
-          );
-        })}
-      </SimpleTreeView>
-    </Box>
+                {item.children.sort(compareTreeItems).map((sortItem) => {
+                  return buildHostTreeViewItem(item.providerId as string, sortItem);
+                })}
+              </HostItem>
+            );
+          })}
+        </SimpleTreeView>
+      </Box>
+      {reloadDialog && (
+        <LaunchFileModal
+          selectedProvider={reloadDialog.file.providerId}
+          selectedLaunchFile={reloadDialog.file}
+          setSelectedLaunchFile={() => setReloadDialog(null)}
+          onLaunchCallback={() => {}}
+          reloadArgs={reloadDialog.args}
+        />
+      )}
+    </>
   );
 }

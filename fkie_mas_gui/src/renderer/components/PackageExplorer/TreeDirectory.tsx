@@ -21,7 +21,7 @@ interface TreeDirectoryProps {
   onFileDoubleClick: (label: string, itemId: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean) => void;
 }
 
-export default function TreeDirectory(props: TreeDirectoryProps): JSX.Element {
+export default function TreeDirectory(props: TreeDirectoryProps): React.JSX.Element {
   const {
     packageItemsTree,
     selectedPackage = undefined,
@@ -124,7 +124,7 @@ export default function TreeDirectory(props: TreeDirectoryProps): JSX.Element {
   /**
    * Build the tree structure for files and directories
    */
-  function buildPackageTree(treeItems: TPackageTreeItem[], pathId: string): JSX.Element[] {
+  function buildPackageTree(treeItems: TPackageTreeItem[], pathId: string): React.JSX.Element[] {
     const folders = treeItems.filter((item) => item.children && item.children.length > 0);
     folders.sort((a, b) => {
       return a.name.localeCompare(b.name);

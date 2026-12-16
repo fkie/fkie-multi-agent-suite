@@ -1,5 +1,5 @@
 /**
- * LaunchAssociations models assosiation used for depend start or stopn of the nodes.
+ * LaunchAssociations models association used for depend start or stop of the nodes.
  */
 export default class LaunchAssociations {
   /**

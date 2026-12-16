@@ -1,5 +1,5 @@
-import { ILoggingContext } from "../context/LoggingContext";
-import { ISettingsContext } from "../context/SettingsContext";
+import { ILoggingActions } from "@app-logger/renderer";
+import { ISettingsContext } from "@app-settings/renderer";
 import { URI } from "../models";
 import ConnectionState from "./ConnectionState";
 import Provider, { TConCallback } from "./Provider";
@@ -16,8 +16,8 @@ export default class TerminalProvider extends Provider {
    * @param port - Port of a remote server on remote host. If zero, it depends on the ros version.
    */
   constructor(
-    logCtxRef: React.MutableRefObject<ILoggingContext>,
-    settingsCtxRef: React.MutableRefObject<ISettingsContext>,
+    logCtxRef: React.RefObject<ILoggingActions>,
+    settingsCtxRef: React.RefObject<ISettingsContext>,
     host: string,
     rosVersion: string,
     port: number = 0,
@@ -35,20 +35,16 @@ export default class TerminalProvider extends Provider {
   };
 
   public updateDaemonInit: () => void = async () => {
-    this.getDaemonVersion()
-      .then((dv) => {
-        if (this.isAvailable()) {
-          this.daemonVersion = dv;
-          this.setConnectionState(ConnectionState.STATES.CONNECTED, "");
-          this.updateRosNodes({});
-          // this.updateProviderList(true);
-          return true;
-        }
-        return false;
-      })
-      .catch((error) => {
-        this.setConnectionState(ConnectionState.STATES.ERRORED, `Daemon no reachable: ${error}`);
-        return false;
-      });
+    try {
+      const dv = await this.getDaemonVersion();
+      if (!this.isAvailable()) return;
+      this.daemonVersion = dv;
+      // screens must be known before the node list is merged and before CONNECTED is emitted
+      await this.updateScreens();
+      await this.updateRosNodes({}, false);
+      this.setConnectionState(ConnectionState.STATES.CONNECTED, "");
+    } catch (error) {
+      this.setConnectionState(ConnectionState.STATES.ERRORED, `Daemon not reachable: ${error}`);
+    }
   };
 }

@@ -20,7 +20,7 @@ interface OverflowMenuServiceProps {
   onClick: (type: EMenuService, service: string, serviceType: string, providerId: string) => void;
 }
 
-export default function OverflowMenuService(props: OverflowMenuServiceProps): JSX.Element {
+export default function OverflowMenuService(props: OverflowMenuServiceProps): React.JSX.Element {
   const { serviceName, serviceType, providerId, onClick } = props;
 
   const createMenu = useMemo(() => {
@@ -30,7 +30,7 @@ export default function OverflowMenuService(props: OverflowMenuServiceProps): JS
         options={[
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <InfoOutlinedIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Info</Typography>
               </Stack>
@@ -42,7 +42,7 @@ export default function OverflowMenuService(props: OverflowMenuServiceProps): JS
           },
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <SyncAltOutlinedIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Call</Typography>
               </Stack>
@@ -54,7 +54,7 @@ export default function OverflowMenuService(props: OverflowMenuServiceProps): JS
           },
           {
             name: (
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 <ContentCopyIcon sx={{ fontSize: "inherit" }} />
                 <Typography>Copy name to Clipboard</Typography>
               </Stack>
@@ -68,7 +68,7 @@ export default function OverflowMenuService(props: OverflowMenuServiceProps): JS
         id="service-options"
       />
     );
-  }, [serviceName, providerId]);
+  }, [serviceName, providerId, serviceType, onClick]);
 
   return createMenu;
 }

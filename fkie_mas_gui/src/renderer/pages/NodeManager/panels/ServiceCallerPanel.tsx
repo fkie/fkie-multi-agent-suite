@@ -1,9 +1,11 @@
+import { useLoggingActions } from "@app-logger/renderer";
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import EditNoteIcon from "@mui/icons-material/EditNote";
-import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
+import RemoveCircleOutlinedIcon from "@mui/icons-material/RemoveCircleOutlined";
 import StarIcon from "@mui/icons-material/Star";
-import StarOutlineIcon from "@mui/icons-material/StarOutline";
+import StarOutlinedIcon from "@mui/icons-material/StarOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import {
   Alert,
@@ -22,14 +24,11 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import JsonView from "react18-json-view";
-
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { DB_MAX_MSGS, TMsgHistoryEntry, useMsgHistory } from "@/renderer/hooks/useMsgHistory";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LaunchCallService, rosMessageStructToString, TRosMessageStruct } from "@/renderer/models";
 import { Provider } from "@/renderer/providers";
 import InputElements from "./MessageDialogPanel/InputElements";
@@ -40,10 +39,10 @@ interface ServiceCallerPanelProps {
   providerId: string;
 }
 
-export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.Element {
+export default function ServiceCallerPanel(props: ServiceCallerPanelProps): React.JSX.Element {
   const { serviceName, serviceType, providerId } = props;
 
-  const logCtx = useLoggingContext();
+  const logCtx = useLoggingActions();
   const {
     entries: history,
     addEntry,
@@ -61,6 +60,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   const [inputElements, setInputElements] = useState<React.ReactNode | null>(null);
   const [historyEditMode, setHistoryEditMode] = useState<boolean>(false);
   const [targetNodeName, setTargetNodeName] = useState<string>("");
+  const [name, setName] = useState<string>("");
+  const [namespace, setNamespace] = useState<string>("");
 
   const [callServiceDescription, setCallServiceDescription] = useState("");
   const [callServiceIsSubmitting, setCallServiceIsSubmitting] = useState(false);
@@ -68,13 +69,18 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   const [resultMessage, setResultMessage] = useState<TRosMessageStruct>();
   const [timeoutObj, setTimeoutObj] = useState<NodeJS.Timeout | null>(null);
 
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
-  const [backgroundColor] = useSetting<string>("backgroundColor");
+  const useDarkMode = useTheme().palette.mode === "dark";
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
 
   useEffect(() => {
     if (history.length === 0) setHistoryEditMode(false);
   }, [history]);
+
+  useEffect(() => {
+    const nameParts = serviceName.split("/");
+    setName(`${nameParts.pop()}`);
+    setNamespace(nameParts.slice(0, -1).join("/"));
+  }, [serviceName]);
 
   // get item history after the history was loaded
   const fromHistory = useCallback(
@@ -99,7 +105,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
 
   // create string from message struct and copy it to clipboard
   const onCopyToClipboard = useCallback(() => {
-    const json = serviceStruct ? rosMessageStructToString(serviceStruct, false, false) : "{}";
+    const json = serviceStruct ? rosMessageStructToString(serviceStruct, false, false, true) : "{}";
     navigator.clipboard.writeText(`${serviceName} ${serviceType} "${json}"`);
     logCtx.success("service call input copied!", "", "service call input copied");
   }, [serviceStruct]);
@@ -221,7 +227,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   }, [searchTerm]);
 
   // create input mask for an element of the array
-  function createHistoryButton(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryButton(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Tooltip key={`history-button-${entry.id}`} title={`${entry.name}`} placement="bottom" disableInteractive>
         <Button
@@ -239,7 +245,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   }
 
   // create edit mask for an element of the history array
-  function createHistoryEditItem(entry: TMsgHistoryEntry): JSX.Element {
+  function createHistoryEditItem(entry: TMsgHistoryEntry): React.JSX.Element {
     return (
       <Stack key={`history-edit-item-${entry.id}`} direction="row" spacing="0.5em">
         <Tooltip title="favorite entries are not automatically deleted" placement="bottom" disableInteractive>
@@ -251,7 +257,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
             }}
             size="small"
           >
-            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlineIcon />}
+            {entry.favorite ? <StarIcon sx={{ color: "yellow" }} /> : <StarOutlinedIcon />}
           </IconButton>
         </Tooltip>
         <TextField
@@ -274,7 +280,7 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
           }}
           size="small"
         >
-          <RemoveCircleOutlineIcon />
+          <RemoveCircleOutlinedIcon />
         </IconButton>
       </Stack>
     );
@@ -282,19 +288,18 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
 
   const getHostStyle = useCallback(
     function getHostStyle(): object {
-      const provId = provider?.id;
-      if (provId && colorizeHosts) {
+      const providerId = provider?.id;
+      if (providerId && colorizeHosts) {
         return {
           flexGrow: 1,
           borderTopStyle: "solid",
-          borderTopColor: rosCtx.providerColor(provId),
+          borderTopColor: rosCtx.providerColor(providerId),
           borderTopWidth: "0.3em",
-          backgroundColor: backgroundColor,
         };
       }
-      return { flexGrow: 1, backgroundColor: backgroundColor };
+      return { flexGrow: 1 };
     },
-    [provider, colorizeHosts, backgroundColor, rosCtx.providerColor]
+    [provider, colorizeHosts, rosCtx.providerColor]
   );
 
   const createJsonView = useMemo(() => {
@@ -353,8 +358,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
   }, [provider, callServiceIsSubmitting, serviceType, serviceStruct, resultError, resultMessage]);
 
   return (
-    <Box height="100%" overflow="auto" alignItems="center" sx={getHostStyle()}>
-      <Stack spacing={1} margin={1}>
+    <Box style={{ height: "100%", overflow: "auto", alignItems: "center" }} sx={getHostStyle()}>
+      <Stack sx={{ spacing: 1, margin: 1 }}>
         {serviceStruct && (serviceStruct.def || []).length > 0 && (
           <Stack direction="row" spacing={1}>
             <SearchBar
@@ -366,37 +371,35 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
             />
           </Stack>
         )}
-        <Stack direction="column" alignItems="left" spacing={0.3}>
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <Chip
-              label={serviceStatus}
-              color={statusColor}
-              size="small"
-              variant="outlined"
-              sx={{ alignSelf: "flex-start" }}
-            />
-            <Typography fontWeight="bold" flexGrow={1}>
-              {serviceName}
-            </Typography>
-            <Typography color="grey" fontSize="0.8em">
-              {provider?.name()}
-            </Typography>
+        <Stack direction="column" spacing={0.3} sx={{ alignItems: "left" }}>
+          <Stack direction="row" spacing={1} style={{ alignItems: "center", alignContent: "center" }}>
+            <Chip label={serviceStatus} size="small" variant="outlined" color={statusColor} />
+            <Stack spacing={0} sx={{ fontWeight: "bold", m: 0, paddingTop: "0.2em" }}>
+              {namespace !== "/" && (
+                <Tooltip title="namespace" placement="bottom" disableInteractive>
+                  <Typography variant="subtitle2" style={{ overflowWrap: "anywhere" }}>
+                    {namespace}
+                  </Typography>
+                </Tooltip>
+              )}
+              <Box>
+                <Typography sx={{ fontWeight: "bold", flexGrow: 1 }}>
+                  {namespace !== "/" ? name.replace(namespace, "").replace("/", "") : name}
+                </Typography>
+              </Box>
+            </Stack>
+
+            <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{provider?.name()}</Typography>
           </Stack>
-          <Typography color="grey" fontSize="0.8em">
-            {serviceType || "detecting type..."}
-          </Typography>
-          {targetNodeName && (
-            <Typography color="grey" fontSize="0.8em">
-              node: {targetNodeName}
-            </Typography>
-          )}
+          <Typography sx={{ color: "grey", fontSize: "0.8em" }}>{serviceType || "detecting type..."}</Typography>
+          {targetNodeName && <Typography sx={{ color: "grey", fontSize: "0.8em" }}>node: {targetNodeName}</Typography>}
         </Stack>
         {history.length > 0 && (
-          <Stack direction="column" spacing={1} alignItems="left">
+          <Stack direction="column" spacing={1} sx={{ alignItems: "left" }}>
             <ButtonGroup sx={{ maxHeight: "24px" }}>
               <Tooltip title="edit history">
                 <Button
-                  color="success"
+                  color="primary"
                   onClick={(event) => {
                     setServiceStruct(serviceStructOrg);
                     setHistoryEditMode((prev) => !prev);
@@ -410,8 +413,8 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
               {history.map((entry) => createHistoryButton(entry))}
             </ButtonGroup>
             {historyEditMode && (
-              <Stack direction="column" alignContent="start">
-                <Stack direction="row" alignContent="start">
+              <Stack direction="column" sx={{ alignItems: "start" }}>
+                <Stack direction="row" sx={{ alignItems: "start" }}>
                   <Slider
                     aria-label="Temperature"
                     value={maxHistoryLength}
@@ -456,11 +459,11 @@ export default function ServiceCallerPanel(props: ServiceCallerPanelProps): JSX.
               )}`}</div>
             </Stack>
           ) : (
-            <Stack direction="row" spacing="0.5em">
+            <Stack direction="row" spacing="0.5em" style={{ marginTop: 3, marginBottom: 3 }}>
               <Button
                 type="submit"
-                variant="contained"
-                color="success"
+                variant="outlined"
+                color="primary"
                 onClick={handleCallService}
                 disabled={serviceStruct?.type === undefined}
               >

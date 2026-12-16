@@ -1,3 +1,4 @@
+import { SearchBar, useSetting } from "@app-settings/renderer";
 import PlaylistAddIcon from "@mui/icons-material/PlaylistAdd";
 import PlaylistRemoveIcon from "@mui/icons-material/PlaylistRemove";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -18,10 +19,7 @@ import {
 import { useDebounceCallback } from "@react-hook/debounce";
 import { useCallback, useEffect, useState } from "react";
 import { useCustomEventListener } from "react-custom-events";
-
-import SearchBar from "@/renderer/components/UI/SearchBar";
 import { useRosContext } from "@/renderer/hooks/useRosContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { LoggerConfig, LogLevelType, RosNode } from "@/renderer/models";
 import { EVENT_PROVIDER_ROS_NODES } from "@/renderer/providers/eventTypes";
 import { findIn } from "@/renderer/utils/index";
@@ -30,7 +28,7 @@ interface NodeLoggerPanelProps {
   node: RosNode;
 }
 
-export default function NodeLoggerPanel(props: NodeLoggerPanelProps): JSX.Element {
+export default function NodeLoggerPanel(props: NodeLoggerPanelProps): React.JSX.Element {
   const { node } = props;
 
   const rosCtx = useRosContext();
@@ -41,7 +39,6 @@ export default function NodeLoggerPanel(props: NodeLoggerPanelProps): JSX.Elemen
   const [error, setError] = useState<string>("");
   const [loggers, setLoggers] = useState<LoggerConfig[]>([]);
   const [loggersFiltered, setLoggersFiltered] = useState<LoggerConfig[]>([]);
-  const [backgroundColor] = useSetting<string>("backgroundColor");
   const [colorizeHosts] = useSetting<boolean>("colorizeHosts");
 
   const setLoggersOnProvider = useCallback(
@@ -197,18 +194,12 @@ export default function NodeLoggerPanel(props: NodeLoggerPanelProps): JSX.Elemen
   const radioSize = { width: "2em", height: "2em" };
 
   return (
-    <Stack
-      spacing={1}
-      height="100%"
-      // width="100%"
-      overflow="auto"
-      sx={{ backgroundColor: backgroundColor }}
-    >
-      <Stack direction="row" spacing="1em" justifyItems="center">
+    <Stack spacing={1} sx={{ height: "100%", overflow: "auto" }}>
+      <Stack direction="row" spacing="1em" sx={{ justifyItems: "center" }}>
         <Typography sx={getHostStyle(currentNode?.providerId)}>{currentNode?.name}</Typography>
         {isRequesting && <CircularProgress size="1em" />}
       </Stack>
-      <Stack direction="row" spacing={0.1} justifyItems="center">
+      <Stack direction="row" spacing={0.1} sx={{ justifyItems: "center" }}>
         {addable && !addable && (
           <Tooltip title={"Add a new logger name"} placement="bottom" disableInteractive>
             <IconButton
@@ -350,14 +341,7 @@ export default function NodeLoggerPanel(props: NodeLoggerPanelProps): JSX.Elemen
                           />
                         </Tooltip>
                         <Tooltip title="debug" placement="bottom" disableInteractive>
-                          <Radio
-                            value="DEBUG"
-                            color="default"
-                            size="small"
-                            sx={{
-                              ...radioSize,
-                            }}
-                          />
+                          <Radio value="DEBUG" sx={{ ...radioSize, color: "default" }} size="small" />
                         </Tooltip>
                       </RadioGroup>
                     </TableCell>

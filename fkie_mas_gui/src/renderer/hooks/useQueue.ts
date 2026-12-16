@@ -1,4 +1,4 @@
-import { MutableRefObject, useCallback, useMemo, useRef, useState } from "react";
+import { RefObject, useCallback, useMemo, useRef, useState } from "react";
 
 interface StatusItem {
   action: string;
@@ -13,9 +13,9 @@ export type TQueueProps<T> = {
   /** Reactive snapshot – for rendering only. */
   currentIndex: number;
   /** Synchronous mirror of the queue – use this for de-duplication checks. */
-  queueRef: MutableRefObject<T[]>;
+  queueRef: RefObject<T[]>;
   /** Synchronous mirror of the current index. */
-  currentIndexRef: MutableRefObject<number>;
+  currentIndexRef: RefObject<number>;
   update: (list: T[]) => void;
   clear: () => void;
   get: () => T | null;

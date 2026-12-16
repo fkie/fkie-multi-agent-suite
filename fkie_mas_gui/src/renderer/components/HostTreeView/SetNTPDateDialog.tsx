@@ -1,7 +1,6 @@
+import { useSetting } from "@app-settings/renderer";
 import { Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import { useEffect, useState } from "react";
-
-import { useSetting } from "@/renderer/hooks/useSetting";
 
 interface SetNTPDateDialogProps {
   open: boolean;
@@ -9,7 +8,7 @@ interface SetNTPDateDialogProps {
   onClose: (cmd: string) => void;
 }
 
-export default function SetNTPDateDialog(props: SetNTPDateDialogProps): JSX.Element {
+export default function SetNTPDateDialog(props: SetNTPDateDialogProps): React.JSX.Element {
   const { open, defaultCmd, onClose = (): void => {} } = props;
 
   const [value, setValue] = useState<string>(defaultCmd);

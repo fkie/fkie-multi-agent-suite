@@ -1,3 +1,5 @@
+import { LogEvent, LoggingLevel, useLoggingActions, useLoggingState } from "@app-logger/renderer";
+import { SearchBar, useAppState } from "@app-settings/renderer";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import SubtitlesOutlinedIcon from "@mui/icons-material/SubtitlesOutlined";
@@ -11,17 +13,11 @@ import {
   ToggleButton,
   Tooltip,
   Typography,
+  useTheme,
 } from "@mui/material";
 import { useState } from "react";
 import { TableVirtuoso } from "react-virtuoso";
-
-import { levelColors } from "@/renderer/components/UI/Colors";
-import SearchBar from "@/renderer/components/UI/SearchBar";
-import { useAppState } from "@/renderer/hooks/useAppState";
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
-import { LogEvent, LoggingLevel } from "@/renderer/models";
-import "./TableResizable.css";
+import { getStatusColor } from "@/renderer/components/UI/Colors";
 
 // const VtScroller = forwardRef<HTMLDivElement, TableContainerProps>(function VtScroller(props, ref) {
 //   return <TableContainer component={Paper} {...props} ref={ref} />;
@@ -53,9 +49,10 @@ function exportLogs(logs: LogEvent[]): void {
   document.body.removeChild(element);
 }
 
-export default function LoggingPanel(): JSX.Element {
-  const logCtx = useLoggingContext();
-  const [backgroundColor] = useSetting<string>("backgroundColor");
+export default function LoggingPanel(): React.JSX.Element {
+  const logCtx = useLoggingActions();
+  const logStateCtx = useLoggingState();
+  const theme = useTheme();
   const { value: logLevel, set: setLogLevel } = useAppState<LoggingLevel>("logging", "level", LoggingLevel.INFO, {
     version: 1,
     migrateFrom: {
@@ -97,8 +94,8 @@ export default function LoggingPanel(): JSX.Element {
     return `${fmt(megabytes)} MB`;
   }
 
-  function rowContent(index: number, row: LogEvent): JSX.Element {
-    const color = levelColors[row.level.toLowerCase()];
+  function rowContent(index: number, row: LogEvent): React.JSX.Element {
+    const color = getStatusColor(theme, row.level.toLowerCase());
     const details = JSON.stringify(row.details).replaceAll("\\n", "\n").replaceAll('\\"', '"').replace(/^"|"$/g, "");
     const detailsSize = details.length || 0;
     const detailsSizeStr = convertBytes(detailsSize);
@@ -188,7 +185,7 @@ export default function LoggingPanel(): JSX.Element {
   }
 
   return (
-    <Stack direction="column" spacing={1} height="100%" sx={{ backgroundColor: backgroundColor }}>
+    <Stack direction="column" spacing={1} sx={{ height: "100%" }}>
       <Stack direction="row" spacing={0.5}>
         <SearchBar
           onSearch={(value) => {
@@ -237,7 +234,9 @@ export default function LoggingPanel(): JSX.Element {
             edge="start"
             aria-label="Export to JSON"
             onClick={() =>
-              exportLogs(logCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm)))
+              exportLogs(
+                logStateCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))
+              )
             }
           >
             <FileDownloadOutlinedIcon sx={{ fontSize: "inherit" }} />
@@ -254,9 +253,8 @@ export default function LoggingPanel(): JSX.Element {
         // useWindowScroll
         style={{
           overflow: "auto",
-          backgroundColor: backgroundColor,
         }}
-        data={logCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))}
+        data={logStateCtx.logs.filter((log) => showLogLevel(log.level) && log.description.includes(searchTerm))}
         components={VirtuosoTableComponents}
         itemContent={(index: number, row: LogEvent) => rowContent(index, row)}
       />

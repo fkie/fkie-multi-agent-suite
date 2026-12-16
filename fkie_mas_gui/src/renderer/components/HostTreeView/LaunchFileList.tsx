@@ -1,3 +1,4 @@
+import { useLoggingActions } from "@app-logger/renderer";
 import CloseIcon from "@mui/icons-material/Close";
 import EditIcon from "@mui/icons-material/Edit";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -10,13 +11,12 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import Stack from "@mui/material/Stack";
+import { useTheme } from "@mui/material/styles";
 import Tooltip from "@mui/material/Tooltip";
 import { useCallback } from "react";
-
-import { useLoggingContext } from "@/renderer/hooks/useLoggingContext";
 import { useNavigationContext } from "@/renderer/hooks/useNavigationContext";
-import { useSetting } from "@/renderer/hooks/useSetting";
 import { getFileName, LaunchContent } from "@/renderer/models";
+import LongPressIconButton from "../UI/LongPressIconButton";
 
 function compareLaunchFiles(a: LaunchContent, b: LaunchContent): number {
   if (getFileName(a.path) < getFileName(b.path)) {
@@ -33,11 +33,11 @@ interface LaunchFileListProps {
   launchContentList: LaunchContent[];
   selectNodesFromLaunch: (providerId: string, launch: LaunchContent) => void;
   onRemoveLaunch: (providerId: string, path: string, masteruri: string) => void;
-  onReloadLaunch: (providerId: string, path: string, masteruri: string) => void;
+  onReloadLaunch: (providerId: string, path: string, masteruri: string, fullReload: boolean) => void;
   onMouseOver: (event: React.MouseEvent) => void;
 }
 
-export default function LaunchFileList(props: LaunchFileListProps): JSX.Element {
+export default function LaunchFileList(props: LaunchFileListProps): React.JSX.Element {
   const {
     providerId,
     launchContentList,
@@ -48,8 +48,8 @@ export default function LaunchFileList(props: LaunchFileListProps): JSX.Element 
   } = props;
 
   const navCtx = useNavigationContext();
-  const logCtx = useLoggingContext();
-  const [useDarkMode] = useSetting<boolean>("useDarkMode");
+  const logCtx = useLoggingActions();
+  const useDarkMode = useTheme().palette.mode === "dark";
 
   /**
    * Create and open a new panel with a [FileEditorPanel] for a given file path and host
@@ -133,17 +133,34 @@ export default function LaunchFileList(props: LaunchFileListProps): JSX.Element 
                       <InfoOutlinedIcon style={{ fontSize: 'inherit' }} />
                     </IconButton>
                   </Tooltip> */}
-                    <Tooltip title="Reload launch">
-                      <IconButton
-                        edge="end"
-                        aria-label="Reload launch"
-                        onClick={(event) => {
-                          onReloadLaunch(providerId, lc.path, lc.masteruri || "");
-                          event.stopPropagation();
-                        }}
-                      >
-                        <RefreshIcon sx={{ fontSize: "inherit" }} />
-                      </IconButton>
+                    <Tooltip
+                      title={
+                        <div>
+                          <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>Reload launch</Typography>
+                          <Stack direction="row" spacing={"0.2em"}>
+                            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
+                              Shift or long press:
+                            </Typography>
+                            <Typography sx={{ fontSize: "inherit" }}>full reload (re-read arguments)</Typography>
+                          </Stack>
+                        </div>
+                      }
+                      disableInteractive
+                    >
+                      {/* The span stops the click, which would otherwise bubble up to the ListItem (node selection) */}
+                      <span>
+                        <LongPressIconButton
+                          size="small"
+                          aria-label="Reload launch"
+                          onClick={(event) => {
+                            onReloadLaunch(providerId, lc.path, lc.masteruri || "", event.nativeEvent.shiftKey);
+                            event.stopPropagation();
+                          }}
+                          onLongPress={() => onReloadLaunch(providerId, lc.path, lc.masteruri || "", true)}
+                        >
+                          <RefreshIcon sx={{ fontSize: "inherit" }} />
+                        </LongPressIconButton>
+                      </span>
                     </Tooltip>
 
                     <Tooltip title="Edit launch file">
@@ -180,7 +197,7 @@ export default function LaunchFileList(props: LaunchFileListProps): JSX.Element 
                       <Tooltip
                         title={
                           <div>
-                            <Typography fontWeight="bold" fontSize="inherit">
+                            <Typography sx={{ fontWeight: "bold", fontSize: "inherit" }}>
                               [{lc.warnings.length}] warnings while load launch file:
                             </Typography>
                             {formatWarnings(lc.warnings)}
@@ -205,7 +222,7 @@ export default function LaunchFileList(props: LaunchFileListProps): JSX.Element 
                             event.stopPropagation();
                           }}
                         >
-                          <WarningAmberIcon color="warning" fontSize="inherit" />
+                          <WarningAmberIcon sx={{ color: "warning", fontSize: "inherit" }} />
                         </IconButton>
                       </Tooltip>
                     </ListItemAvatar>

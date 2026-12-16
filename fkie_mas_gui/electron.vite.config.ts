@@ -2,6 +2,12 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
+const cliLib = resolve("src/lib/app-cli");
+const loggerLib = resolve("src/lib/app-logger");
+const settingsLib = resolve("src/lib/app-settings");
+const themeLib = resolve("src/lib/app-theme");
+const windowLib = resolve("src/lib/app-window");
+
 import cliArgs from "./src/renderer/assets/cliArgs.json";
 
 function getDefaultHeadlessPort(): number {
@@ -14,7 +20,7 @@ function getHeadlessPort(): number {
   if (idx !== -1) {
     // Format: --headless-server-port=1234 or --headless-server-port 1234
     const val = process.argv[idx].includes("=") ? process.argv[idx].split("=")[1] : process.argv[idx + 1];
-    return Number.parseInt(val) || defaultPort;
+    return Number.parseInt(val, 10) || defaultPort;
   }
   return defaultPort; // default
 }
@@ -25,6 +31,10 @@ export default defineConfig({
       alias: {
         "@": resolve(__dirname, "src"),
         "@public": resolve("./src/renderer/assets"),
+        "@app-cli": cliLib,
+        "@app-settings": settingsLib,
+        "@app-theme": themeLib,
+        "@app-window": windowLib,
       },
     },
     plugins: [externalizeDepsPlugin()],
@@ -33,6 +43,10 @@ export default defineConfig({
     resolve: {
       alias: {
         "@": resolve(__dirname, "src"),
+        "@app-cli": cliLib,
+        "@app-settings": settingsLib,
+        "@app-theme": themeLib,
+        "@app-window": windowLib,
       },
     },
     plugins: [externalizeDepsPlugin()],
@@ -41,6 +55,11 @@ export default defineConfig({
     resolve: {
       alias: {
         "@": resolve(__dirname, "src"),
+        "@app-cli": cliLib,
+        "@app-logger": loggerLib,
+        "@app-settings": settingsLib,
+        "@app-theme": themeLib,
+        "@app-window": windowLib,
       },
     },
     optimizeDeps: {

@@ -102,7 +102,7 @@ const LongPressIconButton: React.FC<Props> = ({ onLongPress, delay = 800, onClic
   };
 
   return (
-    <Box position="relative" display="inline-flex">
+    <Box sx={{ position: "relative", display: "inline-flex" }}>
       {active && (
         <CircularProgress
           variant="determinate"

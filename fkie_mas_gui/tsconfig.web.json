@@ -6,7 +6,16 @@
     "src/renderer/**/*.ts",
     "src/renderer/**/*.tsx",
     "src/types/**/*.ts",
-    "src/preload/**/*.d.ts"
+    "src/preload/**/*.d.ts",
+    "src/lib/app-cli/shared/**/*",
+    "src/lib/app-cli/renderer/**/*",
+    "src/lib/app-logger/shared/**/*",
+    "src/lib/app-logger/renderer/**/*",
+    "src/lib/app-settings/renderer/**/*",
+    "src/lib/app-settings/shared/**/*",
+    "src/lib/app-theme/renderer/**/*",
+    "src/lib/app-window/renderer/**/*",
+    "src/lib/app-window/shared/**/*"
   ],
   "compilerOptions": {
     "composite": true,
@@ -14,6 +23,11 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
+      "@app-cli/*": ["./src/lib/app-cli/*"],
+      "@app-logger/*": ["./src/lib/app-logger/*"],
+      "@app-settings/*": ["./src/lib/app-settings/*"],
+      "@app-theme/*": ["./src/lib/app-theme/*"],
+      "@app-window/*": ["./src/lib/app-window/*"],
       "@/*": ["./src/*"]
     },
     "types": ["vite/client"],

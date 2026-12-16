@@ -17,12 +17,21 @@ usage() {
     echo "  -f      force the installation of debian packages, even if the packages have been cloned into the workspace."
     echo "  -e      removes fkie mas packages. ttyd and python3-websockets are not uninstalled."
     echo "  -d      delete downloaded files after installation"
+    echo "  -n      do not restart mas daemon and gui after installation"
     echo "  -s  <version> install selected release, e.g.: 3.8.0"
     echo "  -u  <user[:password]> user and password useful if API rate limit is exceeded"
     exit 1
 }
 
-while getopts grphwfes:u:  flag; do
+# Keep the original arguments to build the "run as root" hint
+ORIG_ARGS=("$@")
+SCRIPT_PATH=$(readlink -f "${BASH_SOURCE[0]}")
+# Fallback if the script was not started from a regular file (e.g. process substitution)
+[[ -f "$SCRIPT_PATH" ]] || SCRIPT_PATH=/tmp/install_mas_debs.sh
+# Command prefix for privileged commands, empty if running as root
+SUDO=""
+
+while getopts grphwfdnes:u: flag; do
     case "${flag}" in
         g) NO_ROS=true;;
         r) NO_GUI=true;;
@@ -31,6 +40,7 @@ while getopts grphwfes:u:  flag; do
         f) FORCE_INSTALL=true;;
         e) UNINSTALL=true;;
         d) DELETE_DOWNLOADED=true;;
+        n) NO_RESTART=true;;
         s) FORCE_VERSION=$OPTARG;;
         u) FORCE_USER=$OPTARG;;
         h) usage ;;
@@ -62,12 +72,47 @@ join_by_comma() {
     echo "$*"
 }
 
-if [[ -z $UNINSTALL ]]; then
+# Prints instructions how to run this script without sudo
+print_root_hint() {
+    # -n: the daemon/gui must be restarted by the normal user afterwards
+    local args="-n ${ORIG_ARGS[*]}"
+    local env_part=""
+    [[ -n "$ROS_DISTRO" ]] && env_part="ROS_DISTRO=$ROS_DISTRO "
+
+    echo -e "\e[33mNo sudo available. Run the installation as root:\e[0m"
+    echo -e "  \e[36msu -c \"${env_part}bash $SCRIPT_PATH $args\"\e[0m"
+    echo -e "\e[33mOr as another user with sudo rights:\e[0m"
+    echo -e "  \e[36msu <user> -c \"${env_part}bash $SCRIPT_PATH $args\"\e[0m"
+    echo -e "Afterwards restart the mas daemon and the gui as your normal user."
+}
+
+# Determines how to get root privileges: root user, sudo or neither
+setup_privileges() {
+    if [[ $EUID -eq 0 ]]; then
+        SUDO=""
+        echo -e "🔓 running as root, sudo is not required"
+        return 0
+    fi
+
+    if ! command -v sudo &> /dev/null; then
+        echo -e "\e[31m❌ sudo is not installed.\e[0m"
+        print_root_hint
+        return 1
+    fi
+
     echo -e "🔓 root privileges are required for installation"
     if ! sudo -v; then
-      echo -e "\n❌ installation canceled"
-      exit 1
+        echo -e "\e[31m❌ sudo failed (no permission or canceled).\e[0m"
+        print_root_hint
+        return 1
     fi
+
+    SUDO="sudo"
+    return 0
+}
+
+if ! setup_privileges; then
+    exit_with_no 1
 fi
 
 # check for OS and ROS_DISTRO
@@ -96,14 +141,15 @@ fi
 if [[ ! -z $UNINSTALL ]]; then
     OS_CODENAME=$(env -i bash -c '. /etc/os-release; echo $VERSION_CODENAME')
     echo "Uninstall packages of the Multi-Agent-Suite"
-    echo -e "\033[36m🔐 sudo apt remove fkie-mas-gui *fkie-mas-*\e[0m"
-    sudo apt remove fkie-mas-gui *fkie-mas-*
+    echo -e "\033[36m🔐 $SUDO apt remove fkie-mas-gui *fkie-mas-*\e[0m"
+    # quoted so that the shell does not expand the glob, apt handles the pattern
+    $SUDO apt remove fkie-mas-gui "*fkie-mas-*"
     echo -e "\e[32mfinished.\e[0m"
     exit_with_no 0
 fi
 
-if [[ "$ROS_DISTRO" != "noetic" ]]; then
-    PACKAGE_PATH=$(ros2 pkg prefix fkie_mas_daemon)
+if [[ "$ROS_DISTRO" != "noetic" ]] && command -v ros2 &> /dev/null; then
+    PACKAGE_PATH=$(ros2 pkg prefix fkie_mas_daemon 2>/dev/null)
     if [ ! -z "$PACKAGE_PATH" ]; then
         if [[ "$PACKAGE_PATH" == *"/install/"* ]]; then
             echo -e "\e[31mYou are using MAS packages in your workspace. Please update them with git and rebuild them.\e[0m"
@@ -312,6 +358,17 @@ fi
 
 
 function restart_mas() {
+    # skip if requested (-n) or if running as root (daemon/gui must not run as root)
+    if [[ -n $NO_RESTART || $EUID -eq 0 ]]; then
+        echo -e "\e[33mRestart skipped. Please restart the MAS daemon and GUI as your normal user:\e[0m"
+        echo -e "\033[36m  ros2 run fkie_mas_daemon mas-restart.py\e[0m"
+        return 0
+    fi
+    if [[ $EUID -eq 0 ]]; then
+        echo -e "\e[33mRunning as root: please restart the MAS daemon and GUI as your normal user:\e[0m"
+        echo -e "\033[36m  ros2 run fkie_mas_daemon mas-restart.py\e[0m"
+        return 0
+    fi
     echo -e "\e[32m🔄 Restarting mas daemon nodes...\e[0m"
     echo -e "\033[36mros2 run fkie_mas_daemon mas-restart.py\e[0m"
     ros2 run fkie_mas_daemon mas-restart.py
@@ -333,10 +390,10 @@ if [ -d "$TMP_DIR" ]; then
 
     if [[ "$OS_CODENAME" == "focal" ]]; then
         # install ttyd using snap and all other packages using apt
-        echo -e "\033[36m🔐 sudo apt install -y --allow-downgrades ${DEBS_TO_INSTALL[@]}\e[0m"
-        if sudo apt install -y --allow-downgrades ${DEBS_TO_INSTALL[@]}; then
+        echo -e "\033[36m🔐 $SUDO apt install -y --allow-downgrades ${DEBS_TO_INSTALL[@]}\e[0m"
+        if $SUDO apt install -y --allow-downgrades "${DEBS_TO_INSTALL[@]}"; then
             echo -e "\e[33mno ttyd packages available for focal, installing using snap:\e[0m"
-            sudo snap install ttyd --classic
+            $SUDO snap install ttyd --classic
             echo -e "\e[32m✅ Installation completed.\e[0m"
             restart_mas
         else
@@ -344,8 +401,8 @@ if [ -d "$TMP_DIR" ]; then
         fi
     else
         # install all packages using apt
-        echo -e "\033[36m🔐 sudo apt install -y --allow-downgrades ttyd ${DEBS_TO_INSTALL[@]}\e[0m"
-        if sudo apt install -y --allow-downgrades ttyd ${DEBS_TO_INSTALL[@]}; then
+        echo -e "\033[36m🔐 $SUDO apt install -y --allow-downgrades ttyd ${DEBS_TO_INSTALL[@]}\e[0m"
+        if $SUDO apt install -y --allow-downgrades ttyd "${DEBS_TO_INSTALL[@]}"; then
             echo -e "\e[32m✅ Installation completed.\e[0m"
             restart_mas
         else

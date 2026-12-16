@@ -5,11 +5,10 @@ MIT License
 Copyright (c) 2016 Shuanglei Tao <tsl0922@gmail.com>
 */
 
+import { useSetting, useSettingsContext } from "@app-settings/renderer";
 import { Box } from "@mui/material";
 import { ITerminalOptions, ITheme } from "@xterm/xterm";
 import { useMemo } from "react";
-import { useSetting } from "@/renderer/hooks/useSetting";
-import { useSettingsContext } from "@/renderer/hooks/useSettingsContext";
 import { TCmdTerminal } from "@/renderer/providers";
 import Provider from "@/renderer/providers/Provider";
 import { CmdType } from "@/types";
@@ -89,7 +88,7 @@ interface ITerminalClient {
   onCtrlD?: (wsUrl: string, tokenUrl: string) => undefined;
 }
 
-export default function TerminalClient(props: ITerminalClient): JSX.Element {
+export default function TerminalClient(props: ITerminalClient): React.JSX.Element {
   const {
     type,
     initialCommands,
@@ -112,7 +111,7 @@ export default function TerminalClient(props: ITerminalClient): JSX.Element {
   );
 
   return (
-    <Box width="100%" flexGrow={1} minHeight={0} overflow="hidden">
+    <Box sx={{ width: "100%", height: "100%", flexGrow: 1, minHeight: 0, overflow: "hidden" }}>
       <Terminal
         key={`xterm-${wsUrl}-${sessionId}`}
         id={`xterm-${wsUrl}-${sessionId}`}

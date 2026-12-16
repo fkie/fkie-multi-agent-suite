@@ -1,11 +1,28 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
-  "include": ["electron.vite.config.*", "src/main/**/*", "src/types/**/*.ts"],
+  "include": [
+    "electron.vite.config.*",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "src/types/**/*.ts",
+    "src/lib/app-cli/shared/**/*",
+    "src/lib/app-cli/main/**/*",
+    "src/lib/app-cli/preload/**/*",
+    "src/lib/app-settings/shared/**/*",
+    "src/lib/app-settings/main/**/*",
+    "src/lib/app-settings/preload/**/*",
+    "src/lib/app-window/shared/**/*",
+    "src/lib/app-window/main/**/*",
+    "src/lib/app-window/preload/**/*"
+  ],
   "compilerOptions": {
     "composite": true,
     "types": ["electron-vite/node"],
     "paths": {
       "@/*": ["./src/*"],
+      "@app-cli/*": ["./src/lib/app-cli/*"],
+      "@app-settings/*": ["./src/lib/app-settings/*"],
+      "@app-window/*": ["./src/lib/app-window/*"]
     }
   }
 }

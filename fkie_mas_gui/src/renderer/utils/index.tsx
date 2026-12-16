@@ -133,9 +133,30 @@ export function nodeNameWithoutNamespace(node: RosNode): string {
   return name[0] === "/" ? name.slice(1) : name;
 }
 
-export function basename(name: string): string {
-  const result: string = name?.split(/[/.]+/).slice(-1)[0];
-  return result;
+/**
+ * Returns the last segment of a path (supports "/" and "\").
+ * If a suffix is given, it is stripped from the name.
+ * Otherwise the last extension (".xxx") is stripped.
+ */
+export function basename(path: string, suffix?: string): string {
+  if (typeof path !== "string") {
+    console.warn(`basename: invalid input (${String(path)})`);
+    return "";
+  }
+
+  // Remove trailing separators, then take everything after the last separator
+  const trimmed = path.replace(/[\\/]+$/, "");
+  const idx = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
+  const name = trimmed.slice(idx + 1);
+
+  // Explicit suffix: strip it only if it is not the whole name
+  if (suffix !== undefined) {
+    return suffix && name !== suffix && name.endsWith(suffix) ? name.slice(0, -suffix.length) : name;
+  }
+
+  // No suffix: strip the last extension; a dot at position 0 (dotfile) is not an extension
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
 }
 
 export function idFromDDSLocations(locations: string[]): string {
@@ -149,14 +170,6 @@ export function idFromDDSLocations(locations: string[]): string {
     }
   }
   return `${locations}`;
-}
-
-export function tsStr(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, "0"); // Stunden (00-23)
-  const minutes = String(date.getMinutes()).padStart(2, "0"); // Minuten (00-59)
-  const seconds = String(date.getSeconds()).padStart(2, "0"); // Sekunden (00-59)
-  const ms = String(date.getMilliseconds()).padStart(3, "0"); // Millisekunden (00-999)
-  return `${hours}:${minutes}:${seconds}.${ms}`;
 }
 
 export function errorToMessage(error: Error | string | unknown, onUnknown: string = "unknown error"): string {

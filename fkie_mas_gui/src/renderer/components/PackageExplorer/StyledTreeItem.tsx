@@ -15,7 +15,7 @@ const StyledTreeItem = styled(TreeItem)(({ theme }) => ({
     },
     "&:hover": {
       // backgroundColor: theme.palette.action.hover,
-      backgroundColor: "transparent",
+      // backgroundColor: "transparent",
     },
     "&.Mui-selected": {
       backgroundColor: `var(--tree-view-bg-color, ${theme.palette.action.selected})`,
