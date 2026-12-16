@@ -1,4 +1,5 @@
 import { getChromeColor } from "@app-theme/renderer";
+import { useWindowState } from "@app-window/renderer";
 import { Box, CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { SnackbarProvider } from "notistack";
@@ -12,7 +13,6 @@ import { LoggingProvider } from "./context/LoggingProvider";
 import { NavigationProvider } from "./context/NavigationContext";
 import { RosProviderReact } from "./context/RosContext";
 import { useAppMuiTheme } from "./hooks/useAppMuiTheme";
-import { useWindowState } from "./hooks/useWindowState";
 import { setupEditorWindowBridge } from "./monaco/EditorEventBridge";
 
 // Width of the frame around the content (px)

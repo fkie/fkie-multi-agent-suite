@@ -1,7 +1,7 @@
 import { SettingsContext, useSetting } from "@app-settings/renderer";
+import { useWindowState } from "@app-window/renderer";
 import { useSnackbar } from "notistack";
 import { useContext, useEffect } from "react";
-import { useWindowState } from "@/renderer/hooks/useWindowState";
 
 /** Syncs the transparency setting to the main process and informs about a required restart. */
 export default function WindowPrefsSync(): null {

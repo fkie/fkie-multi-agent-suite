@@ -1,6 +1,6 @@
 import { LoggingProvider as BaseLoggingProvider, LoggingLevel } from "@app-logger/renderer";
+import { useSetting } from "@app-settings/renderer";
 import React from "react";
-import { useSetting } from "@/lib/app-settings/renderer";
 import { emitStateError, emitStateInfo, emitStateSuccess, emitStateWarn } from "@/renderer/components/layout/events";
 
 // This text should appear every time a "bug" is found (Things that the user can not control/configure)

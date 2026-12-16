@@ -1,8 +1,7 @@
-import { buildMuiTheme } from "@app-theme/renderer";
+import { buildMuiTheme, usePrefersDark } from "@app-theme/renderer";
 import { CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import React, { useMemo } from "react";
-import { usePrefersDark } from "@/renderer/hooks/usePrefersDark";
 import { MAS_DARK_THEME, MAS_LIGHT_THEME } from "@/renderer/themes/builtinThemes";
 
 /** Minimal theme for the loading screen: settings are not loaded yet, so only the system preference is known. */

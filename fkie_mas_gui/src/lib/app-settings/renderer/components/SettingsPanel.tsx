@@ -5,7 +5,15 @@ import type { SettingsWidget } from "./widgets";
 
 export interface SettingsPanelProps {
   widgets?: SettingsWidget[];
+  /** Show the parameters of this plugin instead of the global ones */
+  pluginId?: string;
   logger: PanelLogger;
+  includedGroups?: string[];
+  excludedGroups?: string[];
+  /** Elements rendered in front of the field of a param (key = param name) */
+  prepend?: Record<string, React.ReactNode>;
+  /** External filter text. If set, the search bar is hidden. */
+  filterParams?: string;
   /** "LEFT" or "RIGHT": location of the export/import/reset buttons, anything else hides them */
   buttonLocation: string;
   /** Group for params without `group` */
@@ -17,7 +25,12 @@ export interface SettingsPanelProps {
 /** Search bar, backup buttons and the grouped parameter list. */
 export function SettingsPanel({
   widgets,
+  pluginId,
   logger,
+  includedGroups,
+  excludedGroups,
+  prepend,
+  filterParams,
   buttonLocation,
   defaultGroup,
   preserveOnReset,
@@ -26,7 +39,12 @@ export function SettingsPanel({
   return (
     <SettingsParamList
       widgets={widgets}
+      pluginId={pluginId}
       defaultGroup={defaultGroup}
+      includedGroups={includedGroups}
+      excludedGroups={excludedGroups}
+      prepend={prepend}
+      filterParams={filterParams}
       toolbar={location ? <BackupControls logger={logger} preserveOnReset={preserveOnReset} /> : undefined}
       toolbarLocation={location}
     />

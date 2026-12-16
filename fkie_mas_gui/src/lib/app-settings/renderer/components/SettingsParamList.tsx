@@ -124,7 +124,7 @@ export function SettingsParamList({
   const excludedSet = useStableSet(excludedGroups);
 
   const filter = filterParams !== undefined ? filterParams.toLocaleLowerCase() : ownFilter;
-  const activeWidgets = pluginId ? NO_WIDGETS : widgets;
+  const activeWidgets = widgets;
 
   const grouped = useMemo<IGroupEntry[]>(() => {
     const dict = new Map<string, SettingsEntry[]>();

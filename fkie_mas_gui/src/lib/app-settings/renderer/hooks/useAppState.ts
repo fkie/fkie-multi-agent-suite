@@ -1,7 +1,6 @@
-import { useCallback, useContext, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { JSONValue } from "../../shared";
-import { AppStateContext } from "../context/AppStateContext";
-import { MigrationEntry } from "../db/persistanceCore";
+import { useAppStateContext } from "./useAppStateContext";
 
 /* ======================== Types =========================== */
 
@@ -61,6 +60,9 @@ export type MigrateFn<T> = (oldValue: JSONValue, oldVersion: number | string | u
 /**
  * Setter type that supports both direct values and functional updates,
  * matching the React useState API.
+ *
+ * Note: because functional updates are detected via `typeof === "function"`,
+ * storing a function as T itself is not supported.
  *
  * @example
  * // Direct value
@@ -133,7 +135,7 @@ export interface UseAppStateOptions<T> {
 }
 
 /**
- * Return value of useAppState<T>.
+ * Named (object) shape of the useAppState result.
  *
  * @template T - The application-level type.
  */
@@ -145,6 +147,11 @@ export interface UseAppStateReturn<T> {
    * Persist a new value. Supports both direct values and functional updates
    * (same API as React's useState setter).
    * Respects debounce and version options.
+   *
+   * The function identity is stable as long as `namespace` and `key` do not change,
+   * so it is safe to use as a `useEffect` dependency.
+   *
+   * Writes that would store a deep-equal payload are skipped (no-op guard).
    *
    * @example
    * // Direct value
@@ -178,6 +185,61 @@ export interface UseAppStateReturn<T> {
   importJSON: (json: string) => boolean;
 }
 
+/**
+ * Hybrid return type of useAppState: usable as a tuple (like React's useState)
+ * AND as a named object with the extra helpers.
+ *
+ * @template T - The application-level type.
+ *
+ * @example
+ * // Tuple destructuring (useState-like)
+ * const [overlays, setOverlays] = useAppState<string[]>("map", "overlays", []);
+ *
+ * @example
+ * // Named destructuring (full API)
+ * const { value, set, remove, exportJSON, importJSON } =
+ *   useAppState<string[]>("map", "overlays", []);
+ */
+export type UseAppStateResult<T> = readonly [T, AppStateSetter<T>] & UseAppStateReturn<T>;
+
+/* ======================== Helpers =========================== */
+
+/**
+ * Deep equality check for JSON-compatible values.
+ *
+ * Used as a no-op guard before writing to the store: identical payloads would
+ * otherwise re-render every consumer of the AppStateContext and can cause
+ * "Maximum update depth exceeded" when `set()` is called from inside a useEffect.
+ *
+ * @param a - First value.
+ * @param b - Second value.
+ * @returns true if both values are structurally equal.
+ */
+function isJsonEqual(a: JSONValue | undefined, b: JSONValue | undefined): boolean {
+  if (a === b) return true;
+  if (a === null || b === null || a === undefined || b === undefined) return false;
+  if (typeof a !== typeof b) return false;
+  // Primitives of equal type were already handled by the === check above
+  if (typeof a !== "object") return false;
+
+  const aIsArray = Array.isArray(a);
+  const bIsArray = Array.isArray(b);
+  if (aIsArray !== bIsArray) return false;
+
+  if (aIsArray && bIsArray) {
+    if (a.length !== b.length) return false;
+    return a.every((item, index) => isJsonEqual(item, b[index]));
+  }
+
+  const aObj = a as Record<string, JSONValue>;
+  const bObj = b as Record<string, JSONValue>;
+  const aKeys = Object.keys(aObj);
+  const bKeys = Object.keys(bObj);
+  if (aKeys.length !== bKeys.length) return false;
+
+  return aKeys.every((k) => Object.hasOwn(bObj, k) && isJsonEqual(aObj[k], bObj[k]));
+}
+
 /* ======================== useAppState =========================== */
 
 /**
@@ -185,7 +247,10 @@ export interface UseAppStateReturn<T> {
  *
  * Features:
  * - **Any type T**: No restriction to JSONValue. Provide a `serializer` for non-JSON types.
+ * - **useState-compatible API**: Destructure as tuple `[value, set]` or as object `{ value, set, ... }`.
  * - **Functional updates**: `set((prev) => ...)` works like React's useState.
+ * - **Stable setter identity**: `set` only changes when `namespace`/`key` change → safe in effect deps.
+ * - **No-op write guard**: Deep-equal payloads are not persisted (prevents render loops).
  * - **Versioned migrations**: Automatically migrates stored data when version changes.
  * - **localStorage migration**: One-time migration from legacy localStorage keys.
  * - **Debounced writes**: Immediate UI updates with batched DB writes.
@@ -198,7 +263,12 @@ export interface UseAppStateReturn<T> {
  * @param namespace - Logical group for this entry (e.g. "layout", "provider", "ui").
  * @param key - Unique key within the namespace.
  * @param defaultValue - Fallback when no value is stored or migration fails.
+ *                       Only the value from the first render is used (frozen like useState).
  * @param options - Configuration for versioning, serialization, migration, debounce.
+ *
+ * @example
+ * // Tuple usage (like useState)
+ * const [activeOverlays, setActiveOverlays] = useAppState<string[]>("map", "overlays", []);
  *
  * @example
  * // Simple JSON-compatible value (no serializer needed)
@@ -206,7 +276,7 @@ export interface UseAppStateReturn<T> {
  *
  * @example
  * // Functional update
- * const { value: items, set: setItems } = useAppState<Item[]>("data", "items", []);
+ * const [items, setItems] = useAppState<Item[]>("data", "items", []);
  * setItems((prev) => [...prev, newItem]);
  *
  * @example
@@ -246,7 +316,7 @@ export interface UseAppStateReturn<T> {
  *
  * @example
  * // Debounced for high-frequency updates (slider, resize)
- * const { value: width, set: setWidth } = useAppState<number>("ui", "sidebar", 300, {
+ * const [width, setWidth] = useAppState<number>("ui", "sidebar", 300, {
  *   debounce: true,
  *   debounceMs: 500,
  * });
@@ -256,9 +326,16 @@ export function useAppState<T>(
   key: string,
   defaultValue: T,
   options?: UseAppStateOptions<T>
-): UseAppStateReturn<T> {
-  const ctx = useContext(AppStateContext);
+): UseAppStateResult<T> {
+  const ctx = useAppStateContext();
   if (!ctx) throw new Error("useAppState must be used inside AppStateProvider");
+
+  /* ================ Volatile values kept in refs ================ */
+  // The context value changes on every store update. Keeping it in a ref keeps all
+  // returned callbacks identity-stable, which is essential when they are used as
+  // useEffect dependencies.
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
 
   // Freeze defaultValue like useState does: only the first-render value is used.
   // This prevents new references (e.g. [] or {}) from causing infinite update loops.
@@ -271,29 +348,18 @@ export function useAppState<T>(
   migrateRef.current = options?.migrate;
 
   const currentVersion = options?.version;
+  const versionRef = useRef(currentVersion);
+  versionRef.current = currentVersion;
+
+  // Debounce config may change between renders without invalidating callbacks
+  const debounceRef = useRef({ enabled: !!options?.debounce, ms: options?.debounceMs });
+  debounceRef.current = { enabled: !!options?.debounce, ms: options?.debounceMs };
 
   // Stable identity for the composite key (avoids unnecessary effect re-runs)
   const compositeKey = `${namespace}:${key}`;
 
   // Tracks whether migration has been persisted to prevent re-triggering
   const migrationDone = useRef<string | null>(null);
-
-  /* ================ localStorage Migration Registration ================ */
-
-  const lsMigrated = useRef(false);
-  useEffect(() => {
-    if (options?.migrateFrom && !lsMigrated.current) {
-      lsMigrated.current = true;
-      const entry: MigrationEntry = {
-        localStorageKey: options.migrateFrom.localStorageKey,
-        dbKey: compositeKey,
-        namespace,
-        parse: options.migrateFrom.parse,
-        version: options.version,
-      };
-      ctx.registerMigrations([entry]);
-    }
-  }, [compositeKey]);
 
   /* ================ Read Record ================ */
 
@@ -304,118 +370,138 @@ export function useAppState<T>(
   const recordVersion = record?.version;
   const hasRecord = record !== undefined;
 
-  /* ================ Serialize / Deserialize Helpers ================ */
-
-  function serializeValue(v: T): JSONValue {
-    if (serRef.current) return serRef.current.serialize(v);
-    return v as unknown as JSONValue;
-  }
-
-  function deserializeRaw(raw: JSONValue): T {
-    if (serRef.current) {
-      try {
-        return serRef.current.deserialize(raw);
-      } catch {
-        return defaultRef.current;
-      }
-    }
-    return raw as unknown as T;
-  }
   /* ================ Determine if migration is needed ================ */
 
   const needsMigration = hasRecord && currentVersion !== undefined && recordVersion !== currentVersion;
 
   /* ================ Compute Value ================ */
 
-  const value: T = (() => {
+  // Memoized so the returned reference is stable across renders even when a
+  // serializer or migrate function creates new objects on every call.
+  const value = useMemo<T>(() => {
     // Nothing stored → default
     if (!hasRecord || recordValue === undefined) return defaultRef.current;
 
+    /** Convert a raw JSONValue into T, falling back to the default on failure. */
+    const deserializeRaw = (raw: JSONValue): T => {
+      if (!serRef.current) return raw as unknown as T;
+      try {
+        return serRef.current.deserialize(raw);
+      } catch {
+        return defaultRef.current;
+      }
+    };
+
     // No version tracking or versions match → deserialize directly
-    if (!needsMigration) {
-      return deserializeRaw(recordValue);
-    }
+    if (!needsMigration) return deserializeRaw(recordValue);
 
     // Version mismatch → compute migrated value for display
-    const migrateFn = migrateRef.current;
-    if (migrateFn) {
-      const migrated = migrateFn(recordValue, recordVersion);
-      if (migrated !== undefined) return migrated;
-    }
+    const migrated = migrateRef.current?.(recordValue, recordVersion);
+    if (migrated !== undefined) return migrated;
 
     // Migration failed or not provided → default
     return defaultRef.current;
-  })();
+  }, [hasRecord, recordValue, recordVersion, needsMigration]);
 
   // Keep a ref to the current value so functional updates always use the latest
   const valueRef = useRef(value);
   valueRef.current = value;
+
+  // Keep a ref to the last known raw payload for the no-op write guard
+  const rawRef = useRef<JSONValue | undefined>(recordValue);
+  rawRef.current = recordValue;
 
   /* ================ Persist Migration (one-time side-effect) ================ */
 
   useEffect(() => {
     if (!needsMigration) return;
 
-    // Prevent double-migration: track by compositeKey + storedVersion
-    const migrationId = `${compositeKey}:${String(recordVersion)}→${String(currentVersion)}`;
+    // Prevent double-migration: track by compositeKey + storedVersion → targetVersion
+    const migrationId = `${compositeKey}:${String(recordVersion)}->${String(currentVersion)}`;
     if (migrationDone.current === migrationId) return;
     migrationDone.current = migrationId;
 
     const migrateFn = migrateRef.current;
 
-    if (!migrateFn) {
-      // No migration function → remove stale entry
-      ctx.remove(namespace, key);
+    // No migration function or no payload → remove stale entry
+    if (!migrateFn || recordValue === undefined) {
+      ctxRef.current.remove(namespace, key);
       return;
     }
 
-    if (recordValue === undefined) return;
-
     const migrated = migrateFn(recordValue, recordVersion);
 
-    if (migrated !== undefined) {
-      // Serialize T → JSONValue and persist with current version
-      const serialized = serRef.current ? serRef.current.serialize(migrated) : (migrated as unknown as JSONValue);
-      ctx.set(namespace, key, serialized, currentVersion);
-    } else {
+    if (migrated === undefined) {
       // Migration returned undefined → discard stale entry
-      ctx.remove(namespace, key);
+      ctxRef.current.remove(namespace, key);
+      return;
     }
+
+    // Serialize T → JSONValue and persist with current version
+    const serialized = serRef.current ? serRef.current.serialize(migrated) : (migrated as unknown as JSONValue);
+    ctxRef.current.set(namespace, key, serialized, currentVersion);
+
     // Dependencies use primitives only to avoid reference-change loops
-  }, [needsMigration, compositeKey, recordVersion, currentVersion]);
+  }, [needsMigration, compositeKey, recordVersion, recordValue, currentVersion, namespace, key]);
+
+  /* ================ Write core ================ */
+
+  /**
+   * Persist an already serialized payload, skipping redundant writes.
+   * Identity depends only on namespace/key.
+   */
+  const writeRaw = useCallback(
+    (json: JSONValue) => {
+      // No-op guard: writing a deep-equal payload would re-render all consumers
+      if (isJsonEqual(json, rawRef.current)) return;
+
+      // Optimistic update; re-synced from the store on the next render
+      rawRef.current = json;
+
+      if (debounceRef.current.enabled) {
+        ctxRef.current.setDebounced(namespace, key, json, debounceRef.current.ms);
+      } else {
+        ctxRef.current.set(namespace, key, json, versionRef.current);
+      }
+    },
+    [namespace, key]
+  );
 
   /* ================ Write (supports functional updates) ================ */
 
-  const set: AppStateSetter<T> = useCallback(
+  const set = useCallback<AppStateSetter<T>>(
     (valueOrUpdater) => {
-      const newValue: T = valueOrUpdater instanceof Function ? valueOrUpdater(valueRef.current) : valueOrUpdater;
-      // Consecutive updater calls before the next render must see the latest value
-      valueRef.current = newValue;
+      const newValue: T =
+        typeof valueOrUpdater === "function" ? (valueOrUpdater as (prev: T) => T)(valueRef.current) : valueOrUpdater;
 
       const json = serRef.current ? serRef.current.serialize(newValue) : (newValue as unknown as JSONValue);
 
-      if (options?.debounce) {
-        ctx.setDebounced(namespace, key, json, options.debounceMs, currentVersion);
-      } else {
-        ctx.set(namespace, key, json, currentVersion);
-      }
+      // Early exit keeps valueRef in sync with the store on no-op writes
+      if (isJsonEqual(json, rawRef.current)) return;
+
+      // Optimistic update so consecutive set() calls in the same tick chain correctly
+      valueRef.current = newValue;
+
+      writeRaw(json);
     },
-    [ctx, key, namespace, options?.debounce, options?.debounceMs, currentVersion]
+    [writeRaw]
   );
 
-  const remove = useCallback(() => ctx.remove(namespace, key), [ctx, namespace, key]);
+  const remove = useCallback(() => ctxRef.current.remove(namespace, key), [namespace, key]);
 
   /* ================ Export ================ */
 
   const exportJSON = useCallback((): string => {
-    const json = serializeValue(value);
+    const current = valueRef.current;
+    const json = serRef.current ? serRef.current.serialize(current) : (current as unknown as JSONValue);
+
     return JSON.stringify(
       {
         _meta: {
           type: "app-state-entry",
           namespace,
           key,
-          version: currentVersion,
+          version: versionRef.current,
           exportedAt: new Date().toISOString(),
         },
         value: json,
@@ -423,59 +509,67 @@ export function useAppState<T>(
       null,
       2
     );
-  }, [value, key, namespace, currentVersion]);
+  }, [namespace, key]);
 
   /* ================ Import ================ */
 
   const importJSON = useCallback(
     (input: string): boolean => {
       try {
-        const parsed = JSON.parse(input);
+        const parsed: unknown = JSON.parse(input);
         let rawValue: JSONValue;
         let importVersion: number | string | undefined;
 
-        // Detect wrapped format (from exportJSON) vs raw value
-        if (parsed._meta && "value" in parsed) {
-          rawValue = parsed.value;
-          importVersion = parsed._meta.version;
+        // Detect wrapped format (from exportJSON) vs raw value.
+        // The typeof/null guard is required: `"value" in 5` would throw a TypeError.
+        if (parsed !== null && typeof parsed === "object" && "_meta" in parsed && "value" in parsed) {
+          const wrapper = parsed as { _meta?: { version?: number | string }; value: JSONValue };
+          rawValue = wrapper.value;
+          importVersion = wrapper._meta?.version;
         } else {
-          rawValue = parsed;
+          rawValue = parsed as JSONValue;
           importVersion = undefined;
         }
 
         if (rawValue === undefined || rawValue === null) return false;
 
+        const version = versionRef.current;
+
         // If imported version differs from current, run migration
-        if (currentVersion !== undefined && importVersion !== currentVersion && migrateRef.current) {
+        if (version !== undefined && importVersion !== version && migrateRef.current) {
           const migrated = migrateRef.current(rawValue, importVersion);
           if (migrated === undefined) return false;
           rawValue = serRef.current ? serRef.current.serialize(migrated) : (migrated as unknown as JSONValue);
-        } else {
+        } else if (serRef.current) {
           // No migration needed — validate that deserialization works
-          if (serRef.current) {
-            try {
-              serRef.current.deserialize(rawValue);
-            } catch {
-              return false;
-            }
+          try {
+            serRef.current.deserialize(rawValue);
+          } catch {
+            return false;
           }
         }
 
-        if (options?.debounce) {
-          ctx.setDebounced(namespace, key, rawValue, options.debounceMs, currentVersion);
-        } else {
-          ctx.set(namespace, key, rawValue, currentVersion);
-        }
+        writeRaw(rawValue);
         return true;
       } catch {
         return false;
       }
     },
-
-    [ctx, compositeKey, options?.debounce, options?.debounceMs, currentVersion]
+    [writeRaw]
   );
 
-  return { value, set, remove, exportJSON, importJSON };
+  /* ================ Hybrid Return (tuple + named object) ================ */
+
+  return useMemo(() => {
+    // Build an array so tuple destructuring works, then attach the named API to it
+    const api = [value, set] as unknown as [T, AppStateSetter<T>] & UseAppStateReturn<T>;
+    api.value = value;
+    api.set = set;
+    api.remove = remove;
+    api.exportJSON = exportJSON;
+    api.importJSON = importJSON;
+    return api as UseAppStateResult<T>;
+  }, [value, set, remove, exportJSON, importJSON]);
 }
 
 /* ======================== useAppStateNamespace =========================== */
@@ -519,6 +613,12 @@ export interface UseAppStateNamespaceReturn {
  * Use this for bulk operations (export/import/clear all).
  * For typed access to individual keys, use `useAppState<T>` with a serializer.
  *
+ * All returned callbacks are identity-stable as long as `namespace` does not change.
+ *
+ * Note: `entries` is only reference-stable if `AppStateContext.getNamespace()`
+ * returns a memoized object. Otherwise avoid using `entries` directly as a
+ * useEffect dependency.
+ *
  * @param namespace - The namespace to manage.
  *
  * @example
@@ -535,22 +635,29 @@ export interface UseAppStateNamespaceReturn {
  * const { imported, skipped } = await importJSON(fileContent, { replace: true });
  */
 export function useAppStateNamespace(namespace: string): UseAppStateNamespaceReturn {
-  const ctx = useContext(AppStateContext);
+  const ctx = useAppStateContext();
   if (!ctx) throw new Error("useAppStateNamespace must be used inside AppStateProvider");
+
+  // Keep the volatile context in a ref so the callbacks stay identity-stable
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
 
   const entries = ctx.getNamespace(namespace);
 
-  const set = useCallback((k: string, v: JSONValue) => ctx.set(namespace, k, v), [ctx, namespace]);
-  const remove = useCallback((k: string) => ctx.remove(namespace, k), [ctx, namespace]);
-  const removeAll = useCallback(() => ctx.removeNamespace(namespace), [ctx, namespace]);
-  const exportJSON = useCallback(() => ctx.exportState(namespace), [ctx, namespace]);
+  const set = useCallback((k: string, v: JSONValue) => ctxRef.current.set(namespace, k, v), [namespace]);
+  const remove = useCallback((k: string) => ctxRef.current.remove(namespace, k), [namespace]);
+  const removeAll = useCallback(() => ctxRef.current.removeNamespace(namespace), [namespace]);
+  const exportJSON = useCallback(() => ctxRef.current.exportState(namespace), [namespace]);
 
   const importJSON = useCallback(
     async (json: string, options?: { replace?: boolean }) => {
-      return ctx.importState(json, { replace: options?.replace, namespace });
+      return ctxRef.current.importState(json, { replace: options?.replace, namespace });
     },
-    [ctx, namespace]
+    [namespace]
   );
 
-  return { entries, set, remove, removeAll, exportJSON, importJSON };
+  return useMemo(
+    () => ({ entries, set, remove, removeAll, exportJSON, importJSON }),
+    [entries, set, remove, removeAll, exportJSON, importJSON]
+  );
 }
