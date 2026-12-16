@@ -9,4 +9,6 @@ else
   export HTTPS_PROXY=${https_proxy}
 fi
 
-docker build $* --progress=plain --tag fkie:jazzy_mas . --build-arg USE_PROXY=${USE_PROXY} --build-arg HTTPS_PROXY=${HTTPS_PROXY}
+ROS_DISTRO=lyrical
+
+docker build $* --progress=plain --tag fkie:${ROS_DISTRO}_mas . --build-arg ROS_DISTRO=${ROS_DISTRO} USE_PROXY=${USE_PROXY} --build-arg HTTPS_PROXY=${HTTPS_PROXY}
