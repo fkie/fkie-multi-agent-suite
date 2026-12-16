@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.16.2 - 16.12.2026
+
+- refactor(zenoh): make override environment variable handling more flexible
+
 ## 5.16.1 - 14.12.2026
 
 - [fkie_mas_daemon] fix: publish latched topics once instead of at 1 Hz
