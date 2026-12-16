@@ -12,13 +12,14 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from typing import Any
 
 import rclpy
 from diagnostic_msgs.msg import DiagnosticStatus, KeyValue
-from fkie_mas_pylib.logging.logging import Log
-from fkie_mas_pylib.settings import Settings
 
 from fkie_mas_pylib import formats
+from fkie_mas_pylib.logging.logging import Log
+from fkie_mas_pylib.settings import Settings
 
 _TRUE_VALUES = {"1", "true", "yes", "y", "on"}
 _FALSE_VALUES = {"0", "false", "no", "n", "off", ""}
@@ -64,10 +65,10 @@ class SensorInterface:
         # the averaging window can never be shorter than the measurement interval
         self._window = max(float(window), float(interval))
         # sliding window with (timestamp, {key: value}) samples
-        self._samples = deque()
+        self._samples: deque[tuple[float, dict[str, float]]] = deque()
         self._timer = None
         self._stopped = False
-        self._stat_msg = DiagnosticStatus()
+        self._stat_msg: DiagnosticStatus = DiagnosticStatus()
         self._stat_msg.name = f"{sensorname}"
         self._stat_msg.level = DiagnosticStatus.STALE
         self._stat_msg.hardware_id = hostname
@@ -97,7 +98,7 @@ class SensorInterface:
             self._window = max(float(value), float(self._interval))
 
     @staticmethod
-    def level_as_int(level) -> int:
+    def level_as_int(level: int | bytes | bytearray | Any) -> int:
         """
         Converts a diagnostic level to int. Depending on the rclpy version the
         level is either an int or a single byte.
@@ -154,7 +155,7 @@ class SensorInterface:
         :return: {key: {'avg': float, 'min': float, 'max': float, 'last': float, 'count': int}}
         :rtype: dict
         """
-        result = {}
+        result: dict[str, dict[str, float]] = {}
         with self.mutex:
             samples = list(self._samples)
         for _ts, values in samples:
@@ -198,11 +199,11 @@ class SensorInterface:
             self._samples.clear()
 
     @abc.abstractmethod
-    def check_sensor(self):
+    def check_sensor(self) -> None:
         pass
 
     @abc.abstractmethod
-    def reload_parameter(self, settings: Settings):
+    def reload_parameter(self, settings: Settings) -> None:
         pass
 
     def _start_check_sensor(self):
@@ -254,7 +255,7 @@ class SensorInterface:
             return False
         return True
 
-    def start_timer(self, interval: float, callback: Callable):
+    def start_timer(self, interval: float, callback: Callable[[], object]):
         with self.mutex:
             if self._stopped:
                 return

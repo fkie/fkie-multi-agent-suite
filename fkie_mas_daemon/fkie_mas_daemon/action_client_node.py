@@ -17,15 +17,15 @@ from typing import Any
 
 import rclpy
 from action_msgs.msg import GoalStatus
+from rclpy.action import ActionClient
+from rosidl_runtime_py.utilities import get_action
+
+import fkie_mas_daemon as nmd
 from fkie_mas_pylib.defines import ros2_action_nodename_tuple
 from fkie_mas_pylib.interface import SelfEncoder
 from fkie_mas_pylib.interface.runtime_interface import ActionEvent
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.websocket.client import WebSocketClient
-from rclpy.action import ActionClient
-from rosidl_runtime_py.utilities import get_action
-
-import fkie_mas_daemon as nmd
 
 from .msg_encoder import MsgEncoder
 
@@ -82,10 +82,9 @@ class RosActionClientLauncher:
         self.stop()
 
     def stop(self):
-        if hasattr(self, "wsClient"):
-            if self.wsClient:
-                self.wsClient.shutdown()
-                self.wsClient = None
+        if hasattr(self, "wsClient") and self.wsClient:
+            self.wsClient.shutdown()
+            self.wsClient = None
 
     def exit_gracefully(self, signum=-1, frame=None):
         if self._on_shutdown:

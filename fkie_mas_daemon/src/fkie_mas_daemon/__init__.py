@@ -14,6 +14,7 @@ import sys
 import traceback
 
 import rospy
+
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.system.screen import test_screen
 from fkie_mas_pylib.websocket import ws_port
@@ -80,7 +81,7 @@ def start_server(node_name="mas_daemon"):
     Creates and runs the ROS node
     """
     # setup the loglevel
-    log_level = rospy.DEBUG
+    log_level = rospy.INFO
     try:
         log_level = getattr(rospy, rospy.get_param("/%s/log_level" % node_name, "INFO"))
     except Exception as e:

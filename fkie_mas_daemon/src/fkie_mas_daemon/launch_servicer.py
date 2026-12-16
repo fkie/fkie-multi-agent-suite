@@ -21,6 +21,11 @@ import roslib.packages
 import rospkg
 import rospy
 import std_msgs
+from rosmsg import _list_types, iterate_packages
+from watchdog.events import FileSystemEvent, LoggingEventHandler
+from watchdog.observers import Observer
+
+from fkie_mas_daemon.strings import utf8
 from fkie_mas_pylib.defines import SEARCH_IN_EXT
 from fkie_mas_pylib.interface import SelfEncoder
 from fkie_mas_pylib.interface.launch_interface import (
@@ -48,11 +53,6 @@ from fkie_mas_pylib.names import ns_join
 from fkie_mas_pylib.system import exceptions, ros1_masteruri
 from fkie_mas_pylib.system.url import equal_uri
 from fkie_mas_pylib.websocket.server import WebSocketServer
-from rosmsg import _list_types, iterate_packages
-from watchdog.events import FileSystemEvent, LoggingEventHandler
-from watchdog.observers import Observer
-
-from fkie_mas_daemon.strings import utf8
 
 from . import launcher
 from .launch_config import LaunchConfig
@@ -104,9 +104,8 @@ class CfgId:
 
         :param str masteruri: ROS Masteruri
         """
-        if not masteruri:
-            if self._local:
-                return True
+        if not masteruri and self._local:
+            return True
         if equal_uri(self.masteruri, masteruri):
             return True
         return False
@@ -347,11 +346,10 @@ class LaunchServicer(LoggingEventHandler):
             if path not in self._included_files:
                 del self._real_paths[real_path]
             self._included_dirs.remove(directory)
-            if directory not in self._included_dirs:
-                if directory in self._observed_dirs:
-                    Log.debug("remove directory from observer: %s" % directory)
-                    self._watchdog_observer.unschedule(self._observed_dirs[directory])
-                    del self._observed_dirs[directory]
+            if directory not in self._included_dirs and directory in self._observed_dirs:
+                Log.debug("remove directory from observer: %s" % directory)
+                self._watchdog_observer.unschedule(self._observed_dirs[directory])
+                del self._observed_dirs[directory]
         except ValueError:
             pass
 
@@ -420,7 +418,7 @@ class LaunchServicer(LoggingEventHandler):
                 paths = roslib.packages.find_resource(request.ros_package, request.launch)
                 if not paths:
                     result.status.code = "FILE_NOT_FOUND"
-                    result.status.msg = utf8(
+                    result.status.message = utf8(
                         "Launch files %s in package %s found!" % (request.launch, request.ros_package)
                     )
                     return json.dumps(result, cls=SelfEncoder) if return_as_json else result
@@ -429,7 +427,7 @@ class LaunchServicer(LoggingEventHandler):
                         launchfile = paths[0]
                     else:
                         result.status.code = "MULTIPLE_LAUNCHES"
-                        result.status.msg = utf8(
+                        result.status.message = utf8(
                             "Multiple launch files with name %s in package %s found!"
                             % (request.launch, request.ros_package)
                         )
@@ -441,7 +439,7 @@ class LaunchServicer(LoggingEventHandler):
                     launchfile = paths[0]
             except rospkg.ResourceNotFound as rnf:
                 result.status.code = "FILE_NOT_FOUND"
-                result.status.msg = utf8("Package %s not found: %s" % (request.ros_package, rnf))
+                result.status.message = utf8("Package %s not found: %s" % (request.ros_package, rnf))
                 Log.debug("..load aborted, FILE_NOT_FOUND")
                 return json.dumps(result, cls=SelfEncoder) if return_as_json else result
         result.paths.append(launchfile)
@@ -449,7 +447,7 @@ class LaunchServicer(LoggingEventHandler):
         # it is already loaded?
         if (launchfile, request.masteruri) in list(self._loaded_files.keys()):
             result.status.code = "ALREADY_OPEN"
-            result.status.msg = utf8("Launch file %s already loaded!" % (launchfile))
+            result.status.message = utf8("Launch file %s already loaded!" % (launchfile))
             Log.debug("..load aborted, ALREADY_OPEN")
             return json.dumps(result, cls=SelfEncoder) if return_as_json else result
 
@@ -511,7 +509,7 @@ class LaunchServicer(LoggingEventHandler):
             err_details = "%s: %s" % (err_text, utf8(e))
             Log.warn("Loading launch file: %s", err_details)
             result.status.code = "ERROR"
-            result.status.msg = utf8(err_details)
+            result.status.message = utf8(err_details)
             return json.dumps(result, cls=SelfEncoder) if return_as_json else result
         result.status.code = "OK"
         try:
@@ -594,7 +592,7 @@ class LaunchServicer(LoggingEventHandler):
                 err_details = f"{err_text}: {e}"
                 Log.warn("Loading launch file: %s", err_details)
                 result.status.code = "ERROR"
-                result.status.msg = err_details
+                result.status.message = err_details
                 return json.dumps(result, cls=SelfEncoder)
         else:
             result.status.code = "FILE_NOT_FOUND"
@@ -628,7 +626,7 @@ class LaunchServicer(LoggingEventHandler):
                 err_details = "%s: %s" % (err_text, utf8(e))
                 Log.warn("Unloading launch file: %s", err_details)
                 result.status.code = "ERROR"
-                result.status.msg = utf8(err_details)
+                result.status.message = utf8(err_details)
         else:
             result.status.code = "FILE_NOT_FOUND"
         try:
@@ -789,11 +787,11 @@ class LaunchServicer(LoggingEventHandler):
                             launch_configs.append(launchcfg)
             if not launch_configs:
                 result.status.code = "NODE_NOT_FOUND"
-                result.status.msg = "Node '%s' not found" % request.name
+                result.status.message = "Node '%s' not found" % request.name
                 return json.dumps(result, cls=SelfEncoder)
             if len(launch_configs) > 1:
                 result.status.code = "MULTIPLE_LAUNCHES"
-                result.status.msg = "Node '%s' found in multiple launch files" % request.name
+                result.status.message = "Node '%s' found in multiple launch files" % request.name
                 result.launch_files.extend([lcfg.filename for lcfg in launch_configs])
                 return json.dumps(result, cls=SelfEncoder)
             try:
@@ -814,7 +812,7 @@ class LaunchServicer(LoggingEventHandler):
                 result.status.code = "OK"
             except exceptions.BinarySelectionRequest as bsr:
                 result.status.code = "MULTIPLE_BINARIES"
-                result.status.msg = "multiple binaries found for node '%s': %s" % (
+                result.status.message = "multiple binaries found for node '%s': %s" % (
                     request.name,
                     bsr.choices,
                 )
@@ -822,14 +820,14 @@ class LaunchServicer(LoggingEventHandler):
                 return json.dumps(result, cls=SelfEncoder)
         except exceptions.ResourceNotFound as err_nf:
             result.status.code = "ERROR"
-            result.status.msg = "Error while start node '%s': %s" % (
+            result.status.message = "Error while start node '%s': %s" % (
                 request.name,
                 utf8(err_nf),
             )
             return json.dumps(result, cls=SelfEncoder)
         except Exception as _errr:
             result.status.code = "ERROR"
-            result.status.msg = "Error while start node '%s': %s" % (
+            result.status.message = "Error while start node '%s': %s" % (
                 request.name,
                 _errr,
             )
@@ -844,9 +842,8 @@ class LaunchServicer(LoggingEventHandler):
         for request in request_json:
             node_result = self.start_nodes(request, return_as_json=False)
             result.append(node_result)
-            if not continue_on_error:
-                if result.status.code != "OK":
-                    break
+            if not continue_on_error and result.status.code != "OK":
+                break
 
         return json.dumps(result, cls=SelfEncoder)
 
@@ -1186,11 +1183,11 @@ class LaunchServicer(LoggingEventHandler):
                             result.append(reply)
             except Exception as err:
                 reply = LaunchInterpretPathReply(text=text, status="ERROR", args=request.args)
-                reply.status.msg = utf8(err)
+                reply.status.message = utf8(err)
                 result.append(reply)
         else:
             reply = LaunchInterpretPathReply(text=text, status="ERROR", args=request.args)
-            reply.status.msg = utf8("empty request")
+            reply.status.message = utf8("empty request")
             result.append(reply)
         return json.dumps(result, cls=SelfEncoder)
 

@@ -1,3 +1,4 @@
+# pyright: reportAny=false, reportExplicitAny=false
 # ****************************************************************************
 #
 # Copyright (c) 2014-2024 Fraunhofer FKIE
@@ -14,7 +15,9 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Hashable
 from functools import lru_cache
-from typing import Any, Optional
+from typing import Any
+
+from typing_extensions import override
 
 from fkie_mas_pylib.logging.logging import Log
 
@@ -22,13 +25,14 @@ from fkie_mas_pylib.logging.logging import Log
 class _Missing:
     """Sentinel used to distinguish missing values from cached None."""
 
+    @override
     def __repr__(self) -> str:
         return "<MISSING>"
 
 
 MISSING = _Missing()
 
-FileFingerprint = Optional[tuple[int, int, int, int]]
+FileFingerprint = tuple[int, int, int, int] | None
 
 
 def normalize_path(path: str) -> str:
@@ -348,7 +352,7 @@ class FileContentCache:
         if file_size > self._max_file_size:
             Log.debug(
                 f"FileContentCache: skip caching of {normalized_path}, "
-                f"size {file_size} exceeds limit {self._max_file_size}"
+                + f"size {file_size} exceeds limit {self._max_file_size}"
             )
             return self._read(normalized_path, encoding, default)
 
@@ -456,7 +460,7 @@ class MessageStructCache:
 
 
 @lru_cache(maxsize=512)
-def compile_regex(pattern: str, flags: int = 0) -> "re.Pattern":
+def compile_regex(pattern: str, flags: int = 0) -> re.Pattern[str]:
     """
     Compile and cache a runtime-created regular expression.
 

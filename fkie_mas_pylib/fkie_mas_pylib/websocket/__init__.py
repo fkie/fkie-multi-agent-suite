@@ -6,6 +6,7 @@
 #
 # ****************************************************************************
 
+import contextlib
 import os
 
 from fkie_mas_pylib.defines import MAX_ROS1_NETWORKS, NMD_DEFAULT_PORT
@@ -20,10 +21,8 @@ def ws_port() -> int:
     uri_shift_port = 0
     ros_domain_id = 0
     if "ROS_DOMAIN_ID" in os.environ:
-        try:
+        with contextlib.suppress(Exception):
             ros_domain_id = int(os.environ["ROS_DOMAIN_ID"])
-        except Exception:
-            pass
     if "ROS_DISTRO" in os.environ:
         ros_distro = f"{os.environ['ROS_DISTRO']}"
         if ros_distro in ["noetic"]:
@@ -35,7 +34,7 @@ def ws_port() -> int:
 
         muri = ros1_masteruri.from_master(True)
         o = urlparse(muri)
-        if o.port >= 11311:
+        if o.port is not None and o.port >= 11311:
             uri_shift_port = o.port - 11311
             if o.scheme == "http":
                 uri_shift_port *= MAX_ROS1_NETWORKS
@@ -45,14 +44,11 @@ def ws_port() -> int:
         return NMD_DEFAULT_PORT + ros_domain_id
 
 
-def ws_port_from(mcast_port, ros_master_uri) -> int:
+def ws_port_from(mcast_port: int, ros_master_uri: str) -> int:
     """
     Depending on the ROS version, different ports are used for the websocket server.
     The ROS_DOMAIN_ID is also added for ROS2.
     """
-    from urllib.parse import urlparse
-
-    from fkie_mas_pylib.system import ros1_masteruri
     from fkie_mas_pylib.system.url import get_port
 
     master_port = get_port(ros_master_uri)

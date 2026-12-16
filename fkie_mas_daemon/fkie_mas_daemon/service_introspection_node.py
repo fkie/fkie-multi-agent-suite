@@ -5,11 +5,12 @@ import time
 import traceback
 
 import rclpy
+from rosidl_runtime_py.utilities import get_message
+
 from fkie_mas_pylib.defines import ros2_service_introspection_nodename_tuple
 from fkie_mas_pylib.interface import SelfEncoder
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.websocket.client import WebSocketClient
-from rosidl_runtime_py.utilities import get_message
 
 from .msg_encoder import MsgEncoder
 

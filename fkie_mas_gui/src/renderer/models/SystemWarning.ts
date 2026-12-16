@@ -5,7 +5,7 @@ export default class SystemWarning {
   /**
    * Short warning message.
    */
-  msg: string;
+  message: string;
 
   /**
    * Long description.
@@ -20,7 +20,7 @@ export default class SystemWarning {
   timestamp?: number;
 
   constructor(msg: string, details: string, hint: string) {
-    this.msg = msg;
+    this.message = msg;
     this.details = details;
     this.hint = hint;
   }

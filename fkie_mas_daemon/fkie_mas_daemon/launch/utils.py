@@ -8,6 +8,7 @@
 
 
 import launch
+from launch import SomeSubstitutionsType, Substitution
 from launch.substitutions.substitution_failure import SubstitutionFailure
 from launch.utilities import perform_substitutions
 from launch_ros.substitutions.executable_in_package import ExecutableInPackage
@@ -18,7 +19,10 @@ class LaunchConfigException(Exception):
 
 
 def perform_to_string(
-    context: launch.LaunchContext, value: list[list] | list[launch.Substitution] | str | None, *, verbose: bool = True
+    context: launch.LaunchContext,
+    value: list[Substitution] | Substitution | str | SomeSubstitutionsType | None,
+    *,
+    verbose: bool = True,
 ) -> str | None:
     result = ""
     if isinstance(value, str):
@@ -30,26 +34,29 @@ def perform_to_string(
                 item = ""
                 try:
                     item = perform_substitutions(context, val)
-                except (SubstitutionFailure, LookupError) as err:
+                except (SubstitutionFailure, LookupError):
                     # if executable is not found we replace it by "ros2 run" command to visualize the error in the MAS gui
-                    if isinstance(val[0], ExecutableInPackage):
-                        executable = perform_substitutions(context, val[0].executable)
-                        package = perform_substitutions(context, val[0].package)
+                    execVal = val[0]
+                    if isinstance(execVal, ExecutableInPackage):
+                        executable = perform_substitutions(context, execVal.executable)
+                        package = perform_substitutions(context, execVal.package)
                         item = f"ros2 run {package} {executable}"
                     else:
-                        raise err
+                        raise
                 except Exception as err:
                     if verbose:
                         import traceback
 
                         print(traceback.format_exc())
-                    raise LaunchConfigException(err)
+                    raise LaunchConfigException(err) from err
                 # we fix command lines with {data: xyz}
                 if " " in item and "{" in item:
                     item = f"'{item}'"
                 result += item + sep
             else:
-                result += perform_to_string(context, val)
+                res = perform_to_string(context, val)
+                if res:
+                    result += res
     elif value is not None:
         try:
             if isinstance(value, tuple):
@@ -58,7 +65,7 @@ def perform_to_string(
                         result += perform_substitutions(context, tuple_item)
                     else:
                         result += perform_substitutions(context, [tuple_item])
-            elif hasattr(value, "perform"):
+            elif hasattr(value, "perform") and not isinstance(value, list):
                 result = perform_substitutions(context, [value])
             else:
                 result = f"{value}"
@@ -79,7 +86,7 @@ def perform_to_string(
                 import traceback
 
                 print(traceback.format_exc())
-            raise LaunchConfigException(err)
+            raise LaunchConfigException(err) from err
     else:
         result = None
     return result
@@ -88,10 +95,6 @@ def perform_to_string(
 def perform_to_tuple_list(
     context: launch.LaunchContext, value: list[tuple[list[launch.Substitution], list[launch.Substitution]]] | None
 ) -> list[tuple[str, str]] | None:
-    result = []
-    if value is not None:
-        for val1, val2 in value:
-            result.append((perform_substitutions(context, val1), perform_substitutions(context, val2)))
-    else:
-        result = None
-    return result
+    if value is None:
+        return None
+    return [(perform_substitutions(context, val1), perform_substitutions(context, val2)) for val1, val2 in value]

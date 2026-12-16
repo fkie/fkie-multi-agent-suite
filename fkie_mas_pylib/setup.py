@@ -1,64 +1,52 @@
 import os
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
-package_name = "fkie_mas_pylib"
+from setuptools import setup
 
-if "ROS_VERSION" in os.environ and os.environ["ROS_VERSION"] == "1":
-    from catkin_pkg.python_setup import generate_distutils_setup
-    from setuptools import setup
+PACKAGE_NAME = "fkie_mas_pylib"
+DEFAULT_VERSION = "0.0.0"
 
-    d = generate_distutils_setup(
+# the packages are the same for ROS 1 and ROS 2
+SUBPACKAGES = ("interface", "launch", "logging", "parameters", "service", "system", "websocket")
+PACKAGES = [PACKAGE_NAME, *(f"{PACKAGE_NAME}.{sub}" for sub in SUBPACKAGES)]
+
+
+def get_version() -> str:
+    """Read the version from package.xml (next to this file), fall back to DEFAULT_VERSION."""
+    package_xml = Path(__file__).parent / "package.xml"
+    root = ET.parse(package_xml).getroot()  # noqa: S314
+    version = root.findtext("version")
+    return version.strip() if version else DEFAULT_VERSION
+
+
+def strip_dirty_vers(vers: str) -> str:
+    """Remove a leading 'v' and a suffix like '-3-gabcdef', e.g. 'v1.2.3-4-gabc' becomes '1.2.3'."""
+    return vers.lstrip("v").split("-", 1)[0]
+
+
+if os.environ.get("ROS_VERSION") == "1":
+    # ROS1
+    # catkin_pkg is only available with ROS 1
+    from catkin_pkg.python_setup import generate_distutils_setup  # pyright: ignore[reportUnknownVariableType]
+
+    distutils_setup = generate_distutils_setup(  # pyright: ignore[reportUnknownVariableType]
         # don't do this unless you want a globally visible script
         scripts=[],
-        packages=[
-            package_name,
-            package_name + ".interface",
-            package_name + ".launch",
-            package_name + ".logging",
-            package_name + ".parameters",
-            package_name + ".service",
-            package_name + ".system",
-            package_name + ".websocket",
-        ],
+        packages=PACKAGES,
         package_dir={"": "."},
     )
 
-    setup(**d)
-    exit(0)
+    setup(**distutils_setup)  # pyright: ignore[reportUnknownArgumentType]
 else:
-    ### ROS2 ###
-    import xml.etree.ElementTree as ET
-
-    from setuptools import setup
-
-    version = "0.0.0"
-
-    def get_version():
-        tree = ET.parse("package.xml")
-        root = tree.getroot()
-        for vers in root.findall("version"):
-            return vers.text
-        return version
-
-    def strip_dirty_vers(vers):
-        parts = vers.lstrip("v").split("-", 2)
-        return parts[0]
-
+    # ROS2
     setup(
-        name=package_name,
-        version=strip_dirty_vers(get_version()[0]),
-        packages=[
-            package_name,
-            package_name + ".interface",
-            package_name + ".launch",
-            package_name + ".logging",
-            package_name + ".parameters",
-            package_name + ".service",
-            package_name + ".system",
-            package_name + ".websocket",
-        ],
+        name=PACKAGE_NAME,
+        version=strip_dirty_vers(get_version()),
+        packages=PACKAGES,
         data_files=[
-            ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
-            ("share/" + package_name, ["package.xml"]),
+            ("share/ament_index/resource_index/packages", [f"resource/{PACKAGE_NAME}"]),
+            (f"share/{PACKAGE_NAME}", ["package.xml"]),
         ],
         install_requires=["setuptools"],
         zip_safe=True,

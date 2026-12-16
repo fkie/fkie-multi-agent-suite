@@ -16,11 +16,6 @@ import time
 import traceback
 
 import rclpy
-from fkie_mas_pylib.defines import ros2_subscriber_nodename_tuple
-from fkie_mas_pylib.interface import SelfEncoder
-from fkie_mas_pylib.interface.runtime_interface import SubscriberEvent, SubscriberFilter
-from fkie_mas_pylib.logging.logging import Log
-from fkie_mas_pylib.websocket.client import WebSocketClient
 from rclpy.duration import Duration
 from rclpy.qos import QoSDurabilityPolicy, QoSReliabilityPolicy
 from rclpy.serialization import deserialize_message
@@ -28,6 +23,11 @@ from rosidl_runtime_py.utilities import get_message
 
 import fkie_mas_daemon as nmd
 from fkie_mas_pylib import formats
+from fkie_mas_pylib.defines import ros2_subscriber_nodename_tuple
+from fkie_mas_pylib.interface import SelfEncoder
+from fkie_mas_pylib.interface.runtime_interface import SubscriberEvent, SubscriberFilter
+from fkie_mas_pylib.logging.logging import Log
+from fkie_mas_pylib.websocket.client import WebSocketClient
 
 from .msg_encoder import MsgEncoder
 
@@ -120,10 +120,9 @@ class RosSubscriberLauncher:
         self.stop()
 
     def stop(self):
-        if hasattr(self, "wsClient"):
-            if self.wsClient:
-                self.wsClient.shutdown()
-                self.wsClient = None
+        if hasattr(self, "wsClient") and self.wsClient:
+            self.wsClient.shutdown()
+            self.wsClient = None
 
     def exit_gracefully(self, signum=-1, frame=None):
         if self._on_shutdown:

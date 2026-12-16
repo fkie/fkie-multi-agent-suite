@@ -1,3 +1,4 @@
+# pyright: reportAny=false, reportExplicitAny=false
 # ****************************************************************************
 #
 # Copyright (c) 2014-2024 Fraunhofer FKIE
@@ -9,11 +10,18 @@
 import os
 import re
 from collections.abc import Callable
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, TypeAlias
+
+from typing_extensions import override
 
 from fkie_mas_pylib.logging.logging import Log
 
-from .caches import MISSING, LruTtlCache, normalize_path, stat_fingerprint
+from .caches import MISSING, FileFingerprint, LruTtlCache, normalize_path, stat_fingerprint
+
+if TYPE_CHECKING:
+    from launch import LaunchContext
+
+CacheKey: TypeAlias = tuple[Any, ...]
 
 
 class _Uncacheable:
@@ -26,6 +34,7 @@ class _Uncacheable:
     file state or a different context.
     """
 
+    @override
     def __repr__(self) -> str:
         return "<UNCACHEABLE>"
 
@@ -84,7 +93,7 @@ class LaunchArgumentCache:
         )
 
     @staticmethod
-    def _stat_fingerprint(path: str):
+    def _stat_fingerprint(path: str) -> FileFingerprint:
         """
         Return the shared file fingerprint used by all file-based caches.
         """
@@ -143,7 +152,7 @@ class LaunchArgumentCache:
         return text
 
     @classmethod
-    def _context_fingerprint(cls, context) -> tuple[tuple[str, str], ...] | None:
+    def _context_fingerprint(cls, context: "LaunchContext") -> tuple[tuple[str, str], ...] | None:
         """
         Return a stable fingerprint for launch configuration values.
 
@@ -172,8 +181,8 @@ class LaunchArgumentCache:
                 if key_text is None or value_text is None:
                     Log.debug(
                         f"LaunchArgumentCache: launch configuration {key!r} "
-                        f"has no stable representation, caching is disabled "
-                        f"for this request"
+                        + "has no stable representation, caching is disabled "
+                        + "for this request"
                     )
                     return None
 
@@ -184,7 +193,7 @@ class LaunchArgumentCache:
 
         return tuple(sorted(entries))
 
-    def make_key(self, path: str, context) -> tuple:
+    def make_key(self, path: str, context: "LaunchContext") -> CacheKey:
         """
         Build a cache key for a launch file and launch context.
 
@@ -208,13 +217,13 @@ class LaunchArgumentCache:
         )
 
     @staticmethod
-    def is_cacheable(key: tuple) -> bool:
+    def is_cacheable(key: CacheKey) -> bool:
         """
         Return whether a key created by make_key() may be cached.
         """
         return UNCACHEABLE not in key
 
-    def get(self, key: tuple) -> tuple[LaunchArgTemplate, ...] | None:
+    def get(self, key: CacheKey) -> tuple[LaunchArgTemplate, ...] | None:
         """
         Return cached templates or None on a cache miss.
 
@@ -230,7 +239,7 @@ class LaunchArgumentCache:
 
         return value
 
-    def put(self, key: tuple, templates: tuple[LaunchArgTemplate, ...]) -> None:
+    def put(self, key: CacheKey, templates: tuple[LaunchArgTemplate, ...]) -> None:
         """
         Store parsed launch argument templates.
 
@@ -243,7 +252,7 @@ class LaunchArgumentCache:
         self._cache.put(key, templates)
 
     def get_or_load(
-        self, key: tuple, loader: Callable[[], tuple[LaunchArgTemplate, ...]]
+        self, key: CacheKey, loader: Callable[[], tuple[LaunchArgTemplate, ...]]
     ) -> tuple[LaunchArgTemplate, ...]:
         """
         Return cached templates or load them using loader.
@@ -274,7 +283,7 @@ class LaunchArgumentCache:
         """
         self._cache.clear()
 
-    def statistics(self) -> dict[str, object]:
+    def statistics(self) -> dict[str, Any]:
         """
         Return cache statistics using the common cache schema.
         """

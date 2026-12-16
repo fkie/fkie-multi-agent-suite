@@ -10,17 +10,32 @@
 import json
 import threading
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, TypeAlias, cast
 
-import websockets
-import websockets.sync
-import websockets.sync.client
+from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
+from websockets.sync.client import connect
+from websockets.sync.connection import Connection
 
 from fkie_mas_pylib.interface import SelfAllEncoder
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.websocket.queue import PQueue, QueueItem
+
+# Any is intended here: callbacks have arbitrary signatures and "object" would reject
+# callbacks with a specific parameter type (parameter types are contravariant)
+SubscriptionCallback: TypeAlias = Callable[[Any], None]  # pyright: ignore[reportExplicitAny]
+RpcCallback: TypeAlias = Callable[..., object]
+
+
+def _to_namespace(value: object) -> object:
+    """Convert parsed json dicts recursively to SimpleNamespace objects."""
+    if isinstance(value, dict):
+        items = cast("dict[str, object]", value)
+        return SimpleNamespace(**{key: _to_namespace(item) for key, item in items.items()})
+    if isinstance(value, list):
+        return [_to_namespace(item) for item in cast("list[object]", value)]
+    return value
 
 
 class WebSocketClient:
@@ -38,9 +53,9 @@ class WebSocketClient:
         self._lock = threading.RLock()
         self._shutdown_event = threading.Event()
         self.queue = PQueue(100)
-        self.subscriptions: dict[str, Callable[[Any], None]] = {}
-        self.registrations: dict[str, Callable[..., Any]] = {}
-        self.connection = None
+        self.subscriptions: dict[str, SubscriptionCallback] = {}
+        self.registrations: dict[str, RpcCallback] = {}
+        self.connection: Connection | None = None
         self._conn_try = 0
         self._msg_id = 0
         self._recv_thread = threading.Thread(target=self.recv_handler, daemon=True, name="mas-ws-client-recv")
@@ -70,7 +85,7 @@ class WebSocketClient:
         except Exception as err:
             Log.debug(f"could not enqueue shutdown sentinel: {err}")
         for thread in (self._recv_thread, self._send_thread):
-            if thread is not None and thread is not threading.current_thread():
+            if thread is not threading.current_thread():
                 thread.join(timeout=3.0)
                 if thread.is_alive():
                     Log.warn(f"thread {thread.name} did not stop within 3s")
@@ -92,7 +107,8 @@ class WebSocketClient:
         request = {"uri": uri, "id": self._next_msg_id(), "params": [param]}
         self.queue.put(QueueItem(json.dumps(request, cls=SelfAllEncoder), priority=0))
 
-    def subscribe(self, uri: str, callback: Callable[[Any], None]) -> None:
+    def subscribe(self, uri: str, callback: SubscriptionCallback) -> None:
+        """Subscribes to the given uri and replaces an existing subscription."""
         with self._lock:
             if uri in self.subscriptions:
                 Log.warn(f"replace existing subscription for {uri}")
@@ -102,7 +118,8 @@ class WebSocketClient:
             Log.info(f"subscribe to {uri}")
             self._send_request("sub", uri)
 
-    def register(self, uri: str, callback: Callable[..., Any]) -> None:
+    def register(self, uri: str, callback: RpcCallback) -> None:
+        """Registers a callback for the given uri and replaces an existing one."""
         with self._lock:
             if uri in self.registrations:
                 Log.warn(f"replace existing callback for {uri}")
@@ -142,22 +159,24 @@ class WebSocketClient:
             # use 127.0.0.1: the server binds ipv4 only, "localhost" may resolve to ::1
             uri = f"ws://127.0.0.1:{self.port}"
             try:
-                with websockets.sync.client.connect(uri, max_size=2**22, open_timeout=self.OPEN_TIMEOUT) as connection:
+                with connect(uri, max_size=2**22, open_timeout=self.OPEN_TIMEOUT) as connection:
                     with self._lock:
                         self.connection = connection
                     self._conn_try = 0
                     retry_delay = self.MIN_RETRY_DELAY
-                    Log.info(f"connected to {uri}, own address: {connection.local_address}")
+                    # local_address is untyped in websockets
+                    Log.info(f"connected to {uri}, own address: {cast('object', connection.local_address)}")
                     self._send_initial_requests()
                     for message in connection:
                         self._handle_message(message)
             except KeyboardInterrupt:
                 self._shutdown_event.set()
-            except websockets.exceptions.ConnectionClosedOK:
+            except ConnectionClosedOK:
                 Log.debug(f"connection to {uri} closed")
-            except websockets.exceptions.ConnectionClosedError as recv_error:
+            except ConnectionClosedError as recv_error:
                 Log.warn(f"connection to {uri} closed while recv: {recv_error}")
-            except (ConnectionRefusedError, ConnectionResetError, TimeoutError, OSError) as cr_error:
+            except OSError as cr_error:
+                # includes ConnectionRefusedError, ConnectionResetError and TimeoutError;
                 # log only the first attempt to avoid flooding the log
                 if self._conn_try == 0:
                     Log.warn(f"{cr_error}")
@@ -182,30 +201,41 @@ class WebSocketClient:
         callback or to a registered rpc callback.
         """
         try:
-            msg = json.loads(message, object_hook=lambda d: SimpleNamespace(**d))
-            if not hasattr(msg, "uri"):
-                if not hasattr(msg, "id"):
-                    Log.warn(f"received malformed message (no uri, no id): {message}")
+            data: object = json.loads(message)
+            if not isinstance(data, dict):
+                Log.warn(f"received message is not a json object: {message!r}")
+                return
+            msg = cast("dict[str, object]", data)
+            uri = msg.get("uri")
+            if not isinstance(uri, str):
+                if "uri" not in msg and "id" not in msg:
+                    Log.warn(f"received malformed message (no uri, no id): {message!r}")
                 # replies to own requests are not handled here
                 return
-            if hasattr(msg, "message"):
+            if "message" in msg:
                 with self._lock:
-                    callback = self.subscriptions.get(msg.uri)
-                if callback is None:
-                    Log.debug(f"no subscription for {msg.uri}")
+                    subscription = self.subscriptions.get(uri)
+                if subscription is None:
+                    Log.debug(f"no subscription for {uri}")
                     return
-                callback(msg.message)
-            elif hasattr(msg, "params"):
+                subscription(_to_namespace(msg["message"]))
+            elif "params" in msg:
                 with self._lock:
-                    callback = self.registrations.get(msg.uri)
+                    callback = self.registrations.get(uri)
                 if callback is None:
-                    Log.warn(f"no callback registered for {msg.uri}")
+                    Log.warn(f"no callback registered for {uri}")
                     return
-                self.handle_callback(getattr(msg, "id", -1), callback, msg.params)
+                raw_id = msg.get("id", -1)
+                msg_id = raw_id if isinstance(raw_id, int) else -1
+                params = _to_namespace(msg["params"])
+                if not isinstance(params, list):
+                    Log.warn(f"params of {uri} is not a list, call without arguments")
+                    params = []
+                self.handle_callback(msg_id, callback, cast("list[object]", params))
         except Exception as error:
             Log.warn(f"error while handling message: {error}")
 
-    def handle_callback(self, msg_id: int, callback: Callable[..., Any], args=None) -> None:
+    def handle_callback(self, msg_id: int, callback: RpcCallback, args: Sequence[object] | None = None) -> None:
         """
         Calls a registered callback and enqueues the reply.
         """
@@ -226,7 +256,7 @@ class WebSocketClient:
     # publishing
     # ------------------------------------------------------------------ #
 
-    def publish(self, uri: str, message: str | object, latched: bool = False) -> None:
+    def publish(self, uri: str, message: object, latched: bool = False) -> None:
         """
         Enqueues a message for all subscribers of the given uri.
 
@@ -256,14 +286,10 @@ class WebSocketClient:
                     Log.debug("no connection, drop queued message")
                     continue
                 connection.send(item.data)
-            except websockets.exceptions.ConnectionClosedOK:
-                pass
-            except (
-                websockets.exceptions.ConnectionClosedError,
-                ConnectionRefusedError,
-                ConnectionResetError,
-                OSError,
-            ) as send_error:
+            except ConnectionClosedOK:
+                Log.debug("connection closed while send, message dropped")
+            except (ConnectionClosedError, OSError) as send_error:
+                # OSError includes ConnectionRefusedError and ConnectionResetError
                 Log.warn(f"websocket connection to port {self.port} lost while send: {send_error}")
                 with self._lock:
                     self.connection = None

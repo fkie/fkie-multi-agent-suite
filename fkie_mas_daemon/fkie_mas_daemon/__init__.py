@@ -23,8 +23,15 @@ from .subscriber_node import RosSubscriberLauncher
 #     pass
 
 # the ros_node is assigned in :class:RosNodeLauncher while init
-ros_node: Node = None
-launcher: RosNodeLauncher = None
+ros_node: Node | None = None
+launcher: (
+    RosNodeLauncher
+    | RosSubscriberLauncher
+    | RosActionClientLauncher
+    | RosActionIntrospectionLauncher
+    | RosServiceIntrospectionLauncher
+    | None
+) = None
 
 
 def main():

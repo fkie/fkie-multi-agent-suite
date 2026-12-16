@@ -290,7 +290,7 @@ export default function SystemInformationPanel(props: SystemInformationPanelProp
                             </Typography>
                           )}
                           <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.9em" }}>
-                            {item.msg}
+                            {item.message}
                           </Typography>
                         </Stack>
                         <Typography variant="body1" color="#ff9800" sx={{ fontSize: "0.8em", paddingLeft: 1 }}>

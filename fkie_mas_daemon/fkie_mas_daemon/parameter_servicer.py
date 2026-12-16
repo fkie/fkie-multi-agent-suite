@@ -1,12 +1,11 @@
 import json
 
+import fkie_mas_daemon as nmd
 from fkie_mas_pylib.interface import SelfEncoder
 from fkie_mas_pylib.interface.runtime_interface import RosParameter
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.parameters.ros2_parameters import ROS2Parameters
 from fkie_mas_pylib.websocket.server import WebSocketServer
-
-import fkie_mas_daemon as nmd
 
 
 class ParameterServicer:
@@ -14,7 +13,7 @@ class ParameterServicer:
     Interface for ROS2 parameters
     """
 
-    def __init__(self, websocket: WebSocketServer, test_env=False) -> None:
+    def __init__(self, websocket: WebSocketServer, test_env: bool = False) -> None:
         Log.info("Create ROS2 parameter servicer")
         self._handler = ROS2Parameters(nmd.ros_node)
         websocket.register("ros.parameters.get_list", self.getParameterList)

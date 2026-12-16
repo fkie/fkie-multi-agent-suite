@@ -14,13 +14,12 @@ import shlex
 import subprocess
 from io import FileIO
 
+from fkie_mas_pylib import ros_pkg
 from fkie_mas_pylib.interface import SelfEncoder
 from fkie_mas_pylib.interface.file_interface import FileItem, LogPathClearResult, LogPathItem, PathItem, RosPackage
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.system.screen import get_logfile, get_ros_logfile
 from fkie_mas_pylib.websocket.server import WebSocketServer
-
-from fkie_mas_pylib import ros_pkg
 
 IGNORE_ENV_UPDATED_FOR = [
     "ROS_DOMAIN_ID",
@@ -215,18 +214,17 @@ class FileServicer:
                         path_type="file",
                     )
                 )
-            elif os.path.isdir(filename):
-                if name not in name_filter:
-                    path_list.append(
-                        PathItem(
-                            path=filename,
-                            mtime=os.path.getmtime(filename),
-                            size=os.path.getsize(filename),
-                            path_type="dir",
-                        )
+            elif os.path.isdir(filename) and name not in name_filter:
+                path_list.append(
+                    PathItem(
+                        path=filename,
+                        mtime=os.path.getmtime(filename),
+                        size=os.path.getsize(filename),
+                        path_type="dir",
                     )
-                    if recursive:
-                        dir_list.append(filename)
+                )
+                if recursive:
+                    dir_list.append(filename)
         # glob the directories at the end
         for filename in dir_list:
             path_list.extend(

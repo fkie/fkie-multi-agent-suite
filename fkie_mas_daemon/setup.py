@@ -1,70 +1,61 @@
 import os
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
-package_name = "fkie_mas_daemon"
+from setuptools import setup
 
-if "ROS_VERSION" in os.environ and os.environ["ROS_VERSION"] == "1":
-    from catkin_pkg.python_setup import generate_distutils_setup
-    from setuptools import setup
+PACKAGE_NAME = "fkie_mas_daemon"
+DEFAULT_VERSION = "0.0.0"
 
-    d = generate_distutils_setup(
-        # don't do this unless you want a globally visible script
-        # scripts=['nodes/mas-daemon', 'nodes/mas-subscriber'],
-        packages=[package_name, f"{package_name}.monitor"],
+TEST_LAUNCH_DIR = "tests/launch"
+TEST_LAUNCH_FILES = [
+    "autostart.launch.xml",
+    "capability_included.launch.py",
+    "capability_included.launch.xml",
+    "capability.launch.xml",
+    "included.launch.xml",
+    "params.yaml",
+    "test_composable_launch.py",
+    "test_included_launch.py",
+]
+
+
+def get_version() -> str:
+    """Read the version from package.xml (next to this file), fall back to DEFAULT_VERSION."""
+    package_xml = Path(__file__).parent / "package.xml"
+    root = ET.parse(package_xml).getroot()  # noqa: S314
+    version = root.findtext("version")
+    return version.strip() if version else DEFAULT_VERSION
+
+
+def strip_dirty_vers(vers: str) -> str:
+    """Remove a leading 'v' and a suffix like '-3-gabcdef', e.g. 'v1.2.3-4-gabc' becomes '1.2.3'."""
+    return vers.lstrip("v").split("-", 1)[0]
+
+
+if os.environ.get("ROS_VERSION") == "1":
+    # ROS1
+    # catkin_pkg is only available with ROS 1
+    from catkin_pkg.python_setup import generate_distutils_setup  # pyright: ignore[reportUnknownVariableType]
+
+    distutils_setup = generate_distutils_setup(  # pyright: ignore[reportUnknownVariableType]
+        packages=[PACKAGE_NAME, f"{PACKAGE_NAME}.monitor"],
         package_dir={"": "src"},
     )
 
-    setup(**d)
-    exit(0)
-
+    setup(**distutils_setup)  # pyright: ignore[reportUnknownArgumentType]
 else:
-    ### ROS2 ###
-    import xml.etree.ElementTree as ET
-
-    from setuptools import setup
-
-    test_launch_dir = "tests/launch"
-    test_launch_files = [
-        "autostart.launch.xml",
-        "capability_included.launch.py",
-        "capability_included.launch.xml",
-        "capability.launch.xml",
-        "included.launch.xml",
-        "params.yaml",
-        "test_composable_launch.py",
-        "test_included_launch.py",
-    ]
-
-    # resource_files = [
-    #     'tests/resources/description_example.launch',
-    #     'tests/resources/include_dummy.launch',
-    #     'tests/resources/included1.launch',
-    #     'tests/resources/included2.launch',
-    # ]
-
-    version = "0.0.0"
-
-    def get_version():
-        tree = ET.parse("package.xml")
-        root = tree.getroot()
-        for vers in root.findall("version"):
-            return vers.text
-        return version
-
-    def strip_dirty_vers(vers):
-        parts = vers.lstrip("v").split("-", 2)
-        return parts[0]
-
+    # ROS2
     setup(
-        name=package_name,
-        version=strip_dirty_vers(get_version()[0]),
-        packages=[package_name, f"{package_name}.launch", f"{package_name}.monitor"],
+        name=PACKAGE_NAME,
+        version=strip_dirty_vers(get_version()),
+        packages=[PACKAGE_NAME, f"{PACKAGE_NAME}.launch", f"{PACKAGE_NAME}.monitor"],
         data_files=[
-            ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
-            (f"share/{package_name}", ["package.xml"]),
-            (f"share/{package_name}/test/launch", [f"{test_launch_dir}/{lf}" for lf in test_launch_files]),
-            # (f'share/{package_name}/tests/resources', resource_files),
+            ("share/ament_index/resource_index/packages", [f"resource/{PACKAGE_NAME}"]),
+            (f"share/{PACKAGE_NAME}", ["package.xml"]),
+            (f"share/{PACKAGE_NAME}/test/launch", [f"{TEST_LAUNCH_DIR}/{name}" for name in TEST_LAUNCH_FILES]),
             (
-                f"lib/{package_name}",
+                f"lib/{PACKAGE_NAME}",
                 [
                     "scripts/mas-remote-node.py",
                     "scripts/mas-respawn",

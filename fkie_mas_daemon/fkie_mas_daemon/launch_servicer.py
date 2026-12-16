@@ -18,6 +18,18 @@ from importlib import import_module
 from threading import Lock, RLock
 
 import rosidl_parser.definition
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rosidl_runtime_py import (
+    get_action_interfaces,
+    get_message_interfaces,
+    get_service_interfaces,
+    message_to_ordereddict,
+    set_message_fields,
+)
+from rosidl_runtime_py.utilities import get_action, get_message, get_service
+
+import fkie_mas_daemon as nmd
+from fkie_mas_pylib import ros_pkg
 from fkie_mas_pylib.defines import (
     SEARCH_IN_EXT,
     ros2_action_introspection_nodename_tuple,
@@ -55,18 +67,6 @@ from fkie_mas_pylib.system.host import is_local
 from fkie_mas_pylib.system.supervised_popen import SupervisedPopen
 from fkie_mas_pylib.system.url import equal_uri
 from fkie_mas_pylib.websocket.server import WebSocketServer
-from rclpy.callback_groups import ReentrantCallbackGroup
-from rosidl_runtime_py import (
-    get_action_interfaces,
-    get_message_interfaces,
-    get_service_interfaces,
-    message_to_ordereddict,
-    set_message_fields,
-)
-from rosidl_runtime_py.utilities import get_action, get_message, get_service
-
-import fkie_mas_daemon as nmd
-from fkie_mas_pylib import ros_pkg
 
 from .launch.caches import FILE_CONTENT_CACHE, MESSAGE_STRUCT_CACHE, cache_statistics, normalize_path
 from .launch.file_observer import FileObserverRegistry, default_watch_roots
@@ -136,9 +136,8 @@ class CfgId:
 
         :param str daemonuri: uri of other daemon
         """
-        if not daemonuri:
-            if self._local:
-                return True
+        if not daemonuri and self._local:
+            return True
         if equal_uri(self.daemonuri, daemonuri):
             return True
         return False
@@ -396,12 +395,12 @@ class LaunchServicer:
             Log.warn(f"{self.__class__.__name__}: cannot read arguments of {launchfile}:\n{traceback.format_exc()}")
             result.args.clear()
             result.status.code = "ERROR"
-            result.status.msg = f"{launchfile} reading arguments failed!: {error}"
+            result.status.message = f"{launchfile} reading arguments failed!: {error}"
         return json.dumps(result, cls=SelfEncoder) if return_as_json else result
 
     def load_launch(
         self, request_json: LaunchLoadRequest, *, requester: str = "", return_as_json: bool = True
-    ) -> LaunchLoadReply:
+    ) -> LaunchLoadReply | str:
         """Loads launch file by interface request"""
         Log.debug(f"{self.__class__.__name__}: Request to [ros.launch.load]")
         request = request_json
@@ -411,8 +410,8 @@ class LaunchServicer:
         daemonuri = getattr(request, "masteruri", "") or ""
         Log.debug(
             f"{self.__class__.__name__}: Loading launch file: {launchfile} "
-            f"(package: {request.ros_package}, launch: {request.launch}), "
-            f"daemonuri: {daemonuri}, host: {request.host}, args: {request.args}"
+            + f"(package: {request.ros_package}, launch: {request.launch}), "
+            + f"daemonuri: {daemonuri}, host: {request.host}, args: {request.args}"
         )
 
         if not launchfile:
@@ -428,7 +427,7 @@ class LaunchServicer:
             if request.request_args and getattr(request, "request_loaded_args", False):
                 return self._loaded_args_reply(loaded, launchfile, result, return_as_json)
             result.status.code = "ALREADY_OPEN"
-            result.status.msg = f"Launch file {launchfile} already loaded!"
+            result.status.message = f"Launch file {launchfile} already loaded!"
             Log.debug(f"{self.__class__.__name__}: ..load aborted, ALREADY_OPEN")
             return json.dumps(result, cls=SelfEncoder) if return_as_json else result
 
@@ -465,14 +464,14 @@ class LaunchServicer:
             err_details = f"{launchfile} loading failed!: {error}"
             Log.warn(f"{self.__class__.__name__}: Loading launch file: {err_details}")
             result.status.code = "ERROR"
-            result.status.msg = err_details
+            result.status.message = err_details
             return json.dumps(result, cls=SelfEncoder) if return_as_json else result
 
         # insert only if no concurrent request won the race meanwhile
         with self._loaded_files_lock:
             if cfgid in self._loaded_files:
                 result.status.code = "ALREADY_OPEN"
-                result.status.msg = f"Launch file {launchfile} already loaded!"
+                result.status.message = f"Launch file {launchfile} already loaded!"
                 return json.dumps(result, cls=SelfEncoder) if return_as_json else result
             self._loaded_files[cfgid] = launch_config
 
@@ -487,7 +486,7 @@ class LaunchServicer:
         messages = list(observer_warnings)
         if launch_config.load_exceptions:
             messages.insert(0, launch_config.load_exceptions[0])
-        result.status.msg = "\n".join(messages)
+        result.status.message = "\n".join(messages)
         launch_config.load_exceptions.extend(observer_warnings)
         result.env = self._env_snapshot()
         result.status.code = "OK"
@@ -506,16 +505,16 @@ class LaunchServicer:
             paths = ros_pkg.get_share_files_path_from_package(request.ros_package, request.launch)
         except LookupError as rnf:
             result.status.code = "FILE_NOT_FOUND"
-            result.status.msg = f"Package {request.ros_package} not found: {rnf}"
+            result.status.message = f"Package {request.ros_package} not found: {rnf}"
             Log.debug(f"{self.__class__.__name__}: ..load aborted, FILE_NOT_FOUND")
             return None
         if not paths:
             result.status.code = "FILE_NOT_FOUND"
-            result.status.msg = f"Launch files {request.launch} in package {request.ros_package} not found!"
+            result.status.message = f"Launch files {request.launch} in package {request.ros_package} not found!"
             return None
         if len(paths) > 1 and not request.force_first_file:
             result.status.code = "MULTIPLE_LAUNCHES"
-            result.status.msg = (
+            result.status.message = (
                 f"Multiple launch files with name {request.launch} in package {request.ros_package} found!"
             )
             result.paths.extend(paths)
@@ -642,7 +641,7 @@ class LaunchServicer:
             launch_config = self._pop_config(cfgid)
             if launch_config is None:
                 result.status.code = "FILE_NOT_FOUND"
-                result.status.msg = f"{request.path} not found"
+                result.status.message = f"{request.path} not found"
             else:
                 # observer calls outside of the lock
                 self._unobserve_launch(launch_config)
@@ -651,7 +650,7 @@ class LaunchServicer:
             err_details = f"{request.path} unloading failed!: {error}"
             Log.warn(f"{self.__class__.__name__}: Unloading launch file: {err_details}")
             result.status.code = "ERROR"
-            result.status.msg = err_details
+            result.status.message = err_details
 
         try:
             return json.dumps(result, cls=SelfEncoder)
@@ -777,11 +776,11 @@ class LaunchServicer:
                         launch_configs.append(launchcfg)
             if not launch_configs:
                 result.status.code = "NODE_NOT_FOUND"
-                result.status.msg = f"Node '{request.name}' not found"
+                result.status.message = f"Node '{request.name}' not found"
                 return self._reply(result, return_as_json)
             if len(launch_configs) > 1:
                 result.status.code = "MULTIPLE_LAUNCHES"
-                result.status.msg = f"Node '{request.name}' found in multiple launch files"
+                result.status.message = f"Node '{request.name}' found in multiple launch files"
                 result.launch_files.extend([lcfg.filename for lcfg in launch_configs])
                 return self._reply(result, return_as_json)
             try:
@@ -795,20 +794,20 @@ class LaunchServicer:
                 )
                 if start_info and not os.path.exists(start_info):
                     # delayed start: run_node() returned an informational message
-                    result.status.msg = start_info
+                    result.status.message = start_info
                 Log.debug(f"Node={request.name}; start finished")
                 result.status.code = "OK"
             except exceptions.BinarySelectionRequest as bsr:
                 result.status.code = "MULTIPLE_BINARIES"
-                result.status.msg = f"multiple binaries found for node '{request.name}': {bsr.choices}"
+                result.status.message = f"multiple binaries found for node '{request.name}': {bsr.choices}"
                 result.paths.extend(bsr.choices)
         except exceptions.ResourceNotFound as err_nf:
             result.status.code = "ERROR"
-            result.status.msg = f"Error while start node '{request.name}': {err_nf}"
+            result.status.message = f"Error while start node '{request.name}': {err_nf}"
         except Exception:
             result.status.code = "ERROR"
-            result.status.msg = f"Error while start node '{request.name}': {traceback.format_exc()}"
-            Log.warn(f"{self.__class__.__name__}: {result.status.msg}")
+            result.status.message = f"Error while start node '{request.name}': {traceback.format_exc()}"
+            Log.warn(f"{self.__class__.__name__}: {result.status.message}")
         finally:
             # no return here: it would swallow exceptions of the except blocks
             nmd.launcher.server.screen_servicer.system_change()
@@ -876,9 +875,8 @@ class LaunchServicer:
         for request in request_json:
             node_result = self.start_node(request, return_as_json=False)
             result.append(node_result)
-            if not continue_on_error:
-                if node_result.status.code != "OK":
-                    break
+            if not continue_on_error and node_result.status.code != "OK":
+                break
 
         return json.dumps(result, cls=SelfEncoder)
 
@@ -938,15 +936,14 @@ class LaunchServicer:
                 if cfg_included_files:
                     # use resolved launch arguments from loaded configuration
                     # remove if used: case if the same launch files was loaded multiple times with different arguments
-                    if cfg_included_files[0].path == inc_file.path_or_str:
-                        if (
-                            cfg_included_files[0].inc_path == inc_file.inc_path
-                            or cfg_included_files[0].line_number == inc_file.line_number
-                        ):
-                            args = cfg_included_files[0].args
-                            default_inc_args = cfg_included_files[0].default_inc_args
-                            org_inc_path = cfg_included_files[0].inc_path
-                            del cfg_included_files[0]
+                    if cfg_included_files[0].path == inc_file.path_or_str and (
+                        cfg_included_files[0].inc_path == inc_file.inc_path
+                        or cfg_included_files[0].line_number == inc_file.line_number
+                    ):
+                        args = cfg_included_files[0].args
+                        default_inc_args = cfg_included_files[0].default_inc_args
+                        org_inc_path = cfg_included_files[0].inc_path
+                        del cfg_included_files[0]
                 lincf = LaunchIncludedFile(
                     path=inc_file.path_or_str,
                     line_number=inc_file.line_number,
@@ -1008,11 +1005,11 @@ class LaunchServicer:
                             result.append(reply)
             except Exception as err:
                 reply = LaunchInterpretPathReply(text=text, status="ERROR", args=request.args)
-                reply.status.msg = err
+                reply.status.message = err
                 result.append(reply)
         else:
             reply = LaunchInterpretPathReply(text=text, status="ERROR", args=request.args)
-            reply.status.msg = "empty request"
+            reply.status.message = "empty request"
             result.append(reply)
         return json.dumps(result, cls=SelfEncoder)
 
@@ -1206,14 +1203,13 @@ class LaunchServicer:
                     qos_params += f"--qos-history {RosQos.historyToString(request.qos.history)} "
                 if hasattr(request.qos, "depth") and request.qos.depth != default_qos.depth:
                     qos_params += f"--qos-depth {request.qos.depth} "
-                if hasattr(request.qos, "liveliness_lease_duration"):
-                    if (
-                        hasattr(request.qos.liveliness_lease_duration, "sec")
-                        and request.qos.liveliness_lease_duration.sec != default_qos.liveliness_lease_duration.sec
-                    ):
-                        qos_params += (
-                            f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration.sec} "
-                        )
+                if hasattr(request.qos, "liveliness_lease_duration") and (
+                    hasattr(request.qos.liveliness_lease_duration, "sec")
+                    and request.qos.liveliness_lease_duration.sec != default_qos.liveliness_lease_duration.sec
+                ):
+                    qos_params += (
+                        f"--qos-liveliness-lease-duration-seconds {request.qos.liveliness_lease_duration.sec} "
+                    )
             qos_params += latched_qos
             pub_cmd = f'pub {opt_str} {qos_params} {request.topic_name} {request.msg_type} "{topic_params}"'
             screen_prefix = screen.get_cmd(fullname)

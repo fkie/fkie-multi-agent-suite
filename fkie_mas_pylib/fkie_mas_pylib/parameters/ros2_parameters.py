@@ -13,7 +13,7 @@ class ROS2Parameters:
         Return a list with all registered parameters values and types
         """
         param_list: list[RosParameter] = []
-        param_list = self.interface.list()
+        param_list, _ = self.interface.list()
         return param_list
 
     def getNodeParameters(self, nodes: list[str]) -> tuple[list[RosParameter], list[str]]:

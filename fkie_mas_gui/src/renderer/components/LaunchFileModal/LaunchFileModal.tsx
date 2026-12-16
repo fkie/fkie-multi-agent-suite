@@ -238,13 +238,13 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
 
         if (result.status.code === "ERROR" || result.status.code === "CONNECTION_ERROR") {
           setMessageLaunchLoaded({
-            message: result.status.msg,
+            message: result.status.message,
             severity: "error",
           });
           logCtx.error(
             `Error on load "${getFileName(path)}"`,
-            `Error message: ${result.status.msg}`,
-            result.status.msg
+            `Error message: ${result.status.message}`,
+            result.status.message
           );
           return;
         }
@@ -270,7 +270,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
         );
         const code = unload?.status?.code;
         if (code !== "OK" && code !== "FILE_NOT_FOUND") {
-          const msg = `Could not unload launch file: ${unload?.status?.msg ?? code ?? "no reply"}`;
+          const msg = `Could not unload launch file: ${unload?.status?.message ?? code ?? "no reply"}`;
           setMessageLaunchLoaded({ message: msg, severity: "error" });
           logCtx.error(`Reload of "${getFileName(path)}" failed`, msg, "reload failed");
           return false;
@@ -357,10 +357,10 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
           "not supported by provider"
         );
       } else if (resultLaunchLoadFile.status.code === "OK") {
-        if (resultLaunchLoadFile.status.msg) {
+        if (resultLaunchLoadFile.status.message) {
           logCtx.warn(
             `Launch file [${getFileName(path)}] loaded with warnings`,
-            `File: ${path}\n${resultLaunchLoadFile.status.msg}`,
+            `File: ${path}\n${resultLaunchLoadFile.status.message}`,
             "loaded with warnings"
           );
         } else {
@@ -373,7 +373,7 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
         });
       } else {
         setMessageLaunchLoaded({
-          message: `Could not load file: ${resultLaunchLoadFile.status.msg}`,
+          message: `Could not load file: ${resultLaunchLoadFile.status.message}`,
           severity: "error",
         });
         enqueueSnackbar(`Could not load file: ${path}`, {
@@ -381,12 +381,12 @@ export default function LaunchFileModal(props: LaunchFileModalProps): React.JSX.
           anchorOrigin: { vertical: "top", horizontal: "right" },
           preventDuplicate: true,
           content: (key, message) => (
-            <ErrorAlertComponent id={key} message={message} details={`${resultLaunchLoadFile.status.msg}`} />
+            <ErrorAlertComponent id={key} message={message} details={`${resultLaunchLoadFile.status.message}`} />
           ),
         });
         logCtx.error(
           `Could not load file: "${path}"`,
-          `Error message: ${resultLaunchLoadFile.status.msg}`,
+          `Error message: ${resultLaunchLoadFile.status.message}`,
           "could not load file"
         );
       }

@@ -384,24 +384,24 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
       switch (reply.status.code) {
         case "OK":
           logCtx.debug("load launch file was successful, update launch list..");
-          return { success: true, error: reply.status.msg ?? "", reply };
+          return { success: true, error: reply.status.message ?? "", reply };
         case "PARAMS_REQUIRED":
           return { success: false, error: "Please fill all arguments", reply };
         case "ERROR":
-          enqueueSnackbar(`Could not load file: ${reply.status.msg}`, {
+          enqueueSnackbar(`Could not load file: ${reply.status.message}`, {
             persist: true,
             anchorOrigin: { vertical: "top", horizontal: "right" },
             preventDuplicate: true,
             content: (key, message) => (
-              <ErrorAlertComponent id={key} message={message} details={`${reply.status.msg}`} />
+              <ErrorAlertComponent id={key} message={message} details={`${reply.status.message}`} />
             ),
           });
-          return { success: false, error: `Reported error: ${reply.status.msg}`, reply };
+          return { success: false, error: `Reported error: ${reply.status.message}`, reply };
         case "ALREADY_OPEN":
           // no snackbar: the caller decides how to continue (e.g. retry with reload=true)
           return { success: false, error: "Launch file is already loaded", reply };
         default:
-          enqueueSnackbar(`Could not load file: ${reply.status.code} ${reply.status.msg ?? ""}`, {
+          enqueueSnackbar(`Could not load file: ${reply.status.code} ${reply.status.message ?? ""}`, {
             persist: true,
             anchorOrigin: { vertical: "top", horizontal: "right" },
             preventDuplicate: true,
@@ -409,13 +409,13 @@ export function RosProviderReact(props: IRosProviderComponent): ReturnType<React
               <ErrorAlertComponent
                 id={key}
                 message={message}
-                details={`${reply.status.code} ${reply.status.msg ?? ""}`}
+                details={`${reply.status.code} ${reply.status.message ?? ""}`}
               />
             ),
           });
           return {
             success: false,
-            error: `Could not load file: ${reply.status.code} ${reply.status.msg ?? ""}`,
+            error: `Could not load file: ${reply.status.code} ${reply.status.message ?? ""}`,
             reply,
           };
       }

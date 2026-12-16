@@ -11,8 +11,9 @@ import subprocess
 import sys
 import time
 
-import fkie_mas_pylib.names as names
 import psutil
+
+import fkie_mas_pylib.names as names
 from fkie_mas_pylib.defines import LOG_PATH, RESPAWN_SCRIPT
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.settings import Settings
@@ -23,8 +24,9 @@ from fkie_mas_pylib.system.url import get_port
 
 if "ROS_VERSION" in os.environ and os.environ["ROS_VERSION"] == "1":
     from fkie_mas_daemon.strings import isstring
-    from fkie_mas_pylib.system import ros1_masteruri
     from rosgraph.network import get_local_addresses
+
+    from fkie_mas_pylib.system import ros1_masteruri
 
 
 class StartException(Exception):
@@ -407,9 +409,8 @@ def run_command(
     """
     Runs a command remotely
     """
-    if pre_check_binary:
-        if not shutil.which(command):
-            raise Exception(f"Cannot find '{command}': No such file or directory")
+    if pre_check_binary and not shutil.which(command):
+        raise Exception(f"Cannot find '{command}': No such file or directory")
     # get namespace if given
     arg_ns = getCwdArg("__ns", additional_args)
 

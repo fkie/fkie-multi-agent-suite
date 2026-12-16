@@ -1,84 +1,91 @@
-# ****************************************************************************
-#
-# Copyright (c) 2014-2024 Fraunhofer FKIE
-# Author: Alexander Tiderko
-# License: MIT
-#
-# ****************************************************************************
-
-import os
 from urllib.parse import urlparse
 
 
 def equal_uri(url1: str, url2: str) -> bool:
     """
-    Removes the string after removing the last slash character.
+    Compare two URIs after removing trailing slashes.
     """
-    return url1.rstrip(os.path.sep) == url2.rstrip(os.path.sep)
+    return url1.rstrip("/") == url2.rstrip("/")
 
 
 def get_port(url: str | None) -> int | None:
     """
-    Extracts the port from given url.
+    Extract the port from the given url.
 
-    :param str url: the url to parse
-    :return: the port or `None`, if the url is `None` or `invalid`
-    :rtype: int
+    :param url: the url to parse
+    :return: the port or `None` if the url is empty or invalid
     :see: http://docs.python.org/library/urlparse.html
     """
-    if url is None or not url:
+    if not url:
         return None
-    result = None
     try:
-        o = urlparse(url)
-        result = o.port
+        result = urlparse(url).port
         if result is None:
-            res = url.split(":")
-            if len(res) == 2:
-                result = int(res[1])
-        return result
-    finally:
-        pass
+            parts = url.split(":")
+            if len(parts) == 2:
+                result = int(parts[1])
+    except ValueError:
+        # Invalid or out-of-range port (urlparse and int() raise ValueError)
+        return None
+    return result
 
 
 def split_uri(uri: str | None) -> tuple[str, str, int] | None:
     """
-    Splits URI or address into scheme, address and port and returns them as tuple.
-    Scheme or tuple are empty if no provided.
-    :param str uri: some URI or address
-    :rtype: (str, str, int)
+    Split a URI or address into scheme, address and port.
+
+    The scheme is empty if not provided, the port is -1 if not provided
+    or invalid.
+
+    :param uri: some URI or address
+    :return: (scheme, hostname, port) or `None` if the uri is empty
     """
-    (scheme, hostname, port) = ("", "", -1)
-    if uri is None or not uri:
+    if not uri:
         return None
+
+    scheme: str = ""
+    hostname: str | None = None
+    port: int | str | None = None
+
     try:
-        o = urlparse(uri)
-        scheme = o.scheme
-        hostname = o.hostname
-        port = o.port
-    except AttributeError:
+        parsed = urlparse(uri)
+        scheme = parsed.scheme
+        hostname = parsed.hostname
+        try:
+            port = parsed.port
+        except ValueError:
+            # Invalid or out-of-range port -> treated as "no port"
+            port = None
+    except ValueError:
+        # Malformed URI (e.g. broken IPv6 bracket) -> use manual split below
         pass
+
     if hostname is None:
-        res = uri.split(":")
-        if len(res) == 2:
-            hostname = res[0]
-            port = res[1]
-        elif len(res) == 3:
-            if res[0] == "SHM":
+        parts = uri.split(":")
+        if len(parts) == 2:
+            hostname = parts[0]
+            port = parts[1]
+        elif len(parts) == 3:
+            if parts[0] == "SHM":
                 hostname = "localhost"
-                port = res[2]
+                port = parts[2]
             else:
-                # split if more than one address
-                hostname = res[1].strip("[]")
-                port = res[2]
-        elif len(res) == 4 and res[1] == "SHM":
+                # Split if more than one address
+                hostname = parts[1].strip("[]")
+                port = parts[2]
+        elif len(parts) == 4 and parts[1] == "SHM":
             hostname = "localhost"
-            port = res[3]
+            port = parts[3]
         else:
             hostname = uri
             port = -1
-    try:
-        port = int(port)
-    except TypeError:
-        port = -1
-    return (scheme, hostname, port)
+
+    port_number = -1
+    if port is not None:
+        try:
+            port_number = int(port)
+        except (TypeError, ValueError):
+            # Non-numeric port string -> keep -1
+            port_number = -1
+
+    return (scheme, hostname, port_number)

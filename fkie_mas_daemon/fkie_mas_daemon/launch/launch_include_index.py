@@ -9,10 +9,12 @@
 import ast
 import os
 import re
+import threading
 from dataclasses import dataclass
 from xml.parsers import expat
 
 import yaml
+
 from fkie_mas_pylib.logging.logging import Log
 
 INCLUDE_KIND = "include"
@@ -86,7 +88,7 @@ def _mask_xml_comments(content: str) -> str:
     Only used by the regex fallback, the real parsers ignore comments anyway.
     """
 
-    def replace(match: "re.Match") -> str:
+    def replace(match: re.Match[str]) -> str:
         return "".join(char if char == "\n" else " " for char in match.group(0))
 
     return re.sub(r"<!--.*?-->", replace, content, flags=re.DOTALL)
@@ -189,9 +191,7 @@ def _parse_python(content: str) -> list[IncludeDefinition]:
         return _parse_python_fallback(content)
 
     loop_spans: list[tuple[int, int]] = [
-        (node.lineno, getattr(node, "end_lineno", node.lineno))
-        for node in ast.walk(tree)
-        if isinstance(node, _LOOP_NODES)
+        (node.lineno, node.end_lineno or node.lineno) for node in ast.walk(tree) if isinstance(node, _LOOP_NODES)
     ]
 
     definitions: list[IncludeDefinition] = []
@@ -205,8 +205,8 @@ def _parse_python(content: str) -> list[IncludeDefinition]:
             kind = GROUP_KIND
         else:
             continue
-        end_line = getattr(node, "end_lineno", node.lineno)
-        end_column = getattr(node, "end_col_offset", 0)
+        end_line = node.end_lineno or node.lineno
+        end_column = node.end_col_offset or 0
         # only includes are marked repeatable: a repeatable group would also
         # repeat its children, which the linear cursor cannot represent
         repeatable = kind == INCLUDE_KIND and any(start <= node.lineno and end_line <= end for start, end in loop_spans)
@@ -240,7 +240,7 @@ def _parse_python_fallback(content: str) -> list[IncludeDefinition]:
     return definitions
 
 
-def _yaml_file_value(node: "yaml.Node") -> str:
+def _yaml_file_value(node: yaml.Node) -> str:
     if isinstance(node, yaml.MappingNode):
         for key, value in node.value:
             if getattr(key, "value", None) == "file":
@@ -256,7 +256,7 @@ def _parse_yaml(content: str) -> list[IncludeDefinition]:
         return []
     definitions: list[IncludeDefinition] = []
 
-    def walk(node: "yaml.Node") -> None:
+    def walk(node: yaml.Node) -> None:
         if isinstance(node, yaml.MappingNode):
             for key, value in node.value:
                 kind = getattr(key, "value", None)
@@ -301,9 +301,11 @@ class IncludeDefinitionCache:
     """
 
     def __init__(self) -> None:
-        self._entries: dict[tuple, list[IncludeDefinition]] = {}
+        # the observer thread invalidates while the load thread reads
+        self._lock = threading.Lock()
+        self._entries: dict[tuple[str, str | int, int], list[IncludeDefinition]] = {}
 
-    def _key(self, path: str, content: str | None) -> tuple:
+    def _key(self, path: str, content: str | None) -> tuple[str, str | int, int]:
         if content is not None:
             return (path, "content", hash(content))
         try:
@@ -314,27 +316,31 @@ class IncludeDefinitionCache:
 
     def get(self, path: str, launch_type: str, content: str | None = None) -> list[IncludeDefinition]:
         key = self._key(path, content)
-        definitions = self._entries.get(key)
+        with self._lock:
+            definitions = self._entries.get(key)
         if definitions is not None:
             return definitions
         text = content
         if text is None:
             try:
-                with open(path) as file_handle:
+                with open(path, encoding="utf-8") as file_handle:
                     text = file_handle.read()
-            except OSError as error:
+            except (OSError, UnicodeError) as error:
                 Log.debug(f"launch include index: cannot read {path}: {error}")
                 text = ""
+        # parsing runs outside the lock, a duplicate parse is harmless
         definitions = parse_include_definitions(launch_type, text)
-        self._entries[key] = definitions
+        with self._lock:
+            self._entries[key] = definitions
         return definitions
 
     def invalidate(self, path: str | None = None) -> None:
-        if path is None:
-            self._entries.clear()
-            return
-        for key in [key for key in self._entries if key[0] == path]:
-            del self._entries[key]
+        with self._lock:
+            if path is None:
+                self._entries.clear()
+                return
+            for key in [key for key in self._entries if key[0] == path]:
+                del self._entries[key]
 
 
 _INCLUDE_CACHE = IncludeDefinitionCache()

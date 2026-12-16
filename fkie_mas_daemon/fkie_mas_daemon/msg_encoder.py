@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy
+from typing_extensions import override
 
 
 class MsgEncoder(json.JSONEncoder):
@@ -44,6 +45,7 @@ class MsgEncoder(json.JSONEncoder):
         self.no_str = no_str
         self.array_items_count = array_items_count
 
+    @override
     def default(self, obj):
         result = {}
         fields = []

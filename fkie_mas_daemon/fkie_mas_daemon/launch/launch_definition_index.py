@@ -9,6 +9,8 @@
 import os
 import re
 
+from typing_extensions import override
+
 from fkie_mas_pylib.logging.logging import Log
 
 from .caches import FILE_CONTENT_CACHE, MISSING, LruTtlCache, stat_fingerprint
@@ -18,10 +20,7 @@ XML_NODE_TAG = re.compile(r"<\s*(?:node|node_container|composable_node|executabl
 XML_NAME_ATTR = re.compile(r'\b(name|exec|executable)\s*=\s*(["\'])(.*?)\2', re.S)
 
 # Python constructors that create a node.
-PY_NODE_CALL = re.compile(
-    r"\b(?:Node|LifecycleNode|ComposableNode|ComposableNodeContainer"
-    r"|ExecuteProcess)\s*\("
-)
+PY_NODE_CALL = re.compile(r"\b(?:Node|LifecycleNode|ComposableNode|ComposableNodeContainer|ExecuteProcess)\s*\(")
 PY_NAME_KWARG = re.compile(r"\bname\s*=\s*")
 PY_STRING_LITERAL = re.compile(r'(["\'])(.*?)\1', re.S)
 PY_LOOP_LINE = re.compile(r"^(?:for|while)\b")
@@ -124,6 +123,7 @@ class NodeDefinition:
         # unspecific definition: matches by position only
         self.wildcard = is_wildcard_name(raw_name) if wildcard is None else wildcard
 
+    @override
     def __repr__(self) -> str:
         return (
             f"<NodeDefinition name={self.raw_name!r} "
@@ -264,7 +264,7 @@ def index_node_definitions(content: str, launch_type: str) -> list[NodeDefinitio
     return _index_python(content)
 
 
-def get_node_definitions(file_name: str, launch_type: str, content: str = None) -> list[NodeDefinition]:
+def get_node_definitions(file_name: str, launch_type: str, content: str | None = None) -> list[NodeDefinition]:
     """
     Return the cached node definitions of a launch file.
 
@@ -375,7 +375,7 @@ class NodeDefinitionCursor:
             return self._RANK_SUBSTITUTION
         return None
 
-    def next(self, resolved_name: str, raw_name: str = None) -> NodeDefinition | None:
+    def next(self, resolved_name: str, raw_name: str | None = None) -> NodeDefinition | None:
         """
         Return the most specific matching definition and advance the cursor.
 
@@ -413,7 +413,7 @@ class NodeDefinitionCursor:
         Log.debug(f"NodeDefinitionCursor: no definition found for '{resolved}'")
         return None
 
-    def file_range(self, resolved_name: str, raw_name: str = None) -> dict[str, int] | None:
+    def file_range(self, resolved_name: str, raw_name: str | None = None) -> dict[str, int] | None:
         """
         Return a mutable copy of the next matching file range.
 

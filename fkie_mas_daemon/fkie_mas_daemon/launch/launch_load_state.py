@@ -1,3 +1,4 @@
+# pyright: reportExplicitAny=false
 # ****************************************************************************
 #
 # Copyright (c) 2014-2024 Fraunhofer FKIE

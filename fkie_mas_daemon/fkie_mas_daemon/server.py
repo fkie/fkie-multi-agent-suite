@@ -11,15 +11,7 @@ import os
 import threading
 import time
 
-from fkie_mas_pylib.interface.launch_interface import LaunchLoadRequest, LaunchNode
-from fkie_mas_pylib.launch import xml
-from fkie_mas_pylib.logging.logging import Log
-from fkie_mas_pylib.names import ns_join
-from fkie_mas_pylib.settings import Settings
-from fkie_mas_pylib.system.host import get_host_name
-from fkie_mas_pylib.system.timer import RepeatTimer
-from fkie_mas_pylib.websocket import ws_port
-from fkie_mas_pylib.websocket.server import WebSocketServer
+from rclpy.node import Node
 from rclpy.qos import (
     QoSDurabilityPolicy,
     QoSProfile,
@@ -37,16 +29,26 @@ from fkie_mas_daemon.version import detect_version
 from fkie_mas_daemon.version_servicer import VersionServicer
 from fkie_mas_msgs.msg import Endpoint
 from fkie_mas_msgs.srv import LoadLaunch, Task
+from fkie_mas_pylib.interface.launch_interface import LaunchLoadRequest, LaunchNode
+from fkie_mas_pylib.launch import xml
+from fkie_mas_pylib.logging.logging import Log
+from fkie_mas_pylib.names import ns_join
+from fkie_mas_pylib.settings import Settings
+from fkie_mas_pylib.system.host import get_host_name
+from fkie_mas_pylib.system.timer import RepeatTimer
+from fkie_mas_pylib.websocket import ws_port
+from fkie_mas_pylib.websocket.server import WebSocketServer
 
 
 class Server:
     ENDPOINT_NOTIFICATION_INTERVAL = 30.0
 
-    def __init__(self, ros_node, *, default_domain_id=-1):
+    def __init__(self, ros_node: Node, *, default_domain_id: int = -1):
         self.ros_node = ros_node
         self.ws_port = ws_port()
         self._on_shutdown = False
-        self._version, self._date = detect_version(nmd.ros_node, "fkie_mas_daemon")
+        self.insecure_port: int = -1
+        self._version, self._date = detect_version("fkie_mas_daemon")
         self.ros_node.create_service(LoadLaunch, "~/start_launch", self._rosservice_start_launch)
         self.ros_node.create_service(LoadLaunch, "~/load_launch", self._rosservice_load_launch)
         self.ros_node.create_service(Task, "~/run", self._rosservice_start_node)
@@ -65,16 +67,16 @@ class Server:
         self.name = get_host_name()
         self.host_name = get_host_name()
         self.uri = f"ws://{self.name}:{self.ws_port}"
-        self._timer_ws_ready = None
-        self.monitor_servicer = MonitorServicer(self._settings, self.ws_server)
-        self.file_servicer = FileServicer(self.ws_server)
-        self.screen_servicer = ScreenServicer(self.ws_server)
-        self.ros_state_servicer = RosStateServicer(
+        self._timer_ws_ready: RepeatTimer | None = None
+        self.monitor_servicer: MonitorServicer | None = MonitorServicer(self._settings, self.ws_server)
+        self.file_servicer: FileServicer | None = FileServicer(self.ws_server)
+        self.screen_servicer: ScreenServicer | None = ScreenServicer(self.ws_server)
+        self.ros_state_servicer: RosStateServicer | None = RosStateServicer(
             self.ws_server, self.monitor_servicer, self.ENDPOINT_NOTIFICATION_INTERVAL
         )
-        self.parameter_servicer = ParameterServicer(self.ws_server)
-        self.launch_servicer = LaunchServicer(self.ws_server)
-        self.version_servicer = VersionServicer(self.ws_server, self.ros_state_servicer)
+        self.parameter_servicer: ParameterServicer | None = ParameterServicer(self.ws_server)
+        self.launch_servicer: LaunchServicer | None = LaunchServicer(self.ws_server)
+        self.version_servicer: VersionServicer | None = VersionServicer(self.ws_server, self.ros_state_servicer)
 
         self.rosname = ns_join(nmd.ros_node.get_namespace(), nmd.ros_node.get_name())
         self._endpoint_msg = Endpoint(
@@ -108,8 +110,10 @@ class Server:
         self._endpoint_msg.name = self.name
         self._endpoint_msg.uri = f"ws://{get_host_name()}:{port}"
         self.ws_server.start_threaded(port)
-        self.ros_state_servicer.start()
-        self.screen_servicer.start()
+        if self.ros_state_servicer is not None:
+            self.ros_state_servicer.start()
+        if self.screen_servicer is not None:
+            self.screen_servicer.start()
         self.publish_daemon_state(True)
         self._ws_send_status(True)
         return True
@@ -147,19 +151,26 @@ class Server:
         Log.debug("  stop status timer")
         self._ws_send_status(False)
         Log.debug("  version_servicer")
-        self.version_servicer.stop()
+        if self.version_servicer is not None:
+            self.version_servicer.stop()
         Log.debug("  screen_servicer")
-        self.screen_servicer.stop()
+        if self.screen_servicer is not None:
+            self.screen_servicer.stop()
         Log.debug("  launch_servicer")
-        self.launch_servicer.stop()
+        if self.launch_servicer is not None:
+            self.launch_servicer.stop()
         Log.debug("  file_servicer")
-        self.file_servicer.stop()
+        if self.file_servicer is not None:
+            self.file_servicer.stop()
         Log.debug("  monitor_servicer")
-        self.monitor_servicer.stop()
+        if self.monitor_servicer is not None:
+            self.monitor_servicer.stop()
         Log.debug("  ros_state_servicer")
-        self.ros_state_servicer.stop()
+        if self.ros_state_servicer is not None:
+            self.ros_state_servicer.stop()
         Log.debug("  parameter_servicer")
-        self.parameter_servicer.stop()
+        if self.parameter_servicer is not None:
+            self.parameter_servicer.stop()
         Log.debug("  web socket server")
         self.ws_server.shutdown()
         Log.debug("destroy publisher")
@@ -183,8 +194,8 @@ class Server:
             LaunchLoadRequest(path=request.path), requester="ROS service call", return_as_json=False
         )
         if result.status.code != "OK":
-            Log.warn(f"start launch failed: {result.status.msg}")
-            # raise Exception(result.status.msg)
+            Log.warn(f"start launch failed: {result.status.message}")
+            # raise Exception(result.status.message)
         # TODO start nodes
         return response
 
@@ -194,7 +205,7 @@ class Server:
             LaunchLoadRequest(path=request.path), requester="ROS service call", return_as_json=False
         )
         if result.status.code != "OK":
-            Log.warn(f"load launch failed: {result.status.msg}")
+            Log.warn(f"load launch failed: {result.status.message}")
         return response
 
     async def _rosservice_start_node(self, request, response):
@@ -204,5 +215,5 @@ class Server:
         Log.info(f"call service to start node {request.node}")
         result = self.launch_servicer.start_node(LaunchNode(name=request.node), return_as_json=False)
         if result.status.code != "OK":
-            Log.warn(f"start node failed: {result.status.msg}")
+            Log.warn(f"start node failed: {result.status.message}")
         return response

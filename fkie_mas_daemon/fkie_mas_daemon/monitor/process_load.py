@@ -10,6 +10,7 @@ import threading
 import time
 
 import psutil
+
 from fkie_mas_pylib.logging.logging import Log
 
 # psutil reuses its Process objects, so cpu_percent() always reports the load

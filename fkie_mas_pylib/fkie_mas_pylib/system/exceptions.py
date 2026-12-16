@@ -7,17 +7,22 @@
 # ****************************************************************************
 
 
+from typing_extensions import override
+
+
 class ListSelectionRequest(Exception):
     """ """
 
-    def __init__(self, choices, error):
+    def __init__(self, choices: list[str], error: str):
         Exception.__init__(self)
         self.choices = choices
         self.error = error
 
+    @override
     def __repr__(self):
-        return "%s <choices=%s>::%s" % (self.__class__, str(self.choices), repr(self.error))
+        return f"{self.__class__} <choices={self.choices}>::{self.error}"
 
+    @override
     def __str__(self):
         return self.error
 
@@ -39,14 +44,16 @@ class StartException(Exception):
 
 
 class AlreadyOpenException(Exception):
-    def __init__(self, path, error):
+    def __init__(self, path: str, error: str):
         Exception.__init__(self)
         self.path = path
         self.error = error
 
+    @override
     def __repr__(self):
-        return "%s <path=%s>::%s" % (self.__class__, self.path, repr(self.error))
+        return f"{self.__class__} <path={self.path}>::{self.error}"
 
+    @override
     def __str__(self):
         return self.error
 
@@ -56,26 +63,30 @@ class ResourceNotFound(AlreadyOpenException):
 
 
 class RemoteException(Exception):
-    def __init__(self, code, error):
+    def __init__(self, code: int | str, error: str):
         Exception.__init__(self)
         self.code = code
         self.error = error
 
+    @override
     def __repr__(self):
-        return "%s <code=%s>::%s" % (self.__class__, self.code, repr(self.error))
+        return f"{self.__class__} <code={self.code}>::{self.error}"
 
+    @override
     def __str__(self):
         return self.error
 
 
 class ConnectionException(Exception):
-    def __init__(self, remote, error):
+    def __init__(self, remote: str, error: str):
         Exception.__init__(self)
         self.remote = remote
         self.error = error
 
+    @override
     def __repr__(self):
-        return "%s %s::%s" % (self.__class__, self.remote, repr(self.error))
+        return f"{self.__class__} <remote={self.remote}>::{self.error}"
 
+    @override
     def __str__(self):
         return self.error

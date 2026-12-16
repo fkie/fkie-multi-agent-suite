@@ -1,3 +1,4 @@
+# pyright: reportAny=false, reportExplicitAny=false, reportPrivateUsage=false, reportAttributeAccessIssue=false
 # ****************************************************************************
 #
 # Copyright (c) 2014-2024 Fraunhofer FKIE
@@ -9,16 +10,13 @@
 import os
 import re
 from pathlib import Path
+from typing import cast
 
 import composition_interfaces.srv
 import launch
 import launch.utilities
 import launch_ros
 import ruamel.yaml
-from fkie_mas_pylib.defines import SEP
-from fkie_mas_pylib.interface.launch_interface import LaunchArgument, LaunchNodeInfo
-from fkie_mas_pylib.interface.runtime_interface import RosParameter
-from fkie_mas_pylib.logging.logging import Log
 from launch.utilities import perform_substitutions
 from launch_ros.parameter_descriptions import ParameterFile
 from launch_ros.utilities import make_namespace_absolute, prefix_namespace, to_parameters_list
@@ -26,6 +24,10 @@ from launch_ros.utilities.evaluate_parameters import evaluate_parameters
 from launch_ros.utilities.normalize_parameters import normalize_parameter_dict
 
 from fkie_mas_pylib import names
+from fkie_mas_pylib.defines import SEP
+from fkie_mas_pylib.interface.launch_interface import LaunchArgument, LaunchNodeInfo
+from fkie_mas_pylib.interface.runtime_interface import RosParameter
+from fkie_mas_pylib.logging.logging import Log
 
 from .launch_load_state import LaunchLoadState
 from .utils import perform_to_string, perform_to_tuple_list
@@ -39,12 +41,12 @@ class LaunchNodeWrapper(LaunchNodeInfo):
 
     def __init__(
         self,
-        entity: launch.actions.ExecuteProcess,
+        entity: launch.actions.ExecuteProcess | launch_ros.descriptions.ComposableNode,
         load_state: LaunchLoadState,
         *,
         launch_context: launch.LaunchContext,
         #                 launch_description: Union[launch.LaunchDescription, launch.actions.IncludeLaunchDescription],
-        composable_container: str = None,
+        composable_container: str | None = None,
         #                environment: Dict = {},
         #                remove_environment: List[str] = None
     ) -> None:
@@ -66,7 +68,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
                 cmd_extension, ros_specific_arguments = extension.prepare_for_execute(
                     self._launch_context, ros_specific_arguments, self
                 )
-                self._entity._Node.cmd.extend(cmd_extension)
+                self._entity.cmd.extend(cmd_extension)
 
             self._launch_context.extend_locals({"ros_specific_arguments": ros_specific_arguments})
 
@@ -79,21 +81,23 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         self.executable = self._get_node_executable()
         self.respawn = self._get_respawn()
         self.respawn_delay = self._get_respawn_delay()
+        self.launch_context_arg: list[LaunchArgument] = []
         if isinstance(self._launch_description, launch.actions.IncludeLaunchDescription):
             # we use only real path paths!
             self.file_name = self._launch_description._get_launch_file()
             self.file_name_realpath = os.path.realpath(self.file_name)
             self.launch_name = getattr(self._launch_context.locals, "launch_file_path", None)
             # add launch arguments used to load the included file
-            if self._launch_description.launch_arguments:
-                self.launch_context_arg = []
             for arg_name, arg_value in self._launch_description.launch_arguments:
-                self.launch_context_arg.append(
-                    LaunchArgument(
-                        perform_to_string(self._launch_context, arg_name),
-                        perform_to_string(self._launch_context, arg_value),
+                launch_name = perform_to_string(self._launch_context, arg_name)
+                launch_value = perform_to_string(self._launch_context, arg_value)
+                if launch_name and launch_value:
+                    self.launch_context_arg.append(
+                        LaunchArgument(
+                            launch_name,
+                            launch_value,
+                        )
                     )
-                )
         else:
             self.launch_name = getattr(self._launch_description, "launch_name", "")
             self.launch_context_arg = getattr(self._launch_context.locals, "launch_arguments", None)
@@ -150,11 +154,10 @@ class LaunchNodeWrapper(LaunchNodeInfo):
                     except Exception as err:
                         content = f"{err}"
                     self.parameters.append(RosParameter(node_name, p_file, content))
-                except:
-                    pass
+                except Exception as err:
+                    Log.debug(f"LaunchNodeWrapper: cannot resolve parameter file of '{node_name}': {err}")
                 continue
             print(f"ignored new parameter type: {type(p)}: {p}")
-            # self.parameters.append(p)
 
         self.args = [perform_to_string(self._launch_context, arg) for arg in self._get_arguments() or []]
         self.cmd = perform_to_string(self._launch_context, getattr(self._entity, "cmd", None))
@@ -162,6 +165,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
             # store the content of file to detect changes on reload
             for param_file in re.findall(r"--params-file\s+([^\s]+)", self.cmd):
                 if os.path.exists(param_file) and param_file not in self.param_file_content:
+                    content = ""
                     try:
                         with open(param_file) as tmp_param_file:
                             try:
@@ -190,7 +194,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         if add_env:
             self.additional_env.update(add_env)
         self.launch_prefix = perform_to_string(self._launch_context, self._get_launch_prefix())
-        self._load_node_request = None
+        self._load_node_request: composition_interfaces.srv.LoadNode.Request | None = None
         if self.composable_container:
             self._load_node_request = self._create_composed_load_request(self._launch_context)
         if isinstance(entity, launch_ros.actions.ComposableNodeContainer):
@@ -231,7 +235,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
     #             self.unique_name)
     #         Log.debug(f"removed from remapped {self.unique_name}")
 
-    def _get_node_executable(self):
+    def _get_node_executable(self) -> str:
         if getattr(self, "executable", ""):
             return self.executable
         result = ""
@@ -241,9 +245,8 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         # no name was set for Node or ExecuteProcess => use node_executable; before foxy
         if not result:
             result = getattr(self._entity, "_Node__node_executable", "")
-        if result:
-            if not isinstance(result, str):
-                result = launch.utilities.perform_substitutions(self._launch_context, result)
+        if result and not isinstance(result, str):
+            result = launch.utilities.perform_substitutions(self._launch_context, result)
         self.executable = result
         return result
 
@@ -252,7 +255,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         if not prefix:
             prefix = getattr(self._entity, "launch-prefix", None)
         if prefix:
-            prefix = launch.utilities.perform_substitutions(self._launch_context, self._entity.prefix)
+            prefix = launch.utilities.perform_substitutions(self._launch_context, prefix)
         return prefix
 
     def _get_respawn(self) -> bool:
@@ -272,22 +275,24 @@ class LaunchNodeWrapper(LaunchNodeInfo):
     def _get_arguments(self):
         return getattr(self._entity, "_Node__arguments", [])
 
-    def _get_node_package(self) -> str:
+    def _get_node_package(self) -> str | None:
         """Getter for node_package."""
         result = getattr(self._entity, "_Node__package", "")
         return perform_to_string(self._launch_context, result)
 
-    def _get_namespace(self) -> str:
+    def _get_namespace(self) -> str | None:
         result = getattr(self._entity, "expanded_node_namespace", None)
         if result is None and hasattr(self._entity, "node_namespace"):
             result = perform_to_string(self._launch_context, self._entity.node_namespace)
         if result is None or result == launch_ros.actions.node.Node.UNSPECIFIED_NODE_NAMESPACE:
             result = ""
         base_ns = self._launch_context.launch_configurations.get("ros_namespace", None)
-        result = make_namespace_absolute(prefix_namespace(base_ns, result))
+        prefix_name = prefix_namespace(base_ns, result)
+        if prefix_name:
+            result = make_namespace_absolute(prefix_name)
         return result
 
-    def _get_name(self) -> tuple[str, str]:
+    def _get_name(self) -> tuple[str, str, str | None]:
         name_configured = None
         result = ""
         # first get name from launch.ExecuteProcess
@@ -312,7 +317,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
                 Log.info(f"Nodename '{result}' from cmd")
         # check for valid namespace
         if result and not result.startswith(SEP):
-            ns = self._get_namespace()
+            ns = self._get_namespace() or "/"
             result = names.ns_join(ns, result)
             if name_configured:
                 name_configured = result
@@ -321,7 +326,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         if name_configured:
             name_configured = result
         if not result:
-            Log.warn("No name for node found: %s %s" % (type(self._entity), dir(self._entity)))
+            Log.warn(f"No name for node found: {type(self._entity)} {dir(self._entity)}")
         # check for unique name
         unique_name = result
         # remove unique name generation... it cause problems while reload launch file
@@ -345,7 +350,7 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         Log.debug(f"create node wrapper with name '{result}'")
         return (result, unique_name, name_configured)
 
-    def _get_name_from_cmd(self):
+    def _get_name_from_cmd(self) -> str:
         result = ""
         cmd_list = getattr(self._entity, "cmd", [])
         if cmd_list:
@@ -353,11 +358,15 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         result = os.path.basename(result.replace(" ", "_"))
         return result
 
-    def get_composed_load_request(self):
+    def get_composed_load_request(self) -> composition_interfaces.srv.LoadNode.Request | None:
         return self._load_node_request
 
-    def _create_composed_load_request(self, context):
-        composable_node_description: launch_ros.descriptions.ComposableNode = self._entity
+    def _create_composed_load_request(
+        self, context: launch.LaunchContext
+    ) -> composition_interfaces.srv.LoadNode.Request:
+        composable_node_description: launch_ros.descriptions.ComposableNode = cast(
+            "launch_ros.descriptions.ComposableNode", self._entity
+        )
         request = composition_interfaces.srv.LoadNode.Request()
         request.package_name = perform_substitutions(context, composable_node_description.package)
         request.plugin_name = perform_substitutions(context, composable_node_description.node_plugin)
@@ -367,7 +376,10 @@ class LaunchNodeWrapper(LaunchNodeInfo):
         if expanded_ns is not None:
             expanded_ns = perform_substitutions(context, expanded_ns)
         base_ns = context.launch_configurations.get("ros_namespace", None)
-        combined_ns = make_namespace_absolute(prefix_namespace(base_ns, expanded_ns))
+        combined_ns: str | None = None
+        prefix_ns = prefix_namespace(base_ns, expanded_ns)
+        if prefix_ns:
+            combined_ns = make_namespace_absolute(prefix_ns)
         if combined_ns is not None:
             request.node_namespace = combined_ns
         # request.log_level = perform_substitutions(context, node_description.log_level)

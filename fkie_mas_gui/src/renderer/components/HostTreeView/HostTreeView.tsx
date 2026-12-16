@@ -828,7 +828,7 @@ export default function HostTreeView(props: HostTreeViewProps): React.JSX.Elemen
         } else {
           logCtx.error(
             "Could not remove launch file",
-            `Error: ${resultLaunchUnloadFile.status.msg}`,
+            `Error: ${resultLaunchUnloadFile.status.message}`,
             "could not remove launch file"
           );
         }

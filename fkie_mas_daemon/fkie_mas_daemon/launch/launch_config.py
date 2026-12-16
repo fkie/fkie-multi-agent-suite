@@ -1,3 +1,4 @@
+# pyright: reportAny=false, reportExplicitAny=false, reportPrivateUsage=false, reportAttributeAccessIssue=false
 # ****************************************************************************
 #
 # Copyright (c) 2014-2024 Fraunhofer FKIE
@@ -12,19 +13,14 @@ import sys
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import lru_cache
+from typing import Any
 
 import composition_interfaces.srv
 import launch
-import launch.utilities
 import launch_ros
 from ament_index_python.packages import PackageNotFoundError
-from fkie_mas_pylib.defines import RESPAWN_SCRIPT
-from fkie_mas_pylib.interface.launch_interface import LaunchArgument, LaunchIncludedFile
-from fkie_mas_pylib.logging.logging import Log
-from fkie_mas_pylib.system import exceptions, screen
-from fkie_mas_pylib.system.supervised_popen import SupervisedPopen
 from launch.launch_context import LaunchContext
 from launch.launch_description_sources import get_launch_description_from_any_launch_file
 from launch.substitutions.substitution_failure import SubstitutionFailure
@@ -33,6 +29,11 @@ from launch_ros.utilities import make_namespace_absolute
 
 import fkie_mas_daemon as nmd
 from fkie_mas_pylib import ros_pkg
+from fkie_mas_pylib.defines import RESPAWN_SCRIPT
+from fkie_mas_pylib.interface.launch_interface import LaunchArgument, LaunchIncludedFile
+from fkie_mas_pylib.logging.logging import Log
+from fkie_mas_pylib.system import exceptions, screen
+from fkie_mas_pylib.system.supervised_popen import SupervisedPopen
 
 from .caches import FILE_CONTENT_CACHE, normalize_path
 from .launch_argument_cache import LAUNCH_ARGUMENT_CACHE, LaunchArgTemplate
@@ -68,7 +69,7 @@ def strip_xml_comments(content: str) -> str:
     directive.
     """
 
-    def replacer(match: "re.Match") -> str:
+    def replacer(match: re.Match[str]) -> str:
         # keep length and line breaks: offsets into the raw content stay valid
         return "".join("\n" if character == "\n" else " " for character in match.group(0))
 
@@ -131,10 +132,10 @@ class LaunchConfig:
         self,
         launch_file: str,
         *,
-        context=None,
-        package=None,
-        daemonuri="",
-        launch_arguments: list[tuple[str, str]] = None,
+        context: LaunchContext | None = None,
+        package: str | None = None,
+        daemonuri: str = "",
+        launch_arguments: list[tuple[str, str]] | None = None,
     ):
         """
         Creates the LaunchConfig object. The launch file will be not loaded on
@@ -152,29 +153,27 @@ class LaunchConfig:
         """
         launch_arguments = list(launch_arguments or [])
 
-        self.__launch_file = normalize_path(launch_file)
-
-        self.__package = ros_pkg.get_name(os.path.dirname(self.__launch_file))[0] if package is None else package
-
-        self.load_exceptions = []
-        self.launch_type = self.resolve_launch_type(self.__launch_file)
+        # initialized first, so that __del__ also works if the constructor fails
         self._nodes: list[LaunchNodeWrapper] = []
-        self.__nmduri = daemonuri
-        self.provided_launch_arguments = launch_arguments
-        self.launch_arguments: list[LaunchArgument] = []
-
         # timers created by run_node() for delayed (TimerAction) nodes. They keep
         # a reference to self, therefore they have to be cancelled on unload().
         self._run_timers: list[threading.Timer] = []
         self._run_timers_lock = threading.Lock()
 
+        self.__launch_file = normalize_path(launch_file)
+
+        self.__package = ros_pkg.get_name(os.path.dirname(self.__launch_file))[0] if package is None else package
+
+        self.load_exceptions: list[str] = []
+        self.launch_type = self.resolve_launch_type(self.__launch_file)
+        self.__nmduri = daemonuri
+        self.provided_launch_arguments = launch_arguments
+        self.launch_arguments: list[LaunchArgument] = []
+
         argv = list(sys.argv[1:])
         argv.extend(f"{name}:={value}" for name, value in launch_arguments)
 
-        self.__launch_context = context
-
-        if context is None:
-            self.__launch_context = LaunchContext(argv=argv)
+        self.__launch_context: LaunchContext = context if context is not None else LaunchContext(argv=argv)
 
         for name, value in launch_arguments:
             name_normalized = perform_substitutions(self.__launch_context, normalize_to_list_of_substitutions(name))
@@ -186,13 +185,11 @@ class LaunchConfig:
 
         self._included_files: list[LaunchIncludedFile] = []
         self.__launch_description.launch_name = self.filename
-        self.environment = {}
+        self.environment: dict[str, str] = {}
 
         self.load()
 
-        self.argv = None
-        if self.argv is None:
-            self.argv = []
+        self.argv: list[str] = []
 
         self.__reqTested = False
         self.__argv_values = {}
@@ -252,13 +249,7 @@ class LaunchConfig:
         Holds a loaded launch configuration. It raises a LaunchConfigException on load error.
         :return: a previously loaded ROS configuration
         """
-        if self.__launch_description is not None:
-            return self.__launch_description
-        else:
-            result, _ = self.load(self.argv)
-            if not result:
-                raise LaunchConfigException("not all argv are set properly!")
-            return self.__launch_description
+        return self.__launch_description
 
     # -- file content --------------------------------------------------------
 
@@ -272,11 +263,11 @@ class LaunchConfig:
         therefore report it as a warning instead of silently returning line
         number -1 for every include.
         """
-        content = FILE_CONTENT_CACHE.get_content(path, default="")
+        content: str = FILE_CONTENT_CACHE.get_content(path, default="")
         if not content:
             Log.warn(
                 f"{self.__class__.__name__}: launch file empty, too large or "
-                f"unreadable, include positions are not available: {path}"
+                + f"unreadable, include positions are not available: {path}"
             )
         return content
 
@@ -299,7 +290,7 @@ class LaunchConfig:
         self,
         current_file: str,
         *,
-        launch_description,
+        launch_description: Any,
         indent: str,
         depth: int,
         launch_file_obj: LaunchIncludedFile | None,
@@ -356,7 +347,7 @@ class LaunchConfig:
         # together with the nodes
         self.load_exceptions.clear()
 
-    def unload(self):
+    def unload(self) -> None:
         Log.info(f"unload launch file: {self.filename}")
         # pending delayed starts must not fire for an unloaded configuration
         self._cancel_run_timers()
@@ -381,7 +372,7 @@ class LaunchConfig:
         self.changed = True
 
     @staticmethod
-    def _get_entities(sub_obj) -> list | None:
+    def _get_entities(sub_obj: Any) -> list[Any] | None:
         """Extract the sub entities of any launch object."""
         if hasattr(sub_obj, "get_sub_entities"):
             return sub_obj.get_sub_entities()
@@ -406,9 +397,7 @@ class LaunchConfig:
         cls._HANDLER_NAME_CACHE[entity_type] = name
         return name
 
-    def _load(
-        self, sub_obj: None | list[launch.frontend.Entity] = None, *, state: LaunchLoadState | None = None
-    ) -> None:
+    def _load(self, sub_obj: Any = None, *, state: LaunchLoadState | None = None) -> None:
         """
         Walk the launch tree and dispatch every entity to its handler.
 
@@ -439,7 +428,7 @@ class LaunchConfig:
             handler_name = self._resolve_handler_name(type(entity))
             getattr(self, handler_name)(entity, state)
 
-    def _skip_excluded_entity(self, entity, state: LaunchLoadState) -> bool:
+    def _skip_excluded_entity(self, entity: Any, state: LaunchLoadState) -> bool:
         """
         Handle entities whose condition does not evaluate to True.
 
@@ -483,8 +472,8 @@ class LaunchConfig:
             launch_inc_file = LaunchIncludedFile(
                 path=state.current_file,
                 line_number=include_line_number,
-                inc_path=used_path,
-                inc_realpath=used_realpath,
+                inc_path=used_path or "",
+                inc_realpath=used_realpath or "",
                 exists=inc_file_exists,
                 raw_inc_path=raw_text,
                 rec_depth=state.depth + 1,
@@ -500,7 +489,7 @@ class LaunchConfig:
             state.includes().next(GROUP_KIND, skip_content=True)
         return True
 
-    def _raw_name_attribute(self, entity) -> str | None:
+    def _raw_name_attribute(self, entity: Any) -> str | None:
         """
         Return the unresolved 'name' attribute of an XML entity, if available.
         """
@@ -509,7 +498,7 @@ class LaunchConfig:
 
     # -- entity handlers -----------------------------------------------------
 
-    def _handle_node(self, entity, state: LaunchLoadState) -> None:
+    def _handle_node(self, entity: Any, state: LaunchLoadState) -> None:
         try:
             if PRINT_DEBUG_LOAD:
                 print(f"  ***debug launch loading: {state.indent}  parse node: {entity._Node__node_executable}")
@@ -524,18 +513,18 @@ class LaunchConfig:
                         cn, load_state=state, launch_context=self.context, composable_container=node.unique_name
                     )
                     self._nodes.append(c_node)
-        except (SubstitutionFailure, PackageNotFoundError) as err:
-            raise err
+        except (SubstitutionFailure, PackageNotFoundError):
+            raise
         except Exception:
             import traceback
 
             print(traceback.format_exc())
 
-    def _handle_load_composable_nodes(self, entity, state: LaunchLoadState) -> None:
+    def _handle_load_composable_nodes(self, entity: Any, state: LaunchLoadState) -> None:
         if PRINT_DEBUG_LOAD:
             print(
                 f"  ***debug launch loading: {state.indent}  load composable nodes: "
-                f"{len(entity._LoadComposableNodes__composable_node_descriptions)}"
+                + f"{len(entity._LoadComposableNodes__composable_node_descriptions)}"
             )
         for cn in entity._LoadComposableNodes__composable_node_descriptions:
             container_name = ""
@@ -573,7 +562,7 @@ class LaunchConfig:
             if PRINT_DEBUG_LOAD:
                 print(
                     f"  ***debug launch loading: {state.indent} include file: "
-                    f"{entity.launch_description_source.location}"
+                    + f"{entity.launch_description_source.location}"
                 )
             inc_file_exists = False
             file_size = -1
@@ -640,9 +629,8 @@ class LaunchConfig:
         try:
             if state.current_file:
                 self.context.extend_locals({"current_launch_file_path": state.current_file})
-            # move behind the opening bracket only, the includes inside the
-            # consume the group itself, the includes inside are located by the
-            # recursion
+            # consume the group directive itself, the includes inside the group
+            # are located by the recursion
             state.includes().next(GROUP_KIND)
             # same file: node cursor and scan position are shared
             self._load(entity, state=state.child_same_file())
@@ -782,7 +770,9 @@ class LaunchConfig:
     @property
     def filename(self) -> str:
         """
-        Returns an existing path with file name or an empty string.
+        Returns an existing path with file name.
+
+        :raise LaunchConfigException: if the launch file does not exist.
         """
         if os.path.isfile(self.__launch_file):
             return self.__launch_file
@@ -805,7 +795,7 @@ class LaunchConfig:
     # -- launch arguments ----------------------------------------------------
 
     @staticmethod
-    def _provided_values(provided_args: list | None) -> dict[str, str]:
+    def _provided_values(provided_args: list[LaunchArgument] | None) -> dict[str, str]:
         """
         Explicitly provided argument values by name.
 
@@ -821,7 +811,7 @@ class LaunchConfig:
         return provided
 
     @staticmethod
-    def _resolve_default(context: LaunchContext, argument_action) -> str | None:
+    def _resolve_default(context: LaunchContext, argument_action: launch.actions.DeclareLaunchArgument) -> str | None:
         """
         Resolve the default value of a DeclareLaunchArgument.
 
@@ -839,7 +829,7 @@ class LaunchConfig:
 
     @classmethod
     def _get_launch_arguments(
-        cls, context: LaunchContext, filename: str, *, provided_args: list | None
+        cls, context: LaunchContext, filename: str, *, provided_args: list[LaunchArgument] | None
     ) -> list[LaunchArgument]:
         """
         Returns only top-level launch arguments, but collects all possible default values recursively
@@ -855,7 +845,7 @@ class LaunchConfig:
         get_launch_arguments()).
         """
 
-        def get_entities(entity):
+        def get_entities(entity: Any) -> Iterable[Any]:
             """Helper: Extract entities from any entity type."""
             try:
                 if hasattr(entity, "entities"):
@@ -868,7 +858,7 @@ class LaunchConfig:
                 pass
             return []
 
-        def collect_all_defaults(entities, defaults_map: defaultdict):
+        def collect_all_defaults(entities: Iterable[Any], defaults_map: defaultdict[str, list[str]]) -> None:
             """Recursively collect ALL DeclareLaunchArgument defaults from entire launch tree."""
             for entity in entities:
                 # Direct DeclareLaunchArgument
@@ -918,7 +908,9 @@ class LaunchConfig:
         # Phase 1: top-level arguments in declaration order. Each resolved value
         # is stored in the context, otherwise later defaults referring to it via
         # $(var ...) fail with SubstitutionFailure.
-        top_level: dict[str, tuple] = {}  # name -> (action, resolved default)
+        top_level: dict[
+            str, tuple[launch.actions.DeclareLaunchArgument, str | None]
+        ] = {}  # name -> (action, resolved default)
         for entity in launch_description.entities:
             if isinstance(entity, launch.actions.DeclareLaunchArgument):
                 if entity.name in top_level:
@@ -938,11 +930,11 @@ class LaunchConfig:
 
         # Phase 2: FULL recursion - collect ALL defaults from entire tree. Runs
         # after phase 1, so nested defaults can refer to top-level arguments.
-        all_defaults_map = defaultdict(list)
+        all_defaults_map: defaultdict[str, list[str]] = defaultdict(list)
         collect_all_defaults(launch_description.entities, all_defaults_map)
 
         # Build result: declared choices extended with ALL found defaults
-        result = []
+        result: list[LaunchArgument] = []
         for name, (argument_action, default_value) in top_level.items():
             choices = list(argument_action.choices or [])
             for default_val in all_defaults_map[name]:
@@ -961,7 +953,7 @@ class LaunchConfig:
 
     @classmethod
     def get_launch_arguments(
-        cls, context: LaunchContext, filename: str, *, provided_args: list | None
+        cls, context: LaunchContext, filename: str, *, provided_args: list[LaunchArgument] | None
     ) -> list[LaunchArgument]:
         """
         Cached top-level launch arguments of a launch file.
@@ -1040,7 +1032,7 @@ class LaunchConfig:
         return None
 
     def run_node(
-        self, name: str, ignore_timer=False, *, executable_callback: Callable[[str, str], None] | None = None
+        self, name: str, ignore_timer: bool = False, *, executable_callback: Callable[[str, str], None] | None = None
     ) -> str:
         """
         Start a node local
@@ -1060,7 +1052,7 @@ class LaunchConfig:
         :raise exceptions.StartException: on errors
         :raise exceptions.BinarySelectionRequest: on multiple binaries
         """
-        node: LaunchNodeWrapper = self.get_node(name)
+        node = self.get_node(name)
         if node is None:
             raise exceptions.StartException(f"Node '{name}' in '{self.filename}' not found!")
         if node.timer_period > 0 and not ignore_timer:
@@ -1080,6 +1072,9 @@ class LaunchConfig:
             # skip check if container is running, it is done by the GUI
             self.run_composed_node(node)
             return ""
+
+        if not node.cmd:
+            raise exceptions.StartException(f"Node '{name}' in '{self.filename}' has no command to execute!")
 
         # run on local host
         # run get_cmd() before create new_env since get_cmd() extends os.environ
@@ -1146,8 +1141,10 @@ class LaunchConfig:
         except Exception as error:
             Log.error(f"failed to start delayed node '{name}' of '{self.launch_name}': {error}")
 
-    def run_composed_node(self, node: LaunchNodeWrapper):
+    def run_composed_node(self, node: LaunchNodeWrapper) -> None:
         request = node.get_composed_load_request()
+        if request is None:
+            raise exceptions.StartException(f"No load request available for composable node '{node.unique_name}'")
         service_load_node_name = f"{node.composable_container}/_container/load_node"
         Log.debug(f" -> load composed node to '{service_load_node_name}'")
         response = nmd.launcher.call_service(
@@ -1156,7 +1153,7 @@ class LaunchConfig:
         if response is None:
             error_msg = (
                 f"Failed to load service '{request.node_name}' of type '{request.plugin_name}'"
-                f"in container '{node.composable_container}': None as service response"
+                + f"in container '{node.composable_container}': None as service response"
             )
             Log.error(error_msg)
             raise exceptions.StartException(error_msg)
@@ -1167,7 +1164,7 @@ class LaunchConfig:
         else:
             error_msg = (
                 f"Failed to load node '{node_name}' of type '{request.plugin_name}'"
-                f"in container '{node.composable_container}': {response.error_message}"
+                + f"in container '{node.composable_container}': {response.error_message}"
             )
             Log.error(error_msg)
             raise exceptions.StartException(error_msg)

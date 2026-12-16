@@ -13,29 +13,41 @@ import sys
 import threading
 import traceback
 from collections.abc import Callable
+from importlib.metadata import PackageNotFoundError, version
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, TypeAlias, cast
 
-import websockets
+from fkie_mas_pylib.interface import SelfAllEncoder
+from fkie_mas_pylib.logging.logging import Log
+from fkie_mas_pylib.websocket.handler import RpcCallback, WebSocketHandler
 
 try:
-    import websockets.sync
-    import websockets.sync.client
-    import websockets.sync.server
-except Exception as wse:
+    from websockets.sync.client import connect
+    from websockets.sync.server import Server, ServerConnection, serve
+except ImportError:
     try:
-        from importlib.metadata import version
-
         installed_version = version("websockets")
-    except Exception:
-        raise wse
+    except PackageNotFoundError:
+        installed_version = None
+    if installed_version is None:
+        # websockets is not installed at all, report the original ImportError
+        raise
     print(f"installed python3-websockets: {installed_version}, minimum required: 12.0", file=sys.stderr)
     print('please install: pip install "websockets>=12.0"', file=sys.stderr)
     sys.exit(1)
 
-from fkie_mas_pylib.interface import SelfAllEncoder
-from fkie_mas_pylib.logging.logging import Log
-from fkie_mas_pylib.websocket.handler import WebSocketHandler
+# Any is intended here: "object" would reject callbacks with a specific parameter type
+SubscriptionCallback: TypeAlias = Callable[[Any], None]  # pyright: ignore[reportExplicitAny]
+
+
+def _to_namespace(value: object) -> object:
+    """Convert parsed json dicts recursively to SimpleNamespace objects."""
+    if isinstance(value, dict):
+        items = cast("dict[str, object]", value)
+        return SimpleNamespace(**{key: _to_namespace(item) for key, item in items.items()})
+    if isinstance(value, list):
+        return [_to_namespace(item) for item in cast("list[object]", value)]
+    return value
 
 
 class WebSocketServer:
@@ -45,18 +57,18 @@ class WebSocketServer:
     MAX_RETRY_DELAY = 30.0
     WATCHDOG_INTERVAL = 10.0
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._lock = threading.RLock()
         self._shutdown_event = threading.Event()
-        self._subscriptions: dict[str, list[Callable[[Any], None]]] = {}
+        self._subscriptions: dict[str, list[SubscriptionCallback]] = {}
         self._handler: set[WebSocketHandler] = set()
-        self._registrations: dict[str, Callable[..., Any]] = {}
+        self._registrations: dict[str, RpcCallback] = {}
         self._remote_registrations: dict[str, WebSocketHandler] = {}
         # listeners informed about changed subscription count: callback(uri, count)
         self._subscription_listeners: list[Callable[[str, int], None]] = []
         self._spin_thread: threading.Thread | None = None
         self._watchdog_thread: threading.Thread | None = None
-        self._server = None
+        self._server: Server | None = None
         self.port = -1
         self._last_ips = self._get_local_ips()
         self.register("subs", self._get_subscriptions)
@@ -95,9 +107,7 @@ class WebSocketServer:
         while not self._shutdown_event.is_set():
             try:
                 Log.info(f"Open Websocket on port {port}")
-                with websockets.sync.server.serve(
-                    self.ws_handler, "0.0.0.0", port, max_size=2**22, compression=None
-                ) as server:
+                with serve(self.ws_handler, "0.0.0.0", port, max_size=2**22, compression=None) as server:
                     with self._lock:
                         self._server = server
                         self.port = port
@@ -109,7 +119,7 @@ class WebSocketServer:
             except Exception:
                 Log.error(f"Error while starting websocket server: {traceback.format_exc()}")
                 # wait, but return immediately on shutdown
-                self._shutdown_event.wait(retry_delay)
+                _ = self._shutdown_event.wait(retry_delay)
                 retry_delay = min(retry_delay * 2, self.MAX_RETRY_DELAY)
             finally:
                 with self._lock:
@@ -125,12 +135,14 @@ class WebSocketServer:
 
     def shutdown(self) -> None:
         """
-        Stops the server and closes all client connections.
+        Stops the server, the watchdog and closes all client connections.
         """
         self._shutdown_event.set()
         with self._lock:
             server, self._server = self._server, None
             handlers = list(self._handler)
+            spin_thread, self._spin_thread = self._spin_thread, None
+            watchdog_thread, self._watchdog_thread = self._watchdog_thread, None
         if server is not None:
             try:
                 server.shutdown()
@@ -141,22 +153,27 @@ class WebSocketServer:
                 con.shutdown()
             except Exception as err:
                 Log.debug(f"error while shutdown handler: {err}")
-        thread = self._spin_thread
-        if thread is not None and thread is not threading.current_thread():
-            thread.join(timeout=5.0)
-            if thread.is_alive():
-                Log.warn("websocket server thread did not stop within 5s")
-        self._spin_thread = None
+        # join the watchdog too, otherwise it may survive a following start_threaded()
+        self._join_thread(spin_thread, 5.0)
+        self._join_thread(watchdog_thread, 6.0)
+
+    @staticmethod
+    def _join_thread(thread: threading.Thread | None, timeout: float) -> None:
+        if thread is None or thread is threading.current_thread():
+            return
+        thread.join(timeout=timeout)
+        if thread.is_alive():
+            Log.warn(f"thread {thread.name} did not stop within {timeout}s")
 
     # ------------------------------------------------------------------ #
     # client handling
     # ------------------------------------------------------------------ #
 
-    def ws_handler(self, websocket) -> None:
+    def ws_handler(self, websocket: ServerConnection) -> None:
         """
         Handles one client connection. Called by the websocket server in an own thread.
         """
-        remote_address = websocket.remote_address
+        remote_address = cast("object", websocket.remote_address)
         Log.debug(f"add new ws client {remote_address}")
         handler = WebSocketHandler(self, websocket, self._cb_subs_changed)
         with self._lock:
@@ -166,9 +183,9 @@ class WebSocketServer:
         except Exception:
             Log.warn(f"ws client {remote_address} terminated with error: {traceback.format_exc()}")
         finally:
-            subscriptions = []
+            subscriptions: list[str] = []
             try:
-                subscriptions = list(handler.subscriptions())
+                subscriptions = handler.subscriptions()
             except Exception as err:
                 Log.debug(f"could not read subscriptions of {remote_address}: {err}")
             with self._lock:
@@ -183,6 +200,7 @@ class WebSocketServer:
             Log.debug(f"removed ws client {remote_address}")
 
     def count_clients(self) -> int:
+        """Returns the count of connected clients."""
         with self._lock:
             return len(self._handler)
 
@@ -197,7 +215,7 @@ class WebSocketServer:
         client disconnect.
         """
         count = self.subscriptions(uri)
-        self.publish("event", {"type": "subs", "uri": uri, "count": count})
+        _ = self.publish("event", {"type": "subs", "uri": uri, "count": count})
         with self._lock:
             listeners = list(self._subscription_listeners)
         for clb in listeners:
@@ -210,16 +228,15 @@ class WebSocketServer:
     # registration / subscription
     # ------------------------------------------------------------------ #
 
-    def subscribe(self, uri: str, callback: Callable[[Any], None]) -> None:
+    def subscribe(self, uri: str, callback: SubscriptionCallback) -> None:
+        """Adds a local subscription for the given uri."""
         with self._lock:
             Log.info(f"subscribe {uri}")
-            if uri not in self._subscriptions:
-                self._subscriptions[uri] = []
-            self._subscriptions[uri].append(callback)
+            self._subscriptions.setdefault(uri, []).append(callback)
         # a local subscription also changes the subscriber count
         self._cb_subs_changed(uri)
 
-    def unsubscribe(self, uri: str, callback: Callable[[Any], None]) -> None:
+    def unsubscribe(self, uri: str, callback: SubscriptionCallback) -> None:
         """
         Removes a local subscription added by :meth:`subscribe`.
         """
@@ -246,14 +263,7 @@ class WebSocketServer:
             handlers = list(self._handler)
             # local subscriptions are counted, too
             count = len(self._subscriptions.get(uri, []))
-        for h in handlers:
-            try:
-                if h.has_subscription(uri):
-                    count += 1
-            except Exception:
-                # handler is currently shutting down
-                continue
-        return count
+        return count + sum(1 for h in handlers if self._has_subscription_quiet(h, uri))
 
     def has_subscriptions(self, uri: str) -> bool:
         """
@@ -271,11 +281,13 @@ class WebSocketServer:
                 self._subscription_listeners.append(callback)
 
     def remove_subscription_listener(self, callback: Callable[[str, int], None]) -> None:
+        """Removes a listener added by :meth:`add_subscription_listener`."""
         with self._lock:
             if callback in self._subscription_listeners:
                 self._subscription_listeners.remove(callback)
 
-    def register(self, uri: str, callback: Callable[..., Any]) -> None:
+    def register(self, uri: str, callback: RpcCallback) -> None:
+        """Registers a local method for the given uri."""
         with self._lock:
             if uri in self._registrations:
                 Log.warn(f"replace existing local callback for {uri}")
@@ -283,6 +295,7 @@ class WebSocketServer:
             self._registrations[uri] = callback
 
     def register_rpc(self, uri: str, handler: WebSocketHandler) -> None:
+        """Registers a client as provider of the given uri."""
         with self._lock:
             if uri in self._remote_registrations:
                 Log.warn(f"replace existing remote registration for {uri}")
@@ -290,12 +303,13 @@ class WebSocketServer:
             self._remote_registrations[uri] = handler
 
     def unregister_rpc(self, uri: str, handler: WebSocketHandler) -> None:
+        """Removes the registration of the client for the given uri."""
         with self._lock:
             if self._remote_registrations.get(uri) is handler:
                 Log.info(f"unregister remote {uri} @ {handler.address}")
                 del self._remote_registrations[uri]
 
-    def get_callback(self, uri: str) -> tuple[Callable[..., Any] | WebSocketHandler | None, bool]:
+    def get_callback(self, uri: str) -> tuple[RpcCallback | WebSocketHandler | None, bool]:
         """
         :return: (callback or remote handler, True if it is a local callback)
         """
@@ -315,28 +329,25 @@ class WebSocketServer:
             handlers = list(self._handler)
             local_count = len(self._subscriptions.get(uri, []))
         subs = ["local"] * local_count
-        for h in handlers:
-            try:
-                if h.has_subscription(uri):
-                    subs.append(h.address)
-            except Exception:
-                continue
+        subs.extend(h.address for h in handlers if self._has_subscription_quiet(h, uri))
         return subs
 
     # ------------------------------------------------------------------ #
     # publishing
     # ------------------------------------------------------------------ #
 
-    def publish(self, uri: str, message: str | object) -> bool:
+    def publish(self, uri: str, message: object) -> bool:
         """
         Sends the message to all connected clients and to local subscribers.
 
+        :param message: a str is forwarded as is and must contain valid json.
         :return: True if the message was delivered to all destinations.
         """
         # do not hold the lock while doing network io
         with self._lock:
             handlers = list(self._handler)
-            local_callbacks = self._subscriptions.get(uri)
+            # copy the list, it can be changed by subscribe/unsubscribe while we iterate
+            local_callbacks = list(self._subscriptions.get(uri, []))
         # skip serialization if nobody is subscribed
         if not local_callbacks and not any(self._has_subscription_quiet(con, uri) for con in handlers):
             return True
@@ -352,14 +363,13 @@ class WebSocketServer:
             except Exception as err:
                 result = False
                 Log.debug(f"publish {uri} to {con.address} failed: {err}")
-        if local_callbacks is not None:
+        if local_callbacks:
             try:
-                # forward to local subscription; avoid a second serialization round
-                payload = (
-                    message
-                    if not isinstance(message, str)
-                    else json.loads(msg, object_hook=lambda d: SimpleNamespace(**d))
-                )
+                # forward to local subscription; avoid a second serialization round for objects
+                payload = message
+                if isinstance(message, str):
+                    parsed: object = json.loads(msg)
+                    payload = _to_namespace(parsed)
                 for clb in local_callbacks:
                     clb(payload)
             except Exception as err:
@@ -370,7 +380,7 @@ class WebSocketServer:
     @staticmethod
     def _has_subscription_quiet(handler: WebSocketHandler, uri: str) -> bool:
         """
-        Exception safe check used while publishing.
+        Exception safe check, a handler may be shutting down.
         """
         try:
             return handler.has_subscription(uri)
@@ -386,9 +396,11 @@ class WebSocketServer:
         ips: set[str] = set()
         try:
             for iface in socket.getaddrinfo(socket.gethostname(), None):
-                ip = iface[4][0]
+                address = iface[4][0]
+                if not isinstance(address, str):
+                    continue
                 # strip scope id of link local ipv6 addresses
-                plain_ip = ip.split("%")[0]
+                plain_ip = address.split("%")[0]
                 if plain_ip.startswith("127.") or plain_ip == "::1":
                     continue
                 ips.add(plain_ip)
@@ -413,8 +425,7 @@ class WebSocketServer:
                 continue
             # check if the port is still reachable
             try:
-                with websockets.sync.client.connect(f"ws://127.0.0.1:{port}", open_timeout=5) as ws:
-                    ws.close()
+                connect(f"ws://127.0.0.1:{port}", open_timeout=5).close()
             except Exception as err:
                 Log.warn(f"port is not reachable: {err}. Restart websocket server.")
                 self._restart_server()

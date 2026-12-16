@@ -15,10 +15,6 @@ import threading
 import time
 
 import rclpy
-from fkie_mas_pylib.defines import NM_DAEMON_NAME, NM_NAMESPACE
-from fkie_mas_pylib.logging.logging import Log
-from fkie_mas_pylib.system.screen import test_screen
-from fkie_mas_pylib.websocket import ws_port
 from rclpy.action import ActionClient
 from rclpy.callback_groups import CallbackGroup
 from rclpy.client import SrvType, SrvTypeRequest, SrvTypeResponse
@@ -27,6 +23,10 @@ from rclpy.signals import SignalHandlerOptions
 
 import fkie_mas_daemon as nmd
 from fkie_mas_daemon.server import Server
+from fkie_mas_pylib.defines import NM_DAEMON_NAME, NM_NAMESPACE
+from fkie_mas_pylib.logging.logging import Log
+from fkie_mas_pylib.system.screen import test_screen
+from fkie_mas_pylib.websocket import ws_port
 
 # a teardown taking longer exits without finalizing
 SHUTDOWN_TIMEOUT_SEC = 10.0
@@ -66,11 +66,10 @@ class RosNodeLauncher:
             self.ros_node = rclpy.create_node(self.name, namespace=NM_NAMESPACE)
 
         nmd.ros_node = self.ros_node
-        # set loglevel to DEBUG
-        # nmd.ros_node.get_logger().set_level(rclpy.logging.LoggingSeverity.DEBUG)
-
         # get a reference to the global node for logging
         Log.set_ros2_logging_node(nmd.ros_node)
+        # set loglevel to DEBUG
+        # nmd.ros_node.get_logger().set_level(LoggerLevel.LOG_LEVEL_DEBUG)
 
         # test for screen after ros_node log module is available.
         self._run_tests()

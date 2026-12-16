@@ -9,58 +9,64 @@
 
 import threading
 import time
+from collections.abc import Callable
 
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-from fkie_mas_pylib.settings import Settings
-from fkie_mas_pylib.system.host import get_host_name
 from rclpy.clock import Clock
+from typing_extensions import override
 
 import fkie_mas_daemon as nmd
 from fkie_mas_daemon.time_helpers import rostime2float
+from fkie_mas_pylib.settings import Settings
+from fkie_mas_pylib.system.host import get_host_name
 
 from .cpu_load import CpuLoad
 from .hdd_usage import HddUsage
 from .mem_usage import MemUsage
 from .net_load import NetLoad
+from .sensor_interface import SensorInterface
 
 
 class DiagnosticObj(DiagnosticStatus):
-    def __init__(self, msg=DiagnosticStatus(), timestamp=0):
+    def __init__(self, msg=DiagnosticStatus(), timestamp: float = 0.0):
+        super().__init__()
         self.msg = msg
-        self.timestamp = timestamp
+        self.timestamp: float = timestamp
 
-    def __eq__(self, item):
+    @override
+    def __eq__(self, item) -> bool:
         if isinstance(item, DiagnosticObj):
             return self.msg.name == item.msg.name
         if isinstance(item, DiagnosticStatus):
             return self.msg.name == item.name
         return False
 
-    def __ne__(self, item):
+    @override
+    def __ne__(self, item) -> bool:
         return not (self == item)
 
-    def __gt__(self, item):
+    def __gt__(self, item) -> bool:
         if isinstance(item, DiagnosticObj):
             return self.msg.name > item.msg.name
         if isinstance(item, DiagnosticStatus):
             return self.msg.name > item.name
         return False
 
-    def __ge__(self, item):
+    def __ge__(self, item) -> bool:
         if isinstance(item, DiagnosticObj):
             return self.msg.name >= item.msg.name
         if isinstance(item, DiagnosticStatus):
             return self.msg.name >= item.name
         return False
 
-    def __lt__(self, item):
+    def __lt__(self, item) -> bool:
         if isinstance(item, DiagnosticObj):
             return self.msg.name < item.msg.name
         if isinstance(item, DiagnosticStatus):
             return self.msg.name < item.name
         return False
 
-    def __le__(self, item):
+    def __le__(self, item) -> bool:
         if isinstance(item, DiagnosticObj):
             return self.msg.name <= item.msg.name
         if isinstance(item, DiagnosticStatus):
@@ -71,11 +77,13 @@ class DiagnosticObj(DiagnosticStatus):
 class Service:
     DEBOUNCE_DIAGNOSTICS = 0.5
 
-    def __init__(self, settings: Settings, callbackDiagnostics=None):
+    def __init__(
+        self, settings: Settings, callbackDiagnostics: Callable[[DiagnosticArray], None] | None = None
+    ) -> None:
         self._clock = Clock()
         self._settings = settings
         self._mutex = threading.RLock()
-        self._diagnostics = []  # DiagnosticObj
+        self._diagnostics: list[DiagnosticObj] = []  # DiagnosticObj
         self._update_last_ts = 0
         self._update_timer = None
         self._callbackDiagnostics = callbackDiagnostics
@@ -89,7 +97,7 @@ class Service:
         )
         hostname = get_host_name()
 
-        self.sensors = []
+        self.sensors: list[SensorInterface] = []
         self.sensors.append(CpuLoad(hostname, 1.0, 0.9))
         # CpuTemperatur has been removed due to high CPU usage
         # self.sensors.append(CpuTemperatur(hostname, 1.0, 85.0))

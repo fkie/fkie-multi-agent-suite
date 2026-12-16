@@ -20,10 +20,10 @@ export default class LaunchReturnStatus {
   /**
    * Explaining optional message.
    */
-  msg: string | undefined;
+  message: string | undefined;
 
   constructor(code: string, msg: string) {
     this.code = code;
-    this.msg = msg;
+    this.message = msg;
   }
 }

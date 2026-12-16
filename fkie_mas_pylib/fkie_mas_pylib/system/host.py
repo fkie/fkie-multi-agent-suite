@@ -6,7 +6,7 @@
 #
 # ****************************************************************************
 
-
+import contextlib
 import os
 import platform
 import re
@@ -16,20 +16,21 @@ import threading
 from urllib.parse import urlparse
 
 # cache for performance reasons
-_local_addrs = None
+_local_addrs: list[str] | None = None
 
 ROS_IP = "ROS_IP"
 ROS_IPV6 = "ROS_IPV6"
 ROS_HOSTNAME = "ROS_HOSTNAME"
 IP4_PATTERN = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}")
 
-HOSTS_CACHE = dict()
-""" :var HOSTS_CACHE: the cache directory to store the results of tests for local hosts. :meth:`is_local` """
+# cache to store the results of tests for local hosts, see is_local().
+# The value is a thread while the host is still being resolved.
+HOSTS_CACHE: dict[str, bool | threading.Thread] = {}
 
 _LOCK = threading.RLock()
 
 
-def get_hostname(url: str) -> str | None:
+def get_hostname(url: str | None) -> str | None:
     """
     Extracts the hostname from given url.
 
@@ -42,17 +43,16 @@ def get_hostname(url: str) -> str | None:
         return None
     if not url:
         return url
-    o = urlparse(url)
-    hostname = o.hostname
+    hostname = urlparse(url).hostname
     if hostname is None:
-        res = url.split(":")
-        if len(res) == 2:
-            return res[0]
+        # "host:port" without scheme
+        if url.count(":") == 1:
+            return url.partition(":")[0]
         return url
     return hostname
 
 
-def subdomain(hostname: str) -> str | None:
+def subdomain(hostname: str | None) -> str | None:
     """
     :return: the name with first subdomain
     """
@@ -67,15 +67,13 @@ def ros_host_suffix(hostname: str = "") -> str:
     """
     Creates a suffix from hostname. If hostname is empty use the result of :meth:get_host_name().
     """
-    addr = hostname
-    if not addr:
-        addr = get_host_name()
-    addr = subdomain(addr)
-    addr = addr.replace(".", "_").replace("-", "_")
-    return addr
+    addr = subdomain(hostname or get_host_name())
+    if addr is None:
+        return ""
+    return addr.replace(".", "_").replace("-", "_")
 
 
-def get_ros_hostname(url: str, host: str = None) -> str:
+def get_ros_hostname(url: str, host: str | None = None) -> str:
     """
     Returns the host name used in a url, if it is a name. If it is an IP an
     empty string will be returned.
@@ -84,83 +82,77 @@ def get_ros_hostname(url: str, host: str = None) -> str:
     :rtype:  str
     """
     hostname = get_hostname(url)
-    if hostname is not None:
-        if "localhost" not in [hostname, host]:
-            if "." not in hostname and ":" not in hostname:
-                local_hostname = "localhost"
-                try:
-                    # ROS resolves the 'localhost' to local hostname
-                    local_hostname = socket.gethostname()
-                except Exception:
-                    pass
-                if local_hostname not in [hostname, host]:
-                    return hostname
-    return ""
+    if hostname is None or "localhost" in (hostname, host):
+        return ""
+    if "." in hostname or ":" in hostname:
+        return ""
+    local_hostname = "localhost"
+    # ROS resolves the 'localhost' to local hostname
+    with contextlib.suppress(OSError):
+        local_hostname = socket.gethostname()
+    if local_hostname in (hostname, host):
+        return ""
+    return hostname
 
 
-def is_local(hostname: str, wait: bool = True) -> bool:
+def is_local(hostname: str, wait: bool = True) -> bool:  # noqa: FBT001, FBT002
     """
     Test whether the given host name is the name of the local host or not.
 
     :param str hostname: the name or IP of the host
+    :param bool wait: if False, unknown host names are resolved in a thread and False is returned until done
     :return: `True` if the hostname is local or None
     :rtype: bool
     :raise Exception: on errors while resolving host
     """
     if not hostname:
         return True
-    global HOSTS_CACHE
-    global _LOCK
     with _LOCK:
-        if hostname in HOSTS_CACHE:
-            if isinstance(HOSTS_CACHE[hostname], threading.Thread):
-                return False
-            return HOSTS_CACHE[hostname]
+        cached = HOSTS_CACHE.get(hostname)
+    if isinstance(cached, threading.Thread):
+        # still resolving
+        return False
+    if cached is not None:
+        return cached
     try:
         socket.inet_aton(hostname)
-        local_addresses = ["localhost"] + get_local_addresses()
-        # check 127/8 and local addresses
-        result = hostname.startswith("127.") or hostname == "::1" or hostname in local_addresses
-        with _LOCK:
-            HOSTS_CACHE[hostname] = result
-        return result
     except OSError:
-        # the hostname must be resolved => do it in a thread
+        # the hostname must be resolved => do it in a thread if not waiting
         if wait:
-            result = __is_local(hostname)
-            return result
-        else:
-            thread = threading.Thread(target=__is_local, args=((hostname,)))
-            thread.daemon = True
-            with _LOCK:
-                HOSTS_CACHE[hostname] = thread
-            thread.start()
-    return False
+            return _is_local(hostname)
+        thread = threading.Thread(target=_is_local, args=(hostname,), daemon=True)
+        with _LOCK:
+            HOSTS_CACHE[hostname] = thread
+        thread.start()
+        return False
+    local_addresses = ["localhost", *get_local_addresses()]
+    # check 127/8 and local addresses
+    result = hostname.startswith("127.") or hostname == "::1" or hostname in local_addresses
+    with _LOCK:
+        HOSTS_CACHE[hostname] = result
+    return result
 
 
-def __is_local(hostname: str) -> bool:
+def _is_local(hostname: str) -> bool:
     """
-    Test the hostname whether it is local or not. Uses socket.gethostbyname().
+    Test the hostname whether it is local or not. Uses socket.getaddrinfo().
     """
-    global HOSTS_CACHE
-    global _LOCK
     try:
-        # If Python has ipv6 disabled but machine.address can be resolved somehow to an ipv6 address, then host[4][0] will be int
+        # If Python has ipv6 disabled but the address can be resolved somehow to an ipv6 address,
+        # then host[4][0] will be int
         machine_ips = [
             host[4][0] for host in socket.getaddrinfo(hostname, 0, 0, 0, socket.SOL_TCP) if isinstance(host[4][0], str)
         ]
     except socket.gaierror:
         with _LOCK:
-            # Log.debug("host::HOSTS_CACHE resolve %s failed" % hostname)
             HOSTS_CACHE[hostname] = False
         return False
-    local_addresses = ["localhost"] + get_local_addresses()
+    local_addresses = ["localhost", *get_local_addresses()]
     # check 127/8 and local addresses
-    result = ([ip for ip in machine_ips if (ip.startswith("127.") or ip == "::1")] != []) or (
-        set(machine_ips) & set(local_addresses) != set()
+    result = any(ip.startswith("127.") or ip == "::1" for ip in machine_ips) or bool(
+        set(machine_ips) & set(local_addresses)
     )
     with _LOCK:
-        # Log.debug("host::HOSTS_CACHE add %s:%s" % (hostname, result))
         HOSTS_CACHE[hostname] = result
     return result
 
@@ -170,67 +162,51 @@ def get_address_override() -> str | None:
     :returns: ROS_IP/ROS_HOSTNAME override or None, ``str``
     :raises: :exc:`ValueError` If ROS_IP/ROS_HOSTNAME/__ip/__hostname are invalidly specified
     """
-    # #998: check for command-line remappings first
-    # TODO IPV6: check for compatibility
+    # check for command-line remappings first
+    # NOTE: IPv6 compatibility is not checked yet
     for arg in sys.argv:
-        if arg.startswith("__hostname:=") or arg.startswith("__ip:="):
-            try:
-                _, val = arg.split(":=")
-                return val
-            except:  # split didn't unpack properly
-                raise ValueError("invalid ROS command-line remapping argument '%s'" % arg)
+        if arg.startswith(("__hostname:=", "__ip:=")):
+            parts = arg.split(":=")
+            if len(parts) != 2:  # noqa: PLR2004
+                msg = f"invalid ROS command-line remapping argument '{arg}'"
+                raise ValueError(msg)
+            return parts[1]
 
-    # check ROS_HOSTNAME and ROS_IP environment variables, which are
-    # aliases for each other
+    # check ROS_HOSTNAME and ROS_IP environment variables, which are aliases for each other
     if ROS_HOSTNAME in os.environ:
         hostname = os.environ[ROS_HOSTNAME]
         if hostname == "":
-            raise ValueError("invalid ROS_HOSTNAME (an empty string)")
-        else:
-            parts = urlparse(hostname)
-            if parts.scheme:
-                msg = (
-                    "invalid ROS_HOSTNAME (protocol " + ("and port " if parts.port else "") + "should not be included)"
-                )
-                raise ValueError(
-                    "invalid ROS_HOSTNAME (protocol " + ("and port " if parts.port else "") + "should not be included)"
-                )
-            elif hostname.find(":") != -1:
-                # this can not be checked with urlparse()
-                # since it does not extract the port for a hostname like "foo:1234"
-                raise ValueError("invalid ROS_HOSTNAME (port should not be included)")
+            msg = "invalid ROS_HOSTNAME (an empty string)"
+            raise ValueError(msg)
+        parts_url = urlparse(hostname)
+        if parts_url.scheme:
+            msg = (
+                "invalid ROS_HOSTNAME (protocol " + ("and port " if parts_url.port else "") + "should not be included)"
+            )
+            raise ValueError(msg)
+        if ":" in hostname:
+            # this can not be checked with urlparse()
+            # since it does not extract the port for a hostname like "foo:1234"
+            msg = "invalid ROS_HOSTNAME (port should not be included)"
+            raise ValueError(msg)
         return hostname
-    elif ROS_IP in os.environ:
+
+    if ROS_IP in os.environ:
         ip = os.environ[ROS_IP]
         if ip == "":
-            raise ValueError("invalid ROS_IP (an empty string)")
-        elif ip.find("://") != -1:
-            raise ValueError("invalid ROS_IP (protocol should not be included)")
-        elif ip.find(".") != -1 and ip.rfind(":") > ip.rfind("."):
-            raise ValueError("invalid ROS_IP (port should not be included)")
-        elif ip.find(".") == -1 and ip.find(":") == -1:
-            raise ValueError("invalid ROS_IP (must be a valid IPv4 or IPv6 address)")
+            msg = "invalid ROS_IP (an empty string)"
+            raise ValueError(msg)
+        if "://" in ip:
+            msg = "invalid ROS_IP (protocol should not be included)"
+            raise ValueError(msg)
+        if "." in ip and ip.rfind(":") > ip.rfind("."):
+            msg = "invalid ROS_IP (port should not be included)"
+            raise ValueError(msg)
+        if "." not in ip and ":" not in ip:
+            msg = "invalid ROS_IP (must be a valid IPv4 or IPv6 address)"
+            raise ValueError(msg)
         return ip
     return None
-
-
-# def is_local_address(hostname):
-#     """
-#     :param hostname: host name/address, ``str``
-#     :returns True: if hostname maps to a local address, False otherwise. False conditions include invalid hostnames.
-#     """
-#     try:
-#         if use_ipv6():
-#             reverse_ips = [host[4][0] for host in socket.getaddrinfo(hostname, 0, 0, 0, socket.SOL_TCP)]
-#         else:
-#             reverse_ips = [host[4][0] for host in socket.getaddrinfo(hostname, 0, socket.AF_INET, 0, socket.SOL_TCP)]
-#     except socket.error:
-#         return False
-#     local_addresses = ['localhost'] + get_local_addresses()
-#     # 127. check is due to #1260
-#     if ([ip for ip in reverse_ips if (ip.startswith('127.') or ip == '::1')] != []) or (set(reverse_ips) & set(local_addresses) != set()):
-#         return True
-#     return False
 
 
 def get_local_address() -> str:
@@ -245,13 +221,10 @@ def get_local_address() -> str:
         return addrs[0]
     for addr in addrs:
         # pick first non 127/8 address
-        if not addr.startswith("127.") and not addr == "::1":
+        if not addr.startswith("127.") and addr != "::1":
             return addr
     # loopback
-    if use_ipv6():
-        return "::1"
-    else:
-        return "127.0.0.1"
+    return "::1" if use_ipv6() else "127.0.0.1"
 
 
 def get_local_addresses() -> list[str]:
@@ -259,17 +232,17 @@ def get_local_addresses() -> list[str]:
     :returns: known local addresses. Not affected by ROS_IP/ROS_HOSTNAME, ``[str]``
     """
     # cache address data as it can be slow to calculate
-    global _local_addrs
+    global _local_addrs  # noqa: PLW0603
     if _local_addrs is not None:
         return _local_addrs
 
-    local_addrs = None
-    if platform.system() in ["Linux", "FreeBSD", "Darwin"]:
-        # unix-only branch
-        v4addrs = []
-        v6addrs = []
-        import netifaces
+    local_addrs: list[str]
+    if platform.system() in {"Linux", "FreeBSD", "Darwin"}:
+        # unix-only branch, imported here because netifaces is not available on all platforms
+        import netifaces  # noqa: PLC0415
 
+        v4addrs: list[str] = []
+        v6addrs: list[str] = []
         for iface in netifaces.interfaces():
             try:
                 ifaddrs = netifaces.ifaddresses(iface)
@@ -279,49 +252,43 @@ def get_local_addresses() -> list[str]:
                 # https://bugs.launchpad.net/ubuntu/+source/netifaces/+bug/753009
                 continue
             if socket.AF_INET in ifaddrs:
-                v4addrs.extend([addr["addr"] for addr in ifaddrs[socket.AF_INET]])
+                v4addrs.extend(addr["addr"] for addr in ifaddrs[socket.AF_INET])
             if socket.AF_INET6 in ifaddrs:
-                v6addrs.extend([addr["addr"] for addr in ifaddrs[socket.AF_INET6]])
-        if use_ipv6():
-            local_addrs = v6addrs + v4addrs
-        else:
-            local_addrs = v4addrs
+                v6addrs.extend(addr["addr"] for addr in ifaddrs[socket.AF_INET6])
+        local_addrs = v6addrs + v4addrs if use_ipv6() else v4addrs
     else:
         # cross-platform branch, can only resolve one address
-        if use_ipv6():
-            local_addrs = [host[4][0] for host in socket.getaddrinfo(socket.gethostname(), 0, 0, 0, socket.SOL_TCP)]
-        else:
-            local_addrs = [
-                host[4][0] for host in socket.getaddrinfo(socket.gethostname(), 0, socket.AF_INET, 0, socket.SOL_TCP)
-            ]
-    if local_addrs:
-        local_addrs_wo_127 = []
-        for addr in local_addrs:
-            if not addr.startswith("127.") and not addr == "::1":
-                local_addrs_wo_127.append(addr)
-        local_addrs = local_addrs_wo_127
+        family = socket.AF_UNSPEC if use_ipv6() else socket.AF_INET
+        local_addrs = [
+            host[4][0]
+            for host in socket.getaddrinfo(socket.gethostname(), 0, family, 0, socket.SOL_TCP)
+            if isinstance(host[4][0], str)
+        ]
+
+    # remove loopback addresses
+    local_addrs = [addr for addr in local_addrs if not addr.startswith("127.") and addr != "::1"]
     _local_addrs = local_addrs
     return local_addrs
 
 
 def use_ipv6() -> bool:
-    return ROS_IPV6 in os.environ and os.environ[ROS_IPV6] == "on"
+    return os.environ.get(ROS_IPV6) == "on"
 
 
-# #528: semi-complicated logic for determining XML-RPC URI
-def get_host_name() -> str | None:
+# semi-complicated logic for determining XML-RPC URI
+def get_host_name() -> str:
     """
     Determine host-name for use in host-name-based addressing (e.g. XML-RPC URIs):
      - if ROS_IP/ROS_HOSTNAME is set, use that address
      - if the hostname returns a non-localhost value, use that
-     - use whatever L{get_local_address()} returns
+     - use whatever :meth:get_local_address() returns
     """
-    hostname = get_address_override()
-    if not hostname:
-        try:
-            hostname = socket.gethostname()
-        except:
-            pass
-        if not hostname or hostname == "localhost" or hostname.startswith("127."):
-            hostname = get_local_address()
+    override = get_address_override()
+    if override:
+        return override
+    hostname = ""
+    with contextlib.suppress(OSError):
+        hostname = socket.gethostname()
+    if not hostname or hostname == "localhost" or hostname.startswith("127."):
+        return get_local_address()
     return hostname

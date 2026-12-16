@@ -16,9 +16,11 @@ import traceback
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from fkie_mas_pylib.logging.logging import Log
+from typing_extensions import override
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
+
+from fkie_mas_pylib.logging.logging import Log
 
 _INOTIFY_SYSFS = "/proc/sys/fs/inotify"
 
@@ -81,6 +83,7 @@ class _ControlMessage:
     def __init__(self, name: str) -> None:
         self._name = name
 
+    @override
     def __repr__(self) -> str:
         return f"<{self._name}>"
 
@@ -140,7 +143,7 @@ def ros_distro_lib_root() -> str | None:
         if not entry:
             continue
 
-        prefix = FileObserverRegistry._normalize_path(entry)
+        prefix = FileObserverRegistry.normalize_path(entry)
 
         if not prefix.startswith("/opt/ros" + os.sep):
             continue
@@ -159,7 +162,6 @@ def ros_distro_lib_root() -> str | None:
 def default_watch_roots(
     include_sources: bool = True,
     include_build: bool = True,
-    include_ros: bool = True,
     exclude_prefixes: Iterable[str] = (),
     env_vars: Iterable[str] = _PREFIX_PATH_VARS,
 ) -> tuple[str, ...]:
@@ -185,7 +187,7 @@ def default_watch_roots(
     :return:
         Existing directories, nested entries removed, shortest path first.
     """
-    excluded = tuple(FileObserverRegistry._normalize_path(path) for path in exclude_prefixes or ())
+    excluded = tuple(FileObserverRegistry.normalize_path(path) for path in exclude_prefixes or ())
 
     candidates: list[str] = []
 
@@ -200,7 +202,7 @@ def default_watch_roots(
             if not entry:
                 continue
 
-            prefix = _collapse_prefix(FileObserverRegistry._normalize_path(entry))
+            prefix = _collapse_prefix(FileObserverRegistry.normalize_path(entry))
 
             if not os.path.isdir(prefix):
                 continue
@@ -224,7 +226,9 @@ def default_watch_roots(
                 if os.path.isdir(sibling):
                     _append(sibling)
 
-    _append(ros_distro_lib_root())
+    path = ros_distro_lib_root()
+    if path:
+        _append(path)
 
     roots: list[str] = []
 
@@ -261,12 +265,11 @@ class _DirectoryWatch:
         self.generation = generation
         self.recursive = recursive
 
+    @override
     def __repr__(self) -> str:
         return (
-            f"<_DirectoryWatch count={self.count} "
-            f"generation={self.generation} "
-            f"recursive={self.recursive} "
-            f"scheduled={self.watch is not None}>"
+            f"<_DirectoryWatch count={self.count} generation={self.generation} "
+            + f"recursive={self.recursive} scheduled={self.watch is not None}>"
         )
 
 
@@ -327,19 +330,28 @@ class FileObserverHandler(FileSystemEventHandler):
         except Exception:
             Log.warn(f"{self.__class__.__name__}: error while handling {event_type} event:\n{traceback.format_exc()}")
 
+    @override
     def on_modified(self, event: FileSystemEvent) -> None:
-        self._forward(event.event_type, event.src_path, None, event.is_directory)
+        self._forward(event.event_type, os.fsdecode(event.src_path), None, event.is_directory)
 
+    @override
     def on_created(self, event: FileSystemEvent) -> None:
-        self._forward(event.event_type, event.src_path, None, event.is_directory)
+        self._forward(event.event_type, os.fsdecode(event.src_path), None, event.is_directory)
 
+    @override
     def on_deleted(self, event: FileSystemEvent) -> None:
-        self._forward(event.event_type, event.src_path, None, event.is_directory)
+        self._forward(event.event_type, os.fsdecode(event.src_path), None, event.is_directory)
 
+    @override
     def on_moved(self, event: FileSystemEvent) -> None:
         dest_path = getattr(event, "dest_path", None)
 
-        self._forward(event.event_type, event.src_path, dest_path, event.is_directory)
+        self._forward(
+            event.event_type,
+            os.fsdecode(event.src_path),
+            os.fsdecode(dest_path) if dest_path else None,
+            event.is_directory,
+        )
 
 
 class FileObserverRegistry:
@@ -516,14 +528,14 @@ class FileObserverRegistry:
 
         Log.info(
             f"{self.__class__.__name__}: {len(entries)} watch targets, "
-            f"process inotify instances={_count_inotify_instances()}"
+            + f"process inotify instances={_count_inotify_instances()}"
         )
 
         for target, (recursive, count, scheduled) in sorted(entries.items()):
             Log.info(f"  {target} recursive={recursive} refs={count} scheduled={scheduled}")
 
     @staticmethod
-    def _normalize_path(path: str) -> str:
+    def normalize_path(path: str) -> str:
         """
         Return a stable logical path without resolving symlinks.
 
@@ -546,7 +558,7 @@ class FileObserverRegistry:
         candidates: list[str] = []
 
         for root in watch_roots or ():
-            normalized = cls._normalize_path(root)
+            normalized = cls.normalize_path(root)
 
             for candidate in (normalized, os.path.realpath(normalized)):
                 if candidate and candidate not in candidates:
@@ -586,7 +598,7 @@ class FileObserverRegistry:
         * the real target directory detects target changes
         * the logical directory detects symlink replacement
         """
-        logical_path = cls._normalize_path(path)
+        logical_path = cls.normalize_path(path)
         real_path = os.path.realpath(logical_path)
 
         directories = []
@@ -884,7 +896,7 @@ class FileObserverRegistry:
         :raise RuntimeError:
             If called while the observer is stopping.
         """
-        logical_path = self._normalize_path(path)
+        logical_path = self.normalize_path(path)
 
         pending_schedule: list[tuple[Any, str, int, bool]] = []
         pending_unschedule: list[tuple[Any, str, Any]] = []
@@ -908,7 +920,7 @@ class FileObserverRegistry:
                 self._real_paths.setdefault(real_path, set()).add(logical_path)
 
             self._file_refs[logical_path] = existing_count + 1
-            print(f"ADD OBSERVE: {logical_path}")
+            Log.debug(f"{self.__class__.__name__}: add observe: {logical_path}")
 
             for directory in directories:
                 self._reserve_directory_locked(directory, 1, pending_schedule)
@@ -926,26 +938,26 @@ class FileObserverRegistry:
 
         diagnostics = (
             f"registry watches={watched_dirs}, "
-            f"observed directories={observed_dirs}, "
-            f"recursive watch roots={watch_roots}, "
-            f"inotify instances: process={_count_inotify_instances()}, "
-            f"user={_count_inotify_instances_of_user()}, "
-            f"limit={_read_inotify_limit('max_user_instances')}; "
-            f"open fds={_open_fd_count()}, "
-            f"soft fd limit={resource.getrlimit(resource.RLIMIT_NOFILE)[0]}"
+            + f"observed directories={observed_dirs}, "
+            + f"recursive watch roots={watch_roots}, "
+            + f"inotify instances: process={_count_inotify_instances()}, "
+            + f"user={_count_inotify_instances_of_user()}, "
+            + f"limit={_read_inotify_limit('max_user_instances')}; "
+            + f"open fds={_open_fd_count()}, "
+            + f"soft fd limit={resource.getrlimit(resource.RLIMIT_NOFILE)[0]}"
         )
 
         if watch_roots:
             hint = (
                 "Increase the limit with: "
-                "sudo sysctl -w fs.inotify.max_user_instances=1024, "
-                "raise ulimit -n, or reduce the number of watch roots."
+                + "sudo sysctl -w fs.inotify.max_user_instances=1024, "
+                + "raise ulimit -n, or reduce the number of watch roots."
             )
         else:
             hint = (
                 "Increase the limit with: "
-                "sudo sysctl -w fs.inotify.max_user_instances=1024, "
-                "raise ulimit -n, or configure recursive watch roots."
+                + "sudo sysctl -w fs.inotify.max_user_instances=1024, "
+                + "raise ulimit -n, or configure recursive watch roots."
             )
 
         # Roll back the complete registration, otherwise the file would be
@@ -967,7 +979,7 @@ class FileObserverRegistry:
                 f"inotify instance or fd limit reached while observing {target} ({diagnostics}). {hint}"
             ) from error
 
-        raise OSError(f"cannot observe directory {target} for {logical_path}: {error}")
+        raise OSError(f"cannot observe directory {target} for {logical_path}: {error}") from error
 
     def remove_file(self, path: str) -> None:
         """
@@ -975,7 +987,7 @@ class FileObserverRegistry:
 
         Missing paths are ignored. This makes cleanup operations idempotent.
         """
-        logical_path = self._normalize_path(path)
+        logical_path = self.normalize_path(path)
 
         pending_unschedule: list[tuple[Any, str, Any]] = []
 
@@ -1046,7 +1058,7 @@ class FileObserverRegistry:
         added: list[str] = []
 
         # dict.fromkeys() removes duplicates and preserves the order.
-        unique_paths = list(dict.fromkeys(self._normalize_path(path) for path in paths))
+        unique_paths = list(dict.fromkeys(self.normalize_path(path) for path in paths))
 
         for logical_path in unique_paths:
             try:
@@ -1117,7 +1129,7 @@ class FileObserverRegistry:
         """
         Return whether the logical path is currently observed.
         """
-        logical_path = self._normalize_path(path)
+        logical_path = self.normalize_path(path)
 
         with self._lock:
             return logical_path in self._file_refs
@@ -1126,7 +1138,7 @@ class FileObserverRegistry:
         """
         Return launch files that directly reference the given logical path.
         """
-        logical_path = self._normalize_path(path)
+        logical_path = self.normalize_path(path)
 
         with self._lock:
             return self._affected_launch_files(logical_path)
@@ -1178,16 +1190,16 @@ class FileObserverRegistry:
 
         Log.info(
             f"{self.__class__.__name__}: files={stats['files']} "
-            f"({stats['file_references']} refs), "
-            f"observed directories={stats['observed_directories']}, "
-            f"watches={stats['watches']} "
-            f"(recursive={stats['recursive_watches']}), "
-            f"launch files={stats['launch_files']}, "
-            f"queued events={stats['queued_events']}, "
-            f"inotify process={_count_inotify_instances()}, "
-            f"user={_count_inotify_instances_of_user()}/"
-            f"{stats['inotify_max_user_instances']}, "
-            f"fds={_open_fd_count()}"
+            + f"({stats['file_references']} refs), "
+            + f"observed directories={stats['observed_directories']}, "
+            + f"watches={stats['watches']} "
+            + f"(recursive={stats['recursive_watches']}), "
+            + f"launch files={stats['launch_files']}, "
+            + f"queued events={stats['queued_events']}, "
+            + f"inotify process={_count_inotify_instances()}, "
+            + f"user={_count_inotify_instances_of_user()}/"
+            + f"{stats['inotify_max_user_instances']}, "
+            + f"fds={_open_fd_count()}"
         )
 
     # -- callback worker --------------------------------------------------
@@ -1336,8 +1348,8 @@ class FileObserverRegistry:
                     if delta <= self._burst_window:
                         Log.debug(
                             f"{self.__class__.__name__}: burst suppressed "
-                            f"{logical_path} delta={delta:.4f} "
-                            f"window={self._burst_window:.4f}"
+                            + f"{logical_path} delta={delta:.4f} "
+                            + f"window={self._burst_window:.4f}"
                         )
                         # Same save operation, no additional event required.
                         continue
@@ -1457,7 +1469,7 @@ class FileObserverRegistry:
         if pending_unschedule is None:
             pending_unschedule = []
 
-        normalized_path = self._normalize_path(event_path)
+        normalized_path = self.normalize_path(event_path)
         resolved_paths: set[str] = set()
 
         # Refresh symlink targets when the logical path itself changed.

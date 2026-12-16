@@ -15,10 +15,28 @@ import sys
 import threading
 import time
 import traceback
-from numbers import Number
 
 import rclpy
 from composition_interfaces.srv import UnloadNode
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
+from rclpy.qos import (
+    QoSDurabilityPolicy,
+    QoSHistoryPolicy,
+    QoSProfile,
+    QoSReliabilityPolicy,
+)
+from rclpy.subscription import Subscription
+
+import fkie_mas_daemon as nmd
+from fkie_mas_daemon.monitor_servicer import MonitorServicer
+from fkie_mas_daemon.rosstate_jsonify import (
+    RosStateJsonify,
+    ServiceNameWoPrefix,
+    ServiceType,
+    TopicNameWoPrefix,
+    TopicType,
+)
+from fkie_mas_msgs.msg import ChangedState, Endpoint, Participants
 from fkie_mas_pylib.defines import (
     NM_DISCOVERY_NAME,
     NM_NAMESPACE,
@@ -47,19 +65,6 @@ from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.system.host import get_host_name, get_hostname, get_local_addresses
 from fkie_mas_pylib.system.url import get_port
 from fkie_mas_pylib.websocket.server import WebSocketServer
-from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
-from rclpy.qos import QoSDurabilityPolicy, QoSHistoryPolicy, QoSProfile, QoSReliabilityPolicy
-
-import fkie_mas_daemon as nmd
-from fkie_mas_daemon.monitor_servicer import MonitorServicer
-from fkie_mas_daemon.rosstate_jsonify import (
-    RosStateJsonify,
-    ServiceNameWoPrefix,
-    ServiceType,
-    TopicNameWoPrefix,
-    TopicType,
-)
-from fkie_mas_msgs.msg import ChangedState, Endpoint, Participants
 
 HAS_LOGGER_INTERFACE = False
 try:
@@ -86,9 +91,9 @@ class RosStateServicer:
     def __init__(
         self,
         websocket: WebSocketServer,
-        monitor_servicer: MonitorServicer = None,
+        monitor_servicer: MonitorServicer | None = None,
         endpoint_notification_interval: float = 61.0,
-        test_env=False,
+        test_env: bool = False,
     ):
         Log.info("Create ros_state servicer")
         self._endpoint_timeout_sec = endpoint_notification_interval * 2.0 + 1.0
@@ -99,7 +104,7 @@ class RosStateServicer:
         self._ros_topic_list_str: str = json.dumps([], cls=SelfEncoder)
         self._ros_service_list_str: str = json.dumps([], cls=SelfEncoder)
         self._ros_service_name_list: list[str] = []
-        self._ros_service_name_set: set = set()
+        self._ros_service_name_set: set[str] = set()
         self._ros_service_dict: dict[tuple[ServiceNameWoPrefix, ServiceType], RosService] = {}
         self._ros_topic_dict: dict[tuple[TopicNameWoPrefix, TopicType], RosTopic] = {}
         self._count_nodes = 0
@@ -167,7 +172,13 @@ class RosStateServicer:
         websocket.register("ros.provider.get_timestamp", self.get_provider_timestamp)
         websocket.subscribe("ros.daemon.delay_update_state", self.delay_update_state)
 
+        self.sub_discovered_state: Subscription[ChangedState] | None = None
+        self.sub_endpoints: Subscription[Endpoint] | None = None
+        self.sub_participants: Subscription[Participants] | None = None
+
     def start(self):
+        if nmd.ros_node is None:
+            raise Exception("ROS node is not initialized, can not start servicer")
         qos_state_profile = QoSProfile(
             depth=10,
             #    durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
@@ -188,11 +199,17 @@ class RosStateServicer:
         )
         Log.info(f"{self.__class__.__name__}: listen for discovered items on {self.topic_name_state}")
         self.sub_discovered_state = nmd.ros_node.create_subscription(
-            ChangedState, self.topic_name_state, self._on_msg_state, qos_profile=qos_state_profile
+            ChangedState,
+            self.topic_name_state,
+            self._on_msg_state,
+            qos_profile=qos_state_profile,
         )
         Log.info(f"{self.__class__.__name__}: listen for endpoint items on {self.topic_name_endpoint}")
         self.sub_endpoints = nmd.ros_node.create_subscription(
-            Endpoint, self.topic_name_endpoint, self._on_msg_endpoint, qos_profile=qos_endpoint_profile
+            Endpoint,
+            self.topic_name_endpoint,
+            self._on_msg_endpoint,
+            qos_profile=qos_endpoint_profile,
         )
         if self._is_dds:
             Log.info(f"{self.__class__.__name__}: listen for participants on {self.topic_name_participants}")
@@ -210,14 +227,16 @@ class RosStateServicer:
             # return a shallow copy to avoid concurrent modification while serializing
             return list(self._lifecycle_state)
 
-    def update_lifecycle(self, node_name: str = None) -> None:
+    def update_lifecycle(self, node_name: str | None = None) -> None:
         if node_name is None:
             return
         if not HAS_LIFECYCLE_INTERFACE:
             raise Exception("ros2 version on this client does not support lifecycle interface!")
+        if nmd.launcher is None:
+            raise Exception("launcher is not initialized")
 
         lifecycle_state = RosLifecycleState(node_name, node_name)
-        node: RosNode = self.get_ros_node(node_name)
+        node: RosNode | None = self.get_ros_node(node_name)
         if node is None:
             node = self.get_ros_node_by_id(node_name)
         if node is None:
@@ -232,7 +251,10 @@ class RosStateServicer:
                 Log.debug(f"{self.__class__.__name__}: updated lifecycle state for '{service_name}'")
                 request_state = GetState.Request()
                 get_state = nmd.launcher.call_service(
-                    service_name, GetState, request_state, callback_group=self._callback_group_lifecycle
+                    service_name,
+                    GetState,
+                    request_state,
+                    callback_group=self._callback_group_lifecycle,
                 )
                 if get_state:
                     lifecycle_state.state = get_state.current_state.label
@@ -254,7 +276,10 @@ class RosStateServicer:
                     if response:
                         for transition in response.available_transitions:
                             lifecycle_state.available_transitions.append(
-                                LifecycleTransition(transition.transition.label, transition.transition.id)
+                                LifecycleTransition(
+                                    transition.transition.label,
+                                    transition.transition.id,
+                                )
                             )
             self._callback_lifecycle_state([lifecycle_state])
         except Exception as e:
@@ -333,7 +358,7 @@ class RosStateServicer:
             self._ros_service_dict = services
             if self._ros_service_list_str != new_service_str:
                 self._ros_service_list_str = new_service_str
-                self._ros_service_name_list = [key[0] for key in services.keys()]
+                self._ros_service_name_list = [key[0] for key in services]
                 # keep a set for fast membership tests
                 self._ros_service_name_set = set(self._ros_service_name_list)
                 changed = True
@@ -391,16 +416,22 @@ class RosStateServicer:
 
     def publish_discovery_state(self):
         self.websocket.publish(
-            "ros.discovery.ready", {"status": self.topic_state_publisher_count > 0, "timestamp": time.time() * 1000}
+            "ros.discovery.ready",
+            {
+                "status": self.topic_state_publisher_count > 0,
+                "timestamp": time.time() * 1000,
+            },
         )
 
     def get_publisher_count(self):
-        if hasattr(self, "topic_name_endpoint") and self.topic_name_endpoint is not None:
+        if hasattr(self, "topic_name_endpoint") and nmd.ros_node is not None:
             return nmd.ros_node.count_publishers(self.topic_name_endpoint)
         return -1
 
     def _check_discovery_node(self):
         while not self._on_shutdown and rclpy.ok():
+            if nmd.ros_node is None:
+                raise Exception("ROS Node is not initialized!")
             try:
                 now = time.time()
                 if now < self._ts_delay_until and not self._force_refresh:
@@ -449,8 +480,11 @@ class RosStateServicer:
                                 send_notification = True
                                 self._count_services = count_services
                             else:
-                                unique_nodes = set()
-                                for name, ns in nmd.ros_node.get_node_names_and_namespaces():
+                                unique_nodes: set[str] = set()
+                                for (
+                                    name,
+                                    ns,
+                                ) in nmd.ros_node.get_node_names_and_namespaces():
                                     unique_nodes.add(os.path.join(ns, name))
                                 count_nodes = len(unique_nodes)
                                 if self._count_nodes != count_nodes:
@@ -485,7 +519,7 @@ class RosStateServicer:
                         SystemWarning(
                             msg="Timejump into past detected!",
                             hint="Restart all ROS nodes, includes master_discovery, please!"
-                            "master_discovery shutting down in 5 seconds!",
+                            + "master_discovery shutting down in 5 seconds!",
                         )
                     )
                     if self.monitor_servicer is not None:
@@ -620,7 +654,7 @@ class RosStateServicer:
                 return True
         return False
 
-    def get_service_list(self, filter: list[RosTopicId] = None) -> str:
+    def get_service_list(self, filter: list[RosTopicId] | None = None) -> str:
         Log.debug(f"{self.__class__.__name__}: Request to [ros.services.get_list]")
         with self._ros_service_state_mutex:
             if not filter:
@@ -631,7 +665,7 @@ class RosStateServicer:
                     filtered.append(service)
         return json.dumps(filtered, cls=SelfEncoder)
 
-    def get_topic_list(self, filter: list[RosTopicId] = None) -> str:
+    def get_topic_list(self, filter: list[RosTopicId] | None = None) -> str:
         Log.debug(f"{self.__class__.__name__}: Request to [ros.topics.get_list]")
         with self._ros_topic_state_mutex:
             if not filter:
@@ -642,7 +676,7 @@ class RosStateServicer:
                     filtered.append(topic)
         return json.dumps(filtered, cls=SelfEncoder)
 
-    def get_loggers(self, name: str, loggers: list[str] = None) -> str:
+    def get_loggers(self, name: str, loggers: list[str] | None = None) -> str:
         Log.debug(f"{self.__class__.__name__}: Request to [ros.nodes.get_loggers] for '{name}', loggers: {loggers}")
         if not HAS_LOGGER_INTERFACE:
             raise Exception("ros2 version on this client does not support logger interface!")
@@ -661,7 +695,10 @@ class RosStateServicer:
                     request_list = GetLoggerLevels.Request()
                     request_list.names = []
                     get_logger = nmd.launcher.call_service(
-                        service_name, GetLoggerLevels, request_list, callback_group=self._callback_group_logger
+                        service_name,
+                        GetLoggerLevels,
+                        request_list,
+                        callback_group=self._callback_group_logger,
                     )
                     if get_logger:
                         for logger in get_logger.levels:
@@ -677,13 +714,20 @@ class RosStateServicer:
         request_list = GetLoggerLevels.Request()
         request_list.names = logger_names
         get_logger = nmd.launcher.call_service(
-            service_name, GetLoggerLevels, request_list, timeout_sec=5.0, callback_group=self._callback_group_logger
+            service_name,
+            GetLoggerLevels,
+            request_list,
+            timeout_sec=5.0,
+            callback_group=self._callback_group_logger,
         )
         if get_logger:
             Log.debug(f"{self.__class__.__name__}: found {len(get_logger.levels)} logger levels on '{service_name}'")
             for logger in get_logger.levels:
                 loggerConfigs.append(
-                    LoggerConfig(level=LoggerConfig.LogLevelType.fromRos2(logger.level), name=logger.name)
+                    LoggerConfig(
+                        level=LoggerConfig.LogLevelType.fromRos2(logger.level),
+                        name=logger.name,
+                    )
                 )
         else:
             raise Exception(f"failed logger service call '{service_name}'; response: {get_logger}")
@@ -705,7 +749,10 @@ class RosStateServicer:
             log_level.level = LoggerConfig.LogLevelType.toRos2(logger.level)
             request_set.levels.append(log_level)
         set_logger = nmd.launcher.call_service(
-            service_name_get, SetLoggerLevels, request_set, callback_group=self._callback_group_logger
+            service_name_get,
+            SetLoggerLevels,
+            request_set,
+            callback_group=self._callback_group_logger,
         )
         result = True
         reason = ""
@@ -722,7 +769,7 @@ class RosStateServicer:
 
     def stop_node(self, name: str, kill: bool = False) -> str:
         Log.info(f"{self.__class__.__name__}: Request to stop node '{name}'{' (kill)' if kill else ''}")
-        node: RosNode = self.get_ros_node(name)
+        node: RosNode | None = self.get_ros_node(name)
         if node is None:
             node = self.get_ros_node_by_id(name)
         if node is None:
@@ -767,32 +814,32 @@ class RosStateServicer:
         return f"/{ns.strip('/')}/{name.strip('/')}".replace("//", "/")
 
     def has_publisher(self, topic_name: str) -> str:
-        Log.debug(f"{self.__class__.__name__}: Request to [ros.publisher.has]: {str(topic_name)}")
+        Log.debug(f"{self.__class__.__name__}: Request to [ros.publisher.has]: {topic_name!s}")
         fullname = self._publisher_node_name(topic_name)
-        node: RosNode = self.get_ros_node(fullname)
+        node: RosNode | None = self.get_ros_node(fullname)
         result = node is not None
         return json.dumps({"result": result, "message": ""}, cls=SelfEncoder)
 
     def stop_publisher(self, topic_name: str) -> str:
-        Log.debug(f"{self.__class__.__name__}: Request to [ros.publisher.stop]: {str(topic_name)}")
+        Log.debug(f"{self.__class__.__name__}: Request to [ros.publisher.stop]: {topic_name!s}")
         fullname = self._publisher_node_name(topic_name)
         # stop_node() returns already a json encoded result
         return self.stop_node(fullname, True)
 
     def stop_subscriber(self, topic_name: str) -> str:
-        Log.debug(f"{self.__class__.__name__}: Request to [ros.subscriber.stop]: {str(topic_name)}")
+        Log.debug(f"{self.__class__.__name__}: Request to [ros.subscriber.stop]: {topic_name!s}")
         ns, name = ros2_subscriber_nodename_tuple(topic_name)
         # stop_node() returns already a json encoded result
         return self.stop_node(self._join_node_name(ns, name))
 
     def stop_action(self, action_name: str) -> str:
-        Log.info(f"{self.__class__.__name__}: Request to [ros.action.stop]: {str(action_name)}")
+        Log.info(f"{self.__class__.__name__}: Request to [ros.action.stop]: {action_name!s}")
         ns, name = ros2_action_nodename_tuple(action_name)
         # stop_node() returns already a json encoded result
         return self.stop_node(self._join_node_name(ns, name))
 
     def stop_action_introspection(self, action_name: str) -> str:
-        Log.info(f"{self.__class__.__name__}: Request to [ros.action.introspection.stop]: {str(action_name)}")
+        Log.info(f"{self.__class__.__name__}: Request to [ros.action.introspection.stop]: {action_name!s}")
         ns, name = ros2_action_introspection_nodename_tuple(f"{action_name}")
         # stop_node() returns already a json encoded result
         return self.stop_node(self._join_node_name(ns, name))
@@ -803,19 +850,19 @@ class RosStateServicer:
         # stop_node() returns already a json encoded result
         return self.stop_node(self._join_node_name(ns, name))
 
-    def get_provider_timestamp(self, timestamp) -> str:
+    def get_provider_timestamp(self, timestamp: str) -> str:
         Log.debug(f"{self.__class__.__name__}: Request to [ros.provider.get_timestamp], timestamp: {timestamp}")
         now_ms = time.time() * 1000
         return json.dumps({"timestamp": now_ms, "diff": now_ms - float(timestamp)}, cls=SelfEncoder)
 
-    def stop_composed_node(self, node: RosNode, container_name: str = None) -> bool:
+    def stop_composed_node(self, node: RosNode, container_name: str | None = None) -> bool:
         # try to unload node from container
         if container_name is None:
             container_name = node.container_name
         Log.info(f"{self.__class__.__name__}: -> unload '{node.name}' from '{container_name}'")
         # TODO: shutdown lifecycle nodes before unload
         try:
-            container_node: RosNode = self.get_ros_node(container_name)
+            container_node: RosNode | None = self.get_ros_node(container_name)
             if container_node is not None:
                 unique_id_in_container = self.get_composed_node_id(container_name, node.name)
                 if unique_id_in_container > -1:
@@ -848,7 +895,7 @@ class RosStateServicer:
             Log.warn(f"{err}")
         return False
 
-    def get_composed_node_id(self, container_name: str, node_name: str) -> Number:
+    def get_composed_node_id(self, container_name: str, node_name: str) -> int:
         # Normally, you would call the _container/list_nodes
         # service to get the ID of the composable node.
         # However, this can take a long time if the service is unavailable
@@ -894,7 +941,7 @@ class RosStateServicer:
                     return node
             return None
 
-    def delay_update_state(self, delay_msg: DelayRosUpdateState) -> str:
+    def delay_update_state(self, delay_msg: DelayRosUpdateState) -> None:
         Log.info(f"{self.__class__.__name__}: Request to [ros.delay_update_state]: {delay_msg.sec} sec")
         if delay_msg.sec <= 0:
             return

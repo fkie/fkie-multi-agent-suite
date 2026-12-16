@@ -6,17 +6,18 @@
 #
 # ****************************************************************************
 
-import json
-from numbers import Number
-from typing import Any
+# ruff: noqa: PLR0913
+# data classes with many constructor arguments are part of the public API and are kept on purpose
+
+from dataclasses import dataclass
 
 from fkie_mas_pylib.defines import SEARCH_IN_EXT
-from fkie_mas_pylib.interface import SelfEncoder
 
+from .json_encoder import CompactJsonStrMixin
 from .runtime_interface import RosParameter, RosQos
 
 
-class LaunchReturnStatus:
+class LaunchReturnStatus(CompactJsonStrMixin):
     """
     The status message included in replies.
     """
@@ -36,16 +37,13 @@ class LaunchReturnStatus:
         self.code = code
         self.message = msg
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
-class LaunchArgument:
+class LaunchArgument(CompactJsonStrMixin):
     def __init__(
         self,
         name: str,
         value: str,
-        default_value: Any = None,
+        default_value: object = None,
         description: str | None = None,
         choices: list[str] | None = None,
     ) -> None:
@@ -55,15 +53,12 @@ class LaunchArgument:
         self.description = description
         self.choices = choices
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
-
 
 class LaunchLoadReply:
     def __init__(
         self,
         *,
-        status: LaunchReturnStatus = None,
+        status: LaunchReturnStatus | None = None,
         paths: list[str] | None = None,
         args: list[LaunchArgument] | None = None,
         changed_nodes: list[str] | None = None,
@@ -75,17 +70,14 @@ class LaunchLoadReply:
         self.changed_nodes = changed_nodes if changed_nodes is not None else []
 
 
-class LaunchFile:
+class LaunchFile(CompactJsonStrMixin):
     def __init__(self, path: str = "", *, masteruri: str = "", host: str = "") -> None:
         self.path = path
         self.masteruri = masteruri
         self.host = host
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
-class LaunchLoadRequest:
+class LaunchLoadRequest(CompactJsonStrMixin):
     """
     The request message to list the ROS packages in given path.
     :param str package: ROS package name
@@ -129,11 +121,8 @@ class LaunchLoadRequest:
         self.host = host
         self.request_loaded_args = request_loaded_args
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
-class LaunchAssociations:
+class LaunchAssociations(CompactJsonStrMixin):
     """
     Represents the associations specified in Launch file.
     :param str node: node (full name)
@@ -143,9 +132,6 @@ class LaunchAssociations:
     def __init__(self, node: str, nodes: list[str]) -> None:
         self.node = node
         self.nodes = nodes
-
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
 
 class LaunchNodeInfo:
@@ -195,11 +181,10 @@ class LaunchNodeInfo:
         'sigkill_timeout'
     :param: on_exit list of actions to execute upon process exit.
     :param: composable_container the name of the node where this node should be loaded.
-
     """
 
-    #    : param: exec_name the label used to represent the process.
-    #    Defaults to the basename of node executable.
+    # : param: exec_name the label used to represent the process.
+    # Defaults to the basename of node executable.
 
     def __init__(
         self,
@@ -212,7 +197,7 @@ class LaunchNodeInfo:
         executable: str | None = None,
         timer_period: float = 0,
         respawn: bool = False,
-        respawn_delay: Number = 0,
+        respawn_delay: float = 0,
         args: str | None = None,
         remap_args: list[tuple[str, str]] | None = None,
         parameters: list[RosParameter] | None = None,
@@ -225,11 +210,11 @@ class LaunchNodeInfo:
         cwd: str | None = None,
         sigterm_timeout: str | None = None,
         sigkill_timeout: str | None = None,
-        on_exit: list[Any] | None = None,
+        on_exit: list[object] | None = None,
         required: bool = False,
         file_name: str | None = None,
         file_name_realpath: str | None = None,
-        file_range: dict[str, Number] | None = None,
+        file_range: dict[str, float] | None = None,
         launch_context_arg: list[LaunchArgument] | None = None,
         launch_name: str | None = None,
         composable_container: str | None = None,
@@ -259,7 +244,7 @@ class LaunchNodeInfo:
         self.required = required
         self.file_name = file_name
         self.file_name_realpath = file_name_realpath
-        self.file_range = (
+        self.file_range: dict[str, float] = (
             file_range
             if file_range is not None
             else {
@@ -274,7 +259,7 @@ class LaunchNodeInfo:
         self.composable_container = composable_container
 
 
-class LaunchContent:
+class LaunchContent(CompactJsonStrMixin):
     """
     Report the nodes of a launch file.
     :param str path: full path of the launch file with contains the reported nodes.
@@ -304,13 +289,10 @@ class LaunchContent:
         self.parameters = parameters or []
         self.associations = associations or []
         self.warnings: list[str] = []
-        self.env: dict[str, str] = None
-
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
+        self.env: dict[str, str] | None = None
 
 
-class RosRun:
+class RosRun(CompactJsonStrMixin):
     """
     Run ros node
     """
@@ -334,10 +316,8 @@ class RosRun:
         self.ros_args = ros_args
         self.prefix = prefix
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
+@dataclass
 class RosRunReply:
     """
     Reply to run ros node
@@ -350,7 +330,7 @@ class RosRunReply:
         self.message = message
 
 
-class LaunchNode:
+class LaunchNode(CompactJsonStrMixin):
     """
     Starts a ROS node by full name.
     :param str name: full name of the ros node exists in the launch file.
@@ -385,11 +365,8 @@ class LaunchNode:
         self.cmd_prefix = cmd_prefix
         self.ignore_timer = ignore_timer
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
-class LaunchNodeReply:
+class LaunchNodeReply(CompactJsonStrMixin):
     """
     The response message with load status
     :param str name: name of the node.
@@ -411,11 +388,8 @@ class LaunchNodeReply:
         self.paths = paths if paths is not None else []
         self.launch_files = launch_files if launch_files is not None else []
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
-class LaunchInterpretPathRequest:
+class LaunchInterpretPathRequest(CompactJsonStrMixin):
     """
     Request to parse the text for included paths.
     :param str text: line in the launch config.
@@ -426,11 +400,8 @@ class LaunchInterpretPathRequest:
         self.text = text
         self.args = args if args is not None else []
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
-
-class LaunchInterpretPathReply:
+class LaunchInterpretPathReply(CompactJsonStrMixin):
     """
     Response for a request to parse the text for included paths.
     :param str text: line in the launch config.
@@ -455,11 +426,20 @@ class LaunchInterpretPathReply:
         self.args = args if args is not None else []
         self.exists = exists
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
+class LaunchIncludedFilesRequest(CompactJsonStrMixin):
+    """
+    Request to parse the given file for included files.
+    :param str path: file to parse.
+    :param bool recursive: True to read recursive. Default: True.
+    :param bool unique: True to ignore files included multiple times. Default: False.
+    :param [str] pattern: pattern to change include detection.
+    :param [str] search_in_ext: search only for files with given extensions.
+        Default: SEARCH_IN_EXT, e.g. ['.launch', '.yaml', '.conf', '.cfg',
+        '.iface', '.nmprofile', '.sync', '.test', '.xml', '.xacro']
+    :param [LaunchArgument] args: use include launch arguments.
+    """
 
-class LaunchIncludedFilesRequest:
     def __init__(
         self,
         path: str,
@@ -470,17 +450,6 @@ class LaunchIncludedFilesRequest:
         search_in_ext: list[str] | None = None,
         args: list[LaunchArgument] | None = None,
     ) -> None:
-        """
-        Request to parse the given file for included files.
-        :param str path: file to parse.
-        :param bool recursive: True to read recursive. Default: True.
-        :param bool unique: True to ignore files included multiple times. Default: False.
-        :param [str] pattern: pattern to change include detection.
-        :param [str] search_in_ext: search only for files with given extensions.
-            Default: SEARCH_IN_EXT, e.g. ['.launch', '.yaml', '.conf', '.cfg',
-            '.iface', '.nmprofile', '.sync', '.test', '.xml', '.xacro']
-        :param [LaunchArgument] args: use include launch arguments.
-        """
         self.path = path
         self.recursive = recursive
         self.unique = unique
@@ -489,39 +458,37 @@ class LaunchIncludedFilesRequest:
         self.search_in_ext = list(search_in_ext if search_in_ext is not None else SEARCH_IN_EXT)
         self.args = args if args is not None else []
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
+class LaunchIncludedFile(CompactJsonStrMixin):
+    """
+    Representation of an included file found in given string or path of a file.
 
-class LaunchIncludedFile:
+    :param str path: current reading file.
+    :param int line_number: line number of the occurrence. If `unique` is True the line number is zero.
+    :param str inc_path: resolved path.
+    :param bool exists: True if resolved path exists.
+    :param str raw_inc_path: representation of included file without resolved arg and find statements.
+    :param int rec_depth: depth of recursion. if `unique` is True the depth is zero
+    :param [LaunchArgument] args: a list with arguments forwarded within include tag for 'inc_path'.
+    :param [LaunchArgument] default_inc_args: a list with default arguments defined in 'inc_path'.
+    :param int size: size of the file in bytes.
+    :param bool conditional_excluded: if True the included file is not loaded be current configuration.
+    """
+
     def __init__(
         self,
         path: str,
         line_number: int,
         inc_path: str,
         inc_realpath: str,
-        exists: bool,
+        exists: bool,  # noqa: FBT001
         raw_inc_path: str,
         rec_depth: int,
         args: list[LaunchArgument],
         default_inc_args: list[LaunchArgument],
         size: int = 0,
-        conditional_excluded: bool = False,
-    ):
-        """
-        Representation of an included file found in given string or path of a file.
-
-        :param str path: current reading file.
-        :param int line_number: line number of the occurrence. If `unique` is True the line number is zero.
-        :param str inc_path: resolved path.
-        :param bool exists: True if resolved path exists.
-        :param str raw_inc_path: representation of included file without resolved arg and find statements.
-        :param int rec_depth: depth of recursion. if `unique` is True the depth is zero
-        :param [LaunchArgument] args: a list with arguments forwarded within include tag for 'inc_path'.
-        :param [LaunchArgument] default_inc_args: a list with default arguments defined in 'inc_path'.
-        :param int size: size of the file in bytes.
-        :param bool conditional_excluded: if True the included file is not loaded be current configuration.
-        """
+        conditional_excluded: bool = False,  # noqa: FBT001, FBT002
+    ) -> None:
         self.path = path
         self.line_number = line_number
         self.inc_path = inc_path
@@ -534,66 +501,65 @@ class LaunchIncludedFile:
         self.size = size
         self.conditional_excluded = conditional_excluded
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
-
 
 class LaunchMessageStruct:
+    """
+    Represent the structure of a ROS message.
+    :param str msg_type: Type of the message.
+    :param dict data: structure of the ROS message as dictionary.
+        Each field is at least described by {type: 'msg_type', name: 'slot',
+        def: 'subresult or []', default_value: '[]', is_array: 'true or false'}.
+    :param bool valid: True if the data for the message type was loaded successfully.
+    :param string message: Error message if valid is False.
+    """
+
     def __init__(
         self,
         msg_type: str,
         *,
-        data: dict | None = None,
+        data: dict[str, object] | None = None,
         valid: bool = False,
         message: str = "",
     ) -> None:
-        """
-        Represent the structure of a ROS message.
-        :param str msg_type: Type of the message.
-        :param dict data: structure of the ROS message as dictionary.
-            Each field is at least described by {type: 'msg_type', name: 'slot',
-            def: 'subresult or []', default_value: '[]', is_array: 'true or false'}.
-        :param bool valid: True if the data for the message type was loaded successfully.
-        :param string message: Error message if valid is False.
-        """
         self.msg_type = msg_type
-        self.data = data if data is not None else {}
+        self.data: dict[str, object] = data if data is not None else {}
         self.valid = valid
         self.message = message
 
 
-class LaunchPublishMessage:
+class LaunchPublishMessage(CompactJsonStrMixin):
+    """
+    Publisher configuration.
+    :param str topic_name: the ROS topic name.
+    :param str msg_type: Type of the message.
+    :param dict data: structure of the ROS message as dictionary.
+    :param float rate: publishing rate (hz), only if once and latched is False.
+    :param bool once: publish one message and exit.
+    :param bool latched: enable latching.
+    :param bool verbose: print verbose output.
+    :param bool use_rostime: use rostime for time stamps, else walltime is used.
+    :param bool substitute_keywords: When publishing with a rate, performs keyword
+        ('now' or 'auto') substitution for each message.
+    :param RosQos qos: Quality of service subscription options (Only ROS2).
+    """
+
     def __init__(
         self,
         topic_name: str,
         msg_type: str,
         *,
-        data: dict | None = None,
+        data: dict[str, object] | None = None,
         rate: float = 0.0,
         once: bool = False,
         latched: bool = False,
         verbose: bool = False,
         use_rostime: bool = False,
         substitute_keywords: bool = True,
-        qos: RosQos = None,
+        qos: RosQos | None = None,
     ) -> None:
-        """
-        Publisher configuration.
-        :param str topic_name: the ROS topic name.
-        :param str msg_type: Type of the message.
-        :param dict data: structure of the ROS message as dictionary.
-        :param float rate: publishing rate (hz), only if once and latched is False.
-        :param bool once: publish one message and exit.
-        :param bool latched: enable latching.
-        :param bool verbose: print verbose output.
-        :param bool use_rostime: use rostime for time stamps, else walltime is used.
-        :param bool substitute_keywords: When publishing with a rate, performs keyword
-            ('now' or 'auto') substitution for each message.
-        :param RosQos qos: Quality of service subscription options (Only ROS2).
-        """
         self.topic_name = topic_name
         self.msg_type = msg_type
-        self.data = data if data is not None else {}
+        self.data: dict[str, object] = data if data is not None else {}
         self.rate = rate
         self.once = once
         self.latched = latched
@@ -603,21 +569,16 @@ class LaunchPublishMessage:
         # create a new QoS object per instance (no shared default)
         self.qos = qos if qos is not None else RosQos()
 
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
 
+class LaunchCallService(CompactJsonStrMixin):
+    """
+    Service call configuration.
+    :param str service_name: the ROS service name.
+    :param str srv_type: Type of the request message.
+    :param dict data: structure of the ROS request message as dictionary.
+    """
 
-class LaunchCallService:
-    def __init__(self, service_name: str, srv_type: str, *, data: dict | None = None) -> None:
-        """
-        Service call configuration.
-        :param str service_name: the ROS service name.
-        :param str srv_type: Type of the request message.
-        :param dict data: structure of the ROS request message as dictionary.
-        """
+    def __init__(self, service_name: str, srv_type: str, *, data: dict[str, object] | None = None) -> None:
         self.service_name = service_name
         self.srv_type = srv_type
-        self.data = data if data is not None else {}
-
-    def __str__(self):
-        return json.dumps(self, cls=SelfEncoder, ensure_ascii=False)
+        self.data: dict[str, object] = data if data is not None else {}

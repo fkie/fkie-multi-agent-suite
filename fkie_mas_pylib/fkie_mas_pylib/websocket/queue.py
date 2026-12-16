@@ -7,30 +7,38 @@
 # ****************************************************************************
 
 import threading
+from collections import deque
+
+from typing_extensions import override
 
 from fkie_mas_pylib.logging.logging import Log
 
 
 class Full(Exception):
-    pass
+    """Raised if the queue for a priority reached its maximal size."""
 
 
 class QueueItem:
-    def __init__(self, data: str, priority: int = 1):
+    """Queue entry with a payload and a priority (2 is the highest, 0 the lowest)."""
+
+    def __init__(self, data: str | None, priority: int = 1):
+        # data is None for the shutdown sentinel
         self.data = data
         self.priority = priority
 
-    def __eq__(self, other):
+    @override
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, QueueItem):
             return False
         return self.priority == other.priority
 
-    def __lt__(self, other):
+    def __lt__(self, other: object) -> bool:
         if not isinstance(other, QueueItem):
             return False
         return self.priority < other.priority
 
-    def __str__(self):
+    @override
+    def __str__(self) -> str:
         return f"<QueueItem data={self.data}, priority={self.priority}/>"
 
 
@@ -43,54 +51,55 @@ class PQueue:
         self._logger_name = logger_name
         self._cv = threading.Condition()
         self._maxsize = maxsize
-        self._pq = {2: [], 1: [], 0: []}
-        self._counts = {2: 0, 1: 0, 0: 0}
-        self._idx = [2, 1, 0]
-        self._count = 0
+        self._pq: dict[int, deque[QueueItem]] = {2: deque(), 1: deque(), 0: deque()}
+        # priorities from the highest to the lowest
+        self._idx = (2, 1, 0)
 
     def clear(self) -> None:
+        """Remove all items from the queue."""
         Log.debug(f"Queue {self._logger_name}: clear queue")
         with self._cv:
-            self._count = 0
-            for idx in self._idx:
-                del self._pq[idx][:]
-                self._counts[idx] = 0
-            self._cv.notify()
+            for queue in self._pq.values():
+                queue.clear()
 
     def put(self, item: QueueItem) -> None:
-        if self._maxsize > 0 and self._counts[item.priority] >= self._maxsize:
-            raise Full(f"Queue `{self._logger_name}` for priority {item.priority} is full")
+        """
+        Add an item to the queue.
+
+        :raises Full: if the queue for the priority of the item is full
+        :raises ValueError: if the priority is not 0, 1 or 2
+        """
+        if item.priority not in self._pq:
+            raise ValueError(f"Queue `{self._logger_name}`: invalid priority {item.priority}, expected 0, 1 or 2")
         with self._cv:
-            Log.debug("add %s" % item)
+            # check and insert under the same lock, otherwise the limit can be exceeded
+            if self._maxsize > 0 and len(self._pq[item.priority]) >= self._maxsize:
+                raise Full(f"Queue `{self._logger_name}` for priority {item.priority} is full")
+            Log.debug(f"add {item}")
             self._pq[item.priority].append(item)
-            self._count += 1
-            self._counts[item.priority] += 1
             self._cv.notify()
 
-    def get(self, block=True) -> QueueItem | None:
-        try:
-            with self._cv:
-                if self.size() == 0:
-                    if block:
-                        self._cv.wait()
-                if self.size() > 0:
-                    item = None
-                    for idx in self._idx:
-                        if self._counts[idx]:
-                            item = self._pq[idx].pop(0)
-                            self._count -= 1
-                            self._counts[item.priority] -= 1
-                            Log.debug(f"Queue {self._logger_name}: get {item}")
-                            return item
-            return None
-        except Exception:
-            import traceback
+    def get(self, block: bool = True) -> QueueItem | None:
+        """
+        Return the oldest item with the highest priority.
 
-            print(traceback.format_exc())
+        :param block: wait until an item is available. If False, None is returned for an empty queue.
+        """
+        with self._cv:
+            if block:
+                # wait_for repeats the check, so spurious wakeups do not return None
+                _ = self._cv.wait_for(lambda: self.size() > 0)
+            for priority in self._idx:
+                if self._pq[priority]:
+                    item = self._pq[priority].popleft()
+                    Log.debug(f"Queue {self._logger_name}: get {item}")
+                    return item
+        return None
 
     def size(self, priority: int | None = None) -> int:
-        if priority is None:
-            return self._count
-        if priority in self._counts:
-            return self._counts[priority]
-        return 0
+        """Return the number of items, optionally only for the given priority."""
+        with self._cv:
+            if priority is None:
+                return sum(len(queue) for queue in self._pq.values())
+            queue = self._pq.get(priority)
+            return len(queue) if queue is not None else 0

@@ -17,6 +17,9 @@ import time
 from collections.abc import Sequence
 
 import psutil
+
+from fkie_mas_daemon.monitor.service import Service
+from fkie_mas_pylib import names
 from fkie_mas_pylib.defines import LOG_PATH, SETTINGS_PATH
 from fkie_mas_pylib.interface import SelfEncoder
 from fkie_mas_pylib.interface.runtime_interface import (
@@ -29,9 +32,6 @@ from fkie_mas_pylib.interface.runtime_interface import (
 from fkie_mas_pylib.logging.logging import Log
 from fkie_mas_pylib.system import process, screen
 from fkie_mas_pylib.websocket.server import WebSocketServer
-
-from fkie_mas_daemon.monitor.service import Service
-from fkie_mas_pylib import names
 
 
 class MonitorServicer:

@@ -6,23 +6,23 @@
 #
 # ****************************************************************************
 
-import json
 import os
+from pathlib import Path
+
+from fkie_mas_pylib.interface import JsonStrMixin
 
 
-class RosPackage:
+class RosPackage(JsonStrMixin):
     def __init__(self, name: str, path: str) -> None:
         self.name = name
         self.path = path
 
-    def __str__(self):
-        return json.dumps(dict(self), ensure_ascii=False)
 
-
-class PathItem:
+class PathItem(JsonStrMixin):
     """
     :param str path: absolute path of the file or directory
-    :param float mtime: time of last modification of path. The return value is a number giving the number of seconds since the epoch
+    :param float mtime: time of last modification of path.
+        The return value is a number giving the number of seconds since the epoch
     :param int size: size, in bytes, of path
     :param str path_type: one of types {file, dir, symlink, package}
     """
@@ -33,11 +33,8 @@ class PathItem:
         self.size = size
         self.type = path_type
 
-    def __str__(self):
-        return json.dumps(dict(self), ensure_ascii=False)
 
-
-class LogPathItem:
+class LogPathItem(JsonStrMixin):
     """
     :param str node: complete node name
     :param str screen_log: the absolute path to the screen log file.
@@ -60,11 +57,8 @@ class LogPathItem:
         self.ros_log = ros_log
         self.ros_log_exists = ros_log_exists
 
-    def __str__(self):
-        return json.dumps(dict(self), ensure_ascii=False)
 
-
-class LogPathClearResult:
+class LogPathClearResult(JsonStrMixin):
     """
     :param str node: complete node name
     :param bool result: Clear result.
@@ -81,16 +75,16 @@ class LogPathClearResult:
         self.result = result
         self.message = message
 
-    def __str__(self):
-        return json.dumps(dict(self), ensure_ascii=False)
 
-
-class FileItem:
+class FileItem(JsonStrMixin):
     """
     :param str path: absolute path of the file or directory
-    :param float mtime: time of last modification of path. The return value is a number giving the number of seconds since the epoch
+    :param float mtime: time of last modification of path.
+        The return value is a number giving the number of seconds since the epoch
     :param int size: size, in bytes, of path
+    :param bool readonly: True if the file must not be modified
     :param str value: content of the file
+    :param str encoding: encoding of the content
     """
 
     def __init__(
@@ -101,19 +95,18 @@ class FileItem:
         size: int = 0,
         readonly: bool = True,
         value: str = "",
-        encoding="utf-8",
+        encoding: str = "utf-8",
     ) -> None:
         self.path = path
+        # only set if the path differs (e.g. symlink), otherwise None
         realpath = os.path.realpath(path)
-        if realpath != path:
-            self.realpath = realpath
-        self.fileName = os.path.split(path)[-1]
+        self.realpath: str | None = realpath if realpath != path else None
+        file_name = Path(path).name
+        self.fileName = file_name
         self.mtime = mtime
         self.size = size
-        self.extension = path.rsplit(".", 1)[-1]
+        # extension of the file name only, empty if the name has no dot
+        self.extension = file_name.rpartition(".")[2] if "." in file_name else ""
         self.readonly = readonly
         self.value = value
         self.encoding = encoding
-
-    def __str__(self):
-        return json.dumps(dict(self), ensure_ascii=False)

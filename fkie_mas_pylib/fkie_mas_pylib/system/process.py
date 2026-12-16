@@ -6,7 +6,7 @@ def get_child_pid(pid: int) -> tuple[int, str, list[int]]:
     found_deep = -1
     found_pid = -1
     found_name = ""
-    parents2kill = []
+    parents2kill: list[int] = []
     try:
         for process in psutil.process_iter():
             deep = -1
@@ -23,7 +23,7 @@ def get_child_pid(pid: int) -> tuple[int, str, list[int]]:
                 found_deep = deep
                 found_pid = process.pid
                 found_name = process.name()
-                parents2kill = parents
+                parents2kill = [p.pid for p in parents]
     except Exception:
         # fallback for psutil versions (<5.6.0) without Process.parents()
         current_pid = pid

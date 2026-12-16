@@ -6,11 +6,14 @@
 #
 # ****************************************************************************
 
+
+from fkie_mas_pylib.logging.logging import Log
+
 VERSION = "unknown"
 DATE = ""
 
 
-def detect_version(rosNode, package="fkie_mas_daemon"):
+def detect_version(package: str = "fkie_mas_daemon") -> tuple[str, str]:
     """
     Try to detect the current version from git, installed VERSION/DATE files or package.xml from file created while build.
     """
@@ -29,11 +32,11 @@ def detect_version(rosNode, package="fkie_mas_daemon"):
             tree = ET.parse(paths[0])
             root = tree.getroot()
             for vers in root.findall("version"):
-                VERSION = vers.text
-                rosNode.get_logger().info(f"detected version: {VERSION} {DATE}")
+                VERSION = vers.text or "unknown"
+                Log.info(f"detected version: {VERSION} {DATE}")
                 return VERSION, DATE
     except Exception:
         import traceback
 
         print(traceback.format_exc())
-    return VERSION, DATE
+    return "unknown", ""

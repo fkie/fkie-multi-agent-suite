@@ -1362,7 +1362,7 @@ export default class Provider implements IProvider {
           return value.data as LaunchLoadReply;
         }
         this.log().error(`Provider [${this.id}]: Error at launchLoadFile()`, `${value.message}`);
-        return { status: { code: "CONNECTION_ERROR", msg: value.message }, paths: [], args: [], changed_nodes: [] };
+        return { status: { code: "CONNECTION_ERROR", message: value.message }, paths: [], args: [], changed_nodes: [] };
       });
     } else {
       result = await this.makeCall(URI.ROS_LAUNCH_LOAD, [request], true, 60000).then((value: TResultData) => {
@@ -1370,7 +1370,7 @@ export default class Provider implements IProvider {
           return value.data as LaunchLoadReply;
         }
         this.log().error(`Provider [${this.id}]: Error at launchLoadFile()`, `${value.message}`);
-        return { status: { code: "CONNECTION_ERROR", msg: value.message }, paths: [], args: [], changed_nodes: [] };
+        return { status: { code: "CONNECTION_ERROR", message: value.message }, paths: [], args: [], changed_nodes: [] };
       });
     }
     return Promise.resolve(result);
@@ -2380,7 +2380,7 @@ export default class Provider implements IProvider {
           return {
             success: true,
             message: `Node started: [${node.id}]`,
-            details: response.status.msg || "",
+            details: response.status.message || "",
             response,
           };
         }
@@ -2389,7 +2389,7 @@ export default class Provider implements IProvider {
           return {
             success: false,
             message: `Could not start node [${node.name}]: Node not found`,
-            details: `Node: ${node.id} Details: ${response.status.msg}`,
+            details: `Node: ${node.id} Details: ${response.status.message}`,
             response,
           };
         }
@@ -2398,7 +2398,7 @@ export default class Provider implements IProvider {
           return {
             success: false,
             message: `Could not start node [${node.name}]: Multiple launches found`,
-            details: `Node: ${node.id} Details: ${response.status.msg}`,
+            details: `Node: ${node.id} Details: ${response.status.message}`,
             response,
           };
         }
@@ -2407,7 +2407,7 @@ export default class Provider implements IProvider {
           return {
             success: false,
             message: `Could not start node [${node.name}]: Multiple binaries found`,
-            details: `Node: ${node.id} Details: ${response.status.msg}`,
+            details: `Node: ${node.id} Details: ${response.status.message}`,
             response,
           };
         }
@@ -2416,7 +2416,7 @@ export default class Provider implements IProvider {
           return {
             success: false,
             message: `Could not start node [${node.name}]: Connection error`,
-            details: `Node: ${node.id} Details: ${response.status.msg}`,
+            details: `Node: ${node.id} Details: ${response.status.message}`,
             response,
           };
         }
@@ -2425,14 +2425,14 @@ export default class Provider implements IProvider {
           return {
             success: false,
             message: `Could not start node: ${node.name}`,
-            details: `Node: ${node.id} Details: ${response.status.msg}`,
+            details: `Node: ${node.id} Details: ${response.status.message}`,
             response,
           };
         }
         return {
           success: false,
           message: "Start Node: Invalid response",
-          details: `Node: ${node.id} Details: ${response.status.msg}`,
+          details: `Node: ${node.id} Details: ${response.status.message}`,
           response,
         };
       }
