@@ -27,7 +27,7 @@ export const ZENOH_SELECTIONS = [
 ] as const;
 export const ZENOH_DAEMON_SELECTIONS = [
   "",
-  `ZENOH_CONFIG_OVERRIDE=mode="router";connect/endpoints=["tcp/0.0.0.0:7447"]`,
+  `ZENOH_CONFIG_OVERRIDE='mode="router";connect/endpoints=["tcp/0.0.0.0:7447"]'`,
 ] as const;
 
 export const CYCLONE_SELECTIONS = ["from file", "env"] as const;
