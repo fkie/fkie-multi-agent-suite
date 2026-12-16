@@ -24,7 +24,6 @@ ENV GLOBAL_AGENT_HTTPS_PROXY=${HTTPS_PROXY}
 
 RUN apt-get update && apt-get install --no-install-recommends -y \
     bash-completion \
-    build-essential cmake libjson-c-dev libwebsockets-dev \
     wget \
     screen \
     git \
