@@ -10,3 +10,9 @@ export enum LoggingLevel {
 export type LogPayload = object | string;
 
 export type TimestampFormatter = (date: Date) => string;
+
+/** Builds the title of a plugin debug entry */
+export type PluginTitleFormatter = (uri: string, message: string, providerName?: string) => string;
+
+/** Builds the title of a message debug entry. `details` is already a string ("" if none) */
+export type MsgTitleFormatter = (msgId: string, details: string, providerName?: string) => string;

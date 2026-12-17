@@ -6,6 +6,7 @@ import {
   setChromeColorResolver,
 } from "@app-settings/renderer";
 import { configureThemes, getChromeColor } from "@app-theme/renderer";
+import { installFatalErrorOverlay, RootErrorBoundary } from "@app-window/renderer";
 import type { ComponentType, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import appIcon from "@/renderer/assets/mas.png";
@@ -54,6 +55,7 @@ export function bootstrap(
     return;
   }
 
+  installFatalErrorOverlay(container);
   // must run before the first render: the providers read the configuration on mount
   configureLibraries();
 
@@ -78,5 +80,5 @@ export function bootstrap(
     </SettingsProvider>
   );
 
-  createRoot(container).render(<>{wrap(tree)}</>);
+  createRoot(container).render(<RootErrorBoundary>{wrap(tree)}</RootErrorBoundary>);
 }
