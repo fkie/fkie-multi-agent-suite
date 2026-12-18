@@ -1,3 +1,4 @@
+import { useConfirmDialog } from "@app-settings/renderer";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
 import FileUploadIcon from "@mui/icons-material/FileUpload";
@@ -36,6 +37,7 @@ export function ThemeSettings({ logger }: { logger: ThemeLogger }): React.JSX.El
   const { importFiles } = useThemeImporter({ logger });
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editorOpen, setEditorOpen] = useState(false);
+  const { confirm, confirmDialog } = useConfirmDialog();
 
   // an unknown id would make the Select warn: show "Automatic" instead
   const selectValue = themes.some((t) => t.id === activeThemeId) ? activeThemeId : "";
@@ -56,9 +58,17 @@ export function ThemeSettings({ logger }: { logger: ThemeLogger }): React.JSX.El
     }
   };
 
-  const handleDelete = (theme: AppTheme): void => {
+  const handleDelete = async (theme: AppTheme): Promise<void> => {
     if (theme.builtin) return;
-    if (!window.confirm(`Delete theme "${theme.name}"?`)) return;
+    const confirmed = await confirm({
+      title: "Delete theme?",
+      message: theme.name,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!confirmed) {
+      return;
+    }
     try {
       removeTheme(theme.id);
       logger.info(`Theme "${theme.name}" deleted.`, "", `Theme "${theme.name}" deleted.`);
@@ -161,6 +171,7 @@ export function ThemeSettings({ logger }: { logger: ThemeLogger }): React.JSX.El
           onClose={() => setEditorOpen(false)}
         />
       )}
+      {confirmDialog}
     </Stack>
   );
 }

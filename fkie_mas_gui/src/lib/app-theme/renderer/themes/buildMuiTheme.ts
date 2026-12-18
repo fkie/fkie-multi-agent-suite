@@ -2,6 +2,7 @@ import darkScrollbar from "@mui/material/darkScrollbar";
 import { alpha, createTheme, darken, lighten, Theme, ThemeOptions } from "@mui/material/styles";
 import { blend } from "./colorUtils";
 import { AppTheme, AppThemeHues, AppThemeRadii, NEUTRAL_COUNT } from "./cosmicTheme";
+import { buildRegisteredStyles } from "./extraStyles";
 import { buildFlexlayoutVars } from "./flexlayoutVars";
 import { buildJsonViewStyles } from "./jsonViewStyles";
 
@@ -97,6 +98,8 @@ export function buildMuiTheme(theme: AppTheme, { fontSize, tooltipDelay }: MuiTh
           body: {
             "& .flexlayout__layout": buildFlexlayoutVars(t),
             ...buildJsonViewStyles(t),
+            // styles registered by the host application (e.g. leaflet)
+            ...buildRegisteredStyles(t),
           },
         }),
       },

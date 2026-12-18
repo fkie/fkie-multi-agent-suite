@@ -9,6 +9,7 @@ export * from "./hooks/useThemeImporter";
 export * from "./themes/buildMuiTheme";
 export * from "./themes/colorUtils";
 export * from "./themes/cosmicTheme";
+export * from "./themes/extraStyles";
 export * from "./themes/flexlayoutVars";
 export * from "./themes/jsonViewStyles";
 export * from "./themes/makeBuiltinTheme";
