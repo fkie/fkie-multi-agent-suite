@@ -18,5 +18,6 @@ export type { ImportResult, MigrationEntry } from "./db/persistanceCore";
 export { DebounceManager } from "./db/persistanceCore";
 export * from "./hooks/useAppState";
 export * from "./hooks/useAppStateContext";
+export * from "./hooks/useConfirmDialog";
 export * from "./hooks/useSetting";
 export * from "./hooks/useSettingsContext";
