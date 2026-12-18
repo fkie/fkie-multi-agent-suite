@@ -9,9 +9,12 @@ import React, {
   useState,
 } from "react";
 import {
+  DEFAULT_THROTTLE_MS,
+  formatThrottleInfo,
   LogEvent,
   LoggingLevel,
   type LogPayload,
+  LogThrottle,
   type MsgTitleFormatter,
   type PluginTitleFormatter,
   type TimestampFormatter,
@@ -42,6 +45,11 @@ export interface ILoggingActions {
   debugPlugin: (uri: string, description: string, details?: LogPayload, providerName?: string) => void;
   /** Debug entry of a message. Only logged if `msgId` is in `debugMessageIds`. */
   debugMsg: (msgId: string, msg: LogPayload, details?: LogPayload, providerName?: string) => void;
+  /**
+   * Like error()/warn()/..., but only one message per `key` and interval is logged;
+   * the next one reports how many were suppressed.
+   */
+  logThrottled: (level: LoggingLevel, key: string, description: string, details?: string, stateInfo?: string) => void;
 }
 
 export interface LoggingProviderProps {
@@ -64,6 +72,8 @@ export interface LoggingProviderProps {
   formatPluginTitle?: PluginTitleFormatter;
   /** Title of debugMsg() entries (default: "[msg] provider (msgId): details") */
   formatMsgTitle?: MsgTitleFormatter;
+  /** Interval of logThrottled() per key in ms (default: 60000) */
+  throttleIntervalMs?: number;
 }
 
 export const DEFAULT_LOGGING_STATE: ILoggingState = { logs: [], countErrors: 0 };
@@ -78,6 +88,7 @@ export const DEFAULT_LOGGING_ACTIONS: ILoggingActions = {
   debugInterface: (): void => {},
   debugPlugin: (): void => {},
   debugMsg: (): void => {},
+  logThrottled: (): void => {},
 };
 
 // Stable functions only: consumers do NOT re-render on new logs
@@ -101,6 +112,7 @@ export function LoggingProvider({
   formatTimestamp,
   formatPluginTitle,
   formatMsgTitle,
+  throttleIntervalMs = DEFAULT_THROTTLE_MS,
 }: LoggingProviderProps): React.ReactElement {
   const [logs, setLogs] = useState<LogEvent[]>([]);
   const [countErrors, setCountErrors] = useState(0);
@@ -115,6 +127,7 @@ export function LoggingProvider({
   const logLevelsRef = useRef(logLevels);
   const debugUriSetRef = useRef<Set<string>>(new Set());
   const debugMessageIdSetRef = useRef<Set<string>>(new Set());
+  const [throttle] = useState(() => new LogThrottle(throttleIntervalMs));
 
   // Batching: events are collected and written to state in one update
   const [buffer] = useState(
@@ -140,6 +153,10 @@ export function LoggingProvider({
     formatMsgTitleRef.current = formatMsgTitle;
     logLevelsRef.current = logLevels;
   });
+
+  useLayoutEffect(() => {
+    throttle.intervalMs = throttleIntervalMs;
+  }, [throttle, throttleIntervalMs]);
 
   useLayoutEffect(() => {
     buffer.setMaxPending(maxLogs);
@@ -213,6 +230,15 @@ export function LoggingProvider({
     (description: string, details = "", stateInfo?: string) => log(LoggingLevel.ERROR, description, details, stateInfo),
     [log]
   );
+  const logThrottled = useCallback(
+    (level: LoggingLevel, key: string, description: string, details = "", stateInfo?: string) => {
+      // the level is part of the key: a warning does not hide an error with the same key
+      const skipped = throttle.check(`${level}:${key}`);
+      if (skipped === null) return;
+      log(level, `${description}${formatThrottleInfo(throttle.intervalMs, skipped)}`, details, stateInfo);
+    },
+    [throttle, log]
+  );
 
   const clearLogs = useCallback(() => {
     buffer.clear();
@@ -252,8 +278,8 @@ export function LoggingProvider({
 
   // All dependencies are stable -> this object is created only once
   const actions = useMemo<ILoggingActions>(
-    () => ({ debug, info, success, warn, error, clearLogs, debugInterface, debugPlugin, debugMsg }),
-    [debug, info, success, warn, error, clearLogs, debugInterface, debugPlugin, debugMsg]
+    () => ({ debug, info, success, warn, error, clearLogs, logThrottled, debugInterface, debugPlugin, debugMsg }),
+    [debug, info, success, warn, error, clearLogs, logThrottled, debugInterface, debugPlugin, debugMsg]
   );
   const state = useMemo<ILoggingState>(() => ({ logs, countErrors }), [logs, countErrors]);
 
