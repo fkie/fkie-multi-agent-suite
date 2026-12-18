@@ -76,6 +76,20 @@
     "switch": true,
     "hint": "Starts the ROS-MAS nodes"
   },
+  "load-launch": {
+    "default": false,
+    "fromEnv": "",
+    "type": "string",
+    "switch": false,
+    "hint": "Load given launch file on start daemon"
+  },
+  "start-launch": {
+    "default": false,
+    "fromEnv": "",
+    "type": "string",
+    "switch": false,
+    "hint": "Load given launch file on start daemon and start all nodes"
+  },
   "join-ws": {
     "default": "",
     "fromEnv": "",

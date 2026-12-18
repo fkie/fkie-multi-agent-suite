@@ -191,8 +191,12 @@ export default function ProviderPanel(): React.JSX.Element {
           config.params.rmw.current = rmwImplementation as RmwSelection;
           config.params.rmw.selected = rmwImplementation as RmwSelection;
         }
+        const loadLaunch = (cliCtx.getArgument("load-launch") as string) || "";
+        const startLaunch = (cliCtx.getArgument("start-launch") as string) || "";
         if (doStart) {
           config.params.autostart = true;
+          config.params.daemon.loadLaunch = loadLaunch;
+          config.params.daemon.startLaunch = startLaunch;
           rosCtx.startConfig(config, null);
         } else if (doJoin) {
           console.log(`Connect to ${config.params.host}:${config.params.port}`);

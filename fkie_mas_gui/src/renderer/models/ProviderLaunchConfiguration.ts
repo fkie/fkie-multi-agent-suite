@@ -96,6 +96,8 @@ export type TProviderLaunchParams = {
 
   daemon: {
     enable: boolean;
+    loadLaunch?: string;
+    startLaunch?: string;
   };
 
   discovery: {
@@ -364,7 +366,9 @@ export default class ProviderLaunchConfiguration {
       cmdDaemon = `${sourceWs}${ros1MasterUriPrefix}${this.domainPrefix()} rosrun ${cmdDaemon}`;
     } else if (this.params.rosVersion === "2") {
       const portStr = this.params.port > 0 ? ` --port ${this.params.port}` : "";
-      cmdDaemon = `${sourceWs}${this.getEnvPrefix()}ros2 run ${cmdDaemon}${portStr}; `;
+      const loadLaunch = this.params.daemon.loadLaunch ? `  -l ${this.params.daemon.loadLaunch}` : "";
+      const startLaunch = this.params.daemon.startLaunch ? `  -a ${this.params.daemon.startLaunch}` : "";
+      cmdDaemon = `${sourceWs}${this.getEnvPrefix()}ros2 run ${cmdDaemon}${portStr}${startLaunch ? startLaunch : loadLaunch}; `;
     } else {
       return {
         result: false,
