@@ -20,6 +20,10 @@ export interface SettingsPanelProps {
   defaultGroup?: string;
   /** Namespaces that are not preselected in the reset dialog */
   preserveOnReset?: string[];
+  /** Show a single group as flat list without accordion */
+  flatIfSingleGroup?: boolean;
+  /** Overrides the displayed group names (key = original group name, value = display label) */
+  groupLabels?: Record<string, string>;
 }
 
 /** Search bar, backup buttons and the grouped parameter list. */
@@ -34,6 +38,8 @@ export function SettingsPanel({
   buttonLocation,
   defaultGroup,
   preserveOnReset,
+  flatIfSingleGroup,
+  groupLabels,
 }: SettingsPanelProps): React.JSX.Element {
   const location = buttonLocation === "LEFT" ? "left" : buttonLocation === "RIGHT" ? "right" : undefined;
   return (
@@ -45,6 +51,8 @@ export function SettingsPanel({
       excludedGroups={excludedGroups}
       prepend={prepend}
       filterParams={filterParams}
+      flatIfSingleGroup={flatIfSingleGroup}
+      groupLabels={groupLabels}
       toolbar={location ? <BackupControls logger={logger} preserveOnReset={preserveOnReset} /> : undefined}
       toolbarLocation={location}
     />

@@ -25,6 +25,7 @@ type OwnedProps =
 
 export type NumberFieldProps = Omit<TextFieldProps, OwnedProps> & {
   value: number | undefined;
+  label?: string;
   onChange: (value: number) => void;
   /** Called with the final value: after a spinner click and when leaving an edited field. */
   onCommit?: (value: number) => void;
@@ -46,6 +47,7 @@ function decimalsOf(step: number): number {
 /** Number input with themed spin buttons instead of the native browser ones. */
 export default function NumberField({
   value,
+  label,
   onChange,
   onCommit,
   min,
@@ -123,6 +125,7 @@ export default function NumberField({
   // The cast is needed because TextFieldProps is a union over "variant"
   const textFieldProps = {
     size: "small",
+    label: label,
     variant: "outlined",
     fullWidth: false,
     ...rest,

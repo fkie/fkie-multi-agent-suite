@@ -103,6 +103,8 @@ export interface SettingsParamListProps {
   /** Rendered next to the search bar (e.g. BackupControls) */
   toolbar?: React.ReactNode;
   toolbarLocation?: "left" | "right";
+  /** Overrides the displayed group names (key = original group name, value = display label) */
+  groupLabels?: Record<string, string>;
 }
 
 export function SettingsParamList({
@@ -113,7 +115,8 @@ export function SettingsParamList({
   prepend,
   filterParams,
   defaultGroup = "Application",
-  flatIfSingleGroup = false,
+  flatIfSingleGroup = true, // changed: flat by default if only one group exists
+  groupLabels,
   toolbar,
   toolbarLocation = "left",
 }: SettingsParamListProps): React.JSX.Element {
@@ -125,6 +128,20 @@ export function SettingsParamList({
 
   const filter = filterParams !== undefined ? filterParams.toLocaleLowerCase() : ownFilter;
   const activeWidgets = widgets;
+
+  // Number of visible groups independent of the filter -> layout stays stable while searching
+  const totalGroupCount = useMemo(() => {
+    const groups = new Set<string>();
+    for (const item of ctx.getParamList(pluginId)) {
+      const group = item.param.group ?? defaultGroup;
+      if (group === "hidden" || excludedSet.has(group)) continue;
+      if (includedSet.size > 0 && !includedSet.has(group)) continue;
+      groups.add(group);
+    }
+    return groups.size;
+  }, [ctx.getParamList, pluginId, defaultGroup, includedSet, excludedSet]);
+
+  const showFlat = flatIfSingleGroup && totalGroupCount <= 1;
 
   const grouped = useMemo<IGroupEntry[]>(() => {
     const dict = new Map<string, SettingsEntry[]>();
@@ -201,9 +218,9 @@ export function SettingsParamList({
       )}
 
       <Box sx={{ height: "100%", width: "100%", overflow: "auto" }}>
-        {flatIfSingleGroup && grouped.length === 1 ? (
+        {showFlat ? (
           <Stack spacing="0.7em" sx={{ margin: 0, marginLeft: 1 }}>
-            {buildItems(grouped[0].params, activeWidgets).map(renderItem)}
+            {buildItems(grouped[0]?.params ?? [], activeWidgets).map(renderItem)}
           </Stack>
         ) : (
           grouped.map(({ group, params, forceExpanded }) => (
@@ -213,7 +230,8 @@ export function SettingsParamList({
               onChange={() => toggleGroup(group)}
             >
               <AccordionSummary aria-controls={`${group}-content`} id={`${group}-header`}>
-                <Typography style={{ fontWeight: "inherit" }}>{group}</Typography>
+                {/* Display label only, the original group name stays the identifier */}
+                <Typography style={{ fontWeight: "inherit" }}>{groupLabels?.[group] ?? group}</Typography>
               </AccordionSummary>
               <AccordionDetails>
                 <Stack spacing="0.7em" sx={{ margin: 0 }}>
