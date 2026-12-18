@@ -9,6 +9,7 @@ export function exposeDialogManager(): void {
     readTextFile: (filePath: string) => ipcRenderer.invoke(DialogManagerEvents.readTextFile, filePath),
     listDirectory: (dirPath: string, extension: string) =>
       ipcRenderer.invoke(DialogManagerEvents.listDirectory, dirPath, extension),
+    openYamlFile: () => ipcRenderer.invoke(DialogManagerEvents.openYamlFile),
   } satisfies TDialogManagerApi;
 
   contextBridge.exposeInMainWorld("dialogManager", api);

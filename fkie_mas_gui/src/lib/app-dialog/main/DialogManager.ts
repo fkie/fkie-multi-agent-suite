@@ -3,12 +3,22 @@ import os from "node:os";
 import path from "node:path";
 import { BrowserWindow, dialog, ipcMain } from "electron";
 import log from "electron-log";
-import { DialogManagerEvents, TDialogManager, TDirectoryEntry, TDirectoryListing, TTextFileResult } from "../shared";
+import {
+  DialogManagerEvents,
+  TDialogManager,
+  TDirectoryEntry,
+  TDirectoryListing,
+  TTextFileResult,
+  TYamlFileResult,
+} from "../shared";
+import { LastDirectory } from "./LastDirectory";
 
 /** Extensions the renderer may read. The allowlist is enforced here, not in the renderer. */
 const READABLE_EXTENSIONS = new Set([".ron"]);
 const MAX_TEXT_FILE_BYTES = 256 * 1024;
 const MAX_DIRECTORY_ENTRIES = 200;
+const YAML_EXTENSIONS = [".yaml", ".yml"];
+const MAX_YAML_BYTES = 256 * 1024;
 
 /** Expands a leading "~" and returns an absolute path. */
 function resolveUserPath(input: string): string {
@@ -23,6 +33,9 @@ function resolveUserPath(input: string): string {
  */
 export default class DialogManager implements TDialogManager {
   mainWindow: BrowserWindow | null = null;
+  /** Folder of the last chosen YAML file, only kept in memory. It is the base for relative image paths. */
+  private importDir: string | null = null;
+  private readonly lastDir = new LastDirectory();
 
   constructor(mainWindow: BrowserWindow) {
     this.mainWindow = mainWindow;
@@ -49,6 +62,9 @@ export default class DialogManager implements TDialogManager {
         return this.listDirectory(dirPath, extension);
       }
     );
+    ipcMain.handle(DialogManagerEvents.openYamlFile, () => {
+      return this.openYamlFile();
+    });
   }
 
   public openFile: (defaultPath: string) => Promise<string | null> = async (defaultPath) => {
@@ -125,6 +141,48 @@ export default class DialogManager implements TDialogManager {
       return fail(error instanceof Error ? error.message : String(error));
     }
   };
+
+  public openYamlFile: () => Promise<TYamlFileResult> = async () => {
+    const fail = (message: string): TYamlFileResult => ({ result: false, canceled: false, content: "", message });
+    // a failed or canceled import must not leave an old folder behind
+    this.importDir = null;
+
+    const options: Electron.OpenDialogOptions = {
+      title: "Import overlay definition",
+      defaultPath: await this.lastDir.get(),
+      properties: ["openFile"],
+      filters: [{ name: "YAML", extensions: ["yaml", "yml"] }],
+    };
+    const { canceled, filePaths } = this.mainWindow
+      ? await dialog.showOpenDialog(this.mainWindow, options)
+      : await dialog.showOpenDialog(options);
+    if (canceled || !filePaths[0]) return { result: false, canceled: true, content: "", message: "" };
+
+    const selected = filePaths[0];
+    // remember the folder even if the file turns out to be invalid
+    await this.lastDir.set(path.dirname(selected));
+    try {
+      if (!YAML_EXTENSIONS.includes(path.extname(selected).toLowerCase())) return fail("File type not allowed");
+
+      const stat = await fs.stat(selected);
+      if (!stat.isFile()) return fail("Not a regular file");
+      if (stat.size > MAX_YAML_BYTES) return fail(`File too large (max ${MAX_YAML_BYTES} bytes)`);
+
+      const content = await fs.readFile(selected, "utf-8");
+      this.importDir = path.dirname(selected);
+      return { result: true, canceled: false, content, message: "" };
+    } catch (error) {
+      log.warn(`[DialogManager] openYamlFile failed for ${selected}:`, error);
+      return fail(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  /** Returns the folder of the last chosen YAML file and forgets it (one import per selection). */
+  public takeImportDir(): string | null {
+    const dir = this.importDir;
+    this.importDir = null;
+    return dir;
+  }
 
   quit(): void {
     // TODO
