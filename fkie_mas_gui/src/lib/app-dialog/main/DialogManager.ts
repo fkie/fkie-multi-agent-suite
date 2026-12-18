@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { BrowserWindow, dialog, ipcMain } from "electron";
 import log from "electron-log";
-import { DialogManagerEvents, TDialogManager, TDirectoryEntry, TDirectoryListing, TTextFileResult } from "@/types";
+import { DialogManagerEvents, TDialogManager, TDirectoryEntry, TDirectoryListing, TTextFileResult } from "../shared";
 
 /** Extensions the renderer may read. The allowlist is enforced here, not in the renderer. */
 const READABLE_EXTENSIONS = new Set([".ron"]);

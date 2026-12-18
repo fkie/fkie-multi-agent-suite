@@ -9,6 +9,7 @@
     "src/preload/**/*.d.ts",
     "src/lib/app-cli/shared/**/*",
     "src/lib/app-cli/renderer/**/*",
+    "src/lib/app-dialog/shared/**/*",
     "src/lib/app-logger/shared/**/*",
     "src/lib/app-logger/renderer/**/*",
     "src/lib/app-settings/renderer/**/*",
@@ -24,6 +25,7 @@
     "moduleResolution": "bundler",
     "paths": {
       "@app-cli/*": ["./src/lib/app-cli/*"],
+      "@app-dialog/*": ["./src/lib/app-dialog/*"],
       "@app-logger/*": ["./src/lib/app-logger/*"],
       "@app-settings/*": ["./src/lib/app-settings/*"],
       "@app-theme/*": ["./src/lib/app-theme/*"],

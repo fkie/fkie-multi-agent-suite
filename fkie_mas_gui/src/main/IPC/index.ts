@@ -4,7 +4,6 @@ import { BrowserWindow, ipcMain } from "electron";
 import { PopoutParams } from "@/types";
 
 import AutoUpdateManager from "./AutoUpdateManager";
-import DialogManager from "./DialogManager";
 import EditorManager from "./EditorManager";
 import PublishManager from "./PublishManager";
 import { ROSInfo } from "./ROSInfo";
@@ -64,7 +63,6 @@ export const openUrl = (window: BrowserWindow, site: string, params: PopoutParam
 
 export {
   AutoUpdateManager,
-  DialogManager,
   EditorManager,
   PublishManager,
   ROSInfo,

@@ -1,6 +1,7 @@
 // import { electronAPI } from "@electron-toolkit/preload";
 
 import { exposeCommandLine } from "@app-cli/preload";
+import { exposeDialogManager } from "@app-dialog/preload";
 import { exposeStorageApi } from "@app-settings/preload";
 import { exposeWindowControls } from "@app-window/preload";
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
@@ -14,7 +15,6 @@ import {
   AuUpdateDownloadedCallback,
   AuUpdateErrorCallback,
   CommandExecutorEvents,
-  DialogManagerEvents,
   EditorCloseCallback,
   EditorManagerEvents,
   FileRangeCallback,
@@ -27,7 +27,6 @@ import {
   SubscriberManagerEvents,
   TAutoUpdateManager,
   TCommandExecutor,
-  TDialogManagerApi,
   TEditorConfig,
   TEditorManager,
   TerminalCloseCallback,
@@ -241,21 +240,7 @@ if (process.contextIsolated) {
         subscribeArgs<[string]>(TerminalManagerEvents.onClose, (id) => callback(id)),
     } as TTerminalManager);
 
-    contextBridge.exposeInMainWorld("dialogManager", {
-      openFile: (defaultPath: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.openFile, defaultPath);
-      },
-      openDirectory: (defaultPath: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.openDirectory, defaultPath);
-      },
-      readTextFile: (filePath: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.readTextFile, filePath);
-      },
-      listDirectory: (dirPath: string, extension: string) => {
-        return ipcRenderer.invoke(DialogManagerEvents.listDirectory, dirPath, extension);
-      },
-    } satisfies TDialogManagerApi);
-
+    exposeDialogManager();
     exposeCommandLine();
     exposeWindowControls();
     exposeStorageApi();

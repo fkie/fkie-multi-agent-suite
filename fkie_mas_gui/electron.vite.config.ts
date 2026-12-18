@@ -3,12 +3,24 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 
 const cliLib = resolve("src/lib/app-cli");
+const dialogLib = resolve("src/lib/app-dialog");
 const loggerLib = resolve("src/lib/app-logger");
 const settingsLib = resolve("src/lib/app-settings");
 const themeLib = resolve("src/lib/app-theme");
 const windowLib = resolve("src/lib/app-window");
 
 import cliArgs from "./src/renderer/assets/cliArgs.json";
+
+const alias = {
+  "@app-cli": cliLib,
+  "@app-dialog": dialogLib,
+  "@app-logger": loggerLib,
+  "@app-settings": settingsLib,
+  "@app-theme": themeLib,
+  "@app-window": windowLib,
+  "@public": resolve("./src/renderer/assets"),
+  "@": resolve(__dirname, "src"),
+};
 
 function getDefaultHeadlessPort(): number {
   return Number(cliArgs["headless-server-port"]?.default ?? 6275);
@@ -27,41 +39,15 @@ function getHeadlessPort(): number {
 
 export default defineConfig({
   main: {
-    resolve: {
-      alias: {
-        "@": resolve(__dirname, "src"),
-        "@public": resolve("./src/renderer/assets"),
-        "@app-cli": cliLib,
-        "@app-settings": settingsLib,
-        "@app-theme": themeLib,
-        "@app-window": windowLib,
-      },
-    },
+    resolve: { alias },
     plugins: [externalizeDepsPlugin()],
   },
   preload: {
-    resolve: {
-      alias: {
-        "@": resolve(__dirname, "src"),
-        "@app-cli": cliLib,
-        "@app-settings": settingsLib,
-        "@app-theme": themeLib,
-        "@app-window": windowLib,
-      },
-    },
+    resolve: { alias },
     plugins: [externalizeDepsPlugin()],
   },
   renderer: {
-    resolve: {
-      alias: {
-        "@": resolve(__dirname, "src"),
-        "@app-cli": cliLib,
-        "@app-logger": loggerLib,
-        "@app-settings": settingsLib,
-        "@app-theme": themeLib,
-        "@app-window": windowLib,
-      },
-    },
+    resolve: { alias },
     optimizeDeps: {
       include: ["@emotion/react", "@emotion/styled", "@mui/material"],
     },

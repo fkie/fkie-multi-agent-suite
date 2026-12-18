@@ -11,14 +11,6 @@ import {
 import { CmdType, CmdTypes, cmdTypeFromString } from "./CmdType";
 import { CommandExecutorEvents, TCommandExecutor } from "./CommandExecutor";
 import {
-  DialogManagerEvents,
-  TDialogManager,
-  TDialogManagerApi,
-  TDirectoryEntry,
-  TDirectoryListing,
-  TTextFileResult,
-} from "./DialogManager";
-import {
   EditorCloseCallback,
   EditorManagerEvents,
   FileRangeCallback,
@@ -50,6 +42,7 @@ import { TSystemInfo } from "./TSystemInfo";
 import { TTag } from "./TTag";
 
 export * from "@app-cli/shared";
+export * from "@app-dialog/shared";
 export * from "@app-settings/shared";
 export * from "@app-window/shared";
 
@@ -69,10 +62,6 @@ export type {
   SubscriberCloseCallback,
   TAutoUpdateManager,
   TCommandExecutor,
-  TDialogManager,
-  TDialogManagerApi,
-  TDirectoryEntry,
-  TDirectoryListing,
   TEditorConfig,
   TEditorManager,
   TEnvEntry,
@@ -96,14 +85,12 @@ export type {
   TSystemInfo,
   TTag,
   TTerminalManager,
-  TTextFileResult,
 };
 export {
   AutoUpdateManagerEvents,
   CmdTypes,
   CommandExecutorEvents,
   cmdTypeFromString,
-  DialogManagerEvents,
   EditorManagerEvents,
   envEntryToExportStr,
   envEntryToStr,

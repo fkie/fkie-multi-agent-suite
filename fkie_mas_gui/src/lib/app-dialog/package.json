@@ -1,0 +1,9 @@
+{
+  "name": "@fkie/app-dialog",
+  "private": true,
+  "exports": {
+    "./shared": "./shared/index.ts",
+    "./main": "./main/index.ts",
+    "./preload": "./preload/index.ts"
+  }
+}
